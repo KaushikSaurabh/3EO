@@ -43,9 +43,13 @@ Tier C PR/guest-posting tasks are scoped down to *suggest + draft content*, not 
 | Content drafting | LLM (Claude) — **must pass `ai_tell_lint` before reaching Approve** | — | designed in, not yet built |
 | Keyword / backlink / rank data | DataForSEO (pay-as-you-go, ~$0.60/1k SERP calls) | commercial, resale into our own product confirmed permitted by their ToS | confirmed, cost absorbed by agency |
 | AI-citation / AEO tracking | `elmohq/elmo`, self-hosted, own Postgres schema, REST API, native multi-brand + white-label | MIT | confirmed |
-| OAuth flows + token vault | `NangoHQ/nango` self-hosted (free to 1,000 connections; encryption key never leaves our infra) or `oomol-lab/open-connector` | Nango: Elastic License · Open Connector: license conflict between own site (AGPL-3.0) and third-party stats (Apache-2.0) — **verify LICENSE file before committing** | pending |
-| General secrets (API keys, Stripe, DB creds) | Infisical, self-hosted (Postgres + Redis) | MIT | confirmed |
-| Billing / auth / multi-tenant shell | Next.js SaaS boilerplate (`next-saas-stripe-starter`, `ixartz/SaaS-Boilerplate`, or `BoxyHQ`) | MIT / Apache-2.0 | pick one — pending |
+| OAuth flows + token vault | `oomol-lab/open-connector`, self-hosted | Apache-2.0 (confirmed from repo `LICENSE.txt` — the AGPL-3.0 claim on the project's own site is stale/wrong) | confirmed — **not Nango**: Nango's actual license (Elastic License 2.0) explicitly bars "providing the software to third parties as a hosted or managed service" exposing its functionality — exactly our use case |
+| Background job scheduler | BullMQ (Redis) + a custom `job_run_steps` idempotency table + Flow Producer for step DAGs | MIT | confirmed — not Temporal (best-in-class idempotency, but a 30+ table Postgres schema and ops maturity we don't have); not Windmill (AGPL "re-expose to users" clause is a live legal question for a client-facing product) or Inngest (SSPL, avoidable ambiguity) |
+| Error tracking / observability | GlitchTip (Sentry-wire-compatible) + Prometheus/Grafana | MIT / Apache-2.0 | confirmed — self-hosted Sentry needs 16GB RAM and 40+ containers, not viable on one host |
+| Postgres backup / DR | WAL-G + object storage + a **scheduled, automated restore-test job** | Apache-2.0 | confirmed — not pgBackRest, which was archived April 2026 (unmaintained, no further security patches) |
+| Consent gating for Clarity | Klaro, self-hosted, per client site | BSD-3-Clause | confirmed — Microsoft began enforcing consent signals for EEA/UK/Switzerland traffic **Oct 31, 2025 — already in effect**, not a future deadline |
+| General secrets (API keys, Stripe, DB creds) | Infisical, self-hosted (Postgres + Redis) | MIT core / proprietary `ee/` directory needs a paid seat license | confirmed — stay out of `ee/` |
+| Billing / auth / multi-tenant shell | `mickasmt/next-saas-stripe-starter` | MIT | confirmed |
 
 ## 5. Architecture
 
@@ -67,16 +71,19 @@ Tier C PR/guest-posting tasks are scoped down to *suggest + draft content*, not 
 ### High
 | Risk | Status |
 |---|---|
-| Clarity's GDPR posture is not automatic — default config leaves form/PII fields unmasked, requires consent-gating before load and a DPA acceptance, per client | open — needs a per-client onboarding checklist item |
-| No job-scheduler idempotency/retry/dead-letter design | open — evaluate Temporal or BullMQ (research backlog) |
-| Rate/quota capacity never modeled against a real client count | open — Clarity 10/day, GSC/GA4/PSI quotas, DataForSEO ~4–5s/call all need numbers run, not just limits listed |
+| Clarity's GDPR posture is not automatic — default config leaves form/PII fields unmasked, requires consent-gating before load and a DPA acceptance, per client | **resolved in design** — Klaro (BSD-3) gates it per site; enforcement has been live since Oct 31, 2025, not a future date |
+| Clarity's Data Export API has no pagination and no backfill (1–3 day trailing window, 1,000-row cap) | **new, open** — any scheduling slip past the window loses that data permanently, not just late; risk scales with client count via scheduling-collision probability, not quota |
+| No job-scheduler idempotency/retry/dead-letter design | **resolved in design** — BullMQ + a `job_run_steps` table (tenant, cadence run, step, status, idempotency key) + Flow Producer DAG + a reconciler job for stuck steps. Still needs building (~100–150 lines), but the design question is closed |
+| Rate/quota capacity never modeled against a real client count | **resolved** — GSC/GA4/PSI do not break at 100 clients if per-tenant OAuth is actually implemented (verify the build matches the intent — a shared service account instead would reintroduce a per-user QPM bottleneck) |
+| DataForSEO "Live" vs "Standard" queue cost trap | **new, open** — defaulting rank-tracking to the Live priority queue is a documented ~3.3x cost multiplier; at 100 clients this is a linear, invisible margin leak from one wrong default, not a one-off mistake |
 | Every dependency (GSC/GA4/GBP/PSI/DataForSEO/Elmo APIs) can change or sunset on someone else's timeline | accepted, ongoing — demonstrated directly: Google is sunsetting the Custom Search API entirely by Jan 1, 2027 |
 | OSS foundation is young | accepted, sized — Elmo 146★/14 forks; Open Connector ~800★/6 contributors; seo-monster/crawlseo are recent |
+| Google v. SerpApi litigation | **de-risked but not resolved** — July 20, 2026: most claims dismissed with prejudice; Google's Aug 10 amended complaint dropped Shopping/Maps, now hangs on two specific contested-copyright photos. Hearing Sept 29, 2026 — revisit after that date |
 
 ### Medium
 | Risk | Status |
 |---|---|
-| DataForSEO isn't Ahrefs/Semrush-grade — a client cross-check could surface a mismatch | open — disclose data provenance rather than imply parity |
+| DataForSEO isn't Ahrefs/Semrush-grade — a client cross-check could surface a mismatch | **elevated by evidence** — independent verification is thinner than expected (real Reddit/HN discussion largely unfindable); a named G2 reviewer specifically flags search-volume data quality. Run a 2–4 week shadow comparison against one paid competitor before any DataForSEO number ships in a client-facing report |
 | AI-citation "reference rate" is inherently noisy (LLM outputs vary run-to-run, models update silently) | open — needs confidence-interval framing, not a bare percentage |
 | AI-drafted content shipping without the house AI-writing-quality bar | **resolved in design** — `ai_tell_lint` runs before any draft reaches Approve |
 
@@ -87,15 +94,16 @@ Tier C PR/guest-posting tasks are scoped down to *suggest + draft content*, not 
 - Rank tracking ships in v1 via DataForSEO's SERP endpoint. Legal risk (same DMCA theory as the live Google v. SerpApi suit) explicitly acknowledged and accepted — small-operator exposure judged acceptable.
 - PR outreach / guest posting scoped to suggest-and-draft only; execution stays human; cuttable from v1.
 - OAuth friction accepted as essential, not a blocker.
-- Borrow OSS wherever license permits — confirmed clear for MIT/Apache pieces; Open Connector gated on resolving its license-file discrepancy first.
+- Borrow OSS wherever license permits — confirmed clear for MIT/Apache pieces. Full stack license-audited: Open Connector, Elmo, seo-monster, crawlseo, open-seo-crawler, BullMQ, GlitchTip, WAL-G, Klaro, the SaaS boilerplate, and Infisical's core are all clean; Infisical's `ee/` directory and Nango are the two pieces that need a paid license and are avoided.
 
 ## 8. Open items
 
-1. Nango vs. Open Connector — pending direct check of Open Connector's actual `LICENSE` file (site says AGPL-3.0, third-party stats say Apache-2.0).
-2. GBP API scope tier (sensitive vs. restricted) — resolve by configuring the real scopes in Google Cloud Console directly, not further search.
-3. Job-scheduler idempotency/retry design — unresolved, research backlog.
-4. Quota/capacity math against a real client count — not yet run.
-5. Clarity consent/masking rollout process per client — not yet designed.
+1. GBP API scope tier (sensitive vs. restricted) — resolve by configuring the real scopes in Google Cloud Console directly, not further search.
+2. Build the `job_run_steps` idempotency layer on top of BullMQ (design resolved, implementation pending).
+3. Verify per-tenant OAuth (not a shared service account) is actually how GSC/GA4 integration gets built — the capacity math depends on this being true, not just intended.
+4. Run a 2–4 week DataForSEO-vs-paid-competitor shadow comparison before any of its numbers reach a client-facing report.
+5. Design an operational safeguard against Clarity's no-backfill window (e.g., an alert if a client's pull is at risk of missing the 3-day cutoff).
+6. Revisit the Google v. SerpApi risk acceptance after the Sept 29, 2026 hearing.
 
 ## 9. Sequencing
 

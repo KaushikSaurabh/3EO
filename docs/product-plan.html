@@ -382,9 +382,13 @@ footer {
           <tr><td>Content drafting</td><td>LLM + <code>ai_tell_lint</code> gate</td><td>—</td><td>designed, not built</td></tr>
           <tr><td>Keyword / backlink / rank</td><td>DataForSEO</td><td>commercial, resale confirmed permitted</td><td>confirmed, cost absorbed</td></tr>
           <tr><td>AI-citation tracking</td><td><code>elmohq/elmo</code>, self-hosted</td><td>MIT</td><td>confirmed</td></tr>
-          <tr><td>OAuth + token vault</td><td>Nango or Open Connector, self-hosted</td><td>Elastic / license conflict — verify</td><td>pending</td></tr>
-          <tr><td>General secrets</td><td>Infisical, self-hosted</td><td>MIT</td><td>confirmed</td></tr>
-          <tr><td>Billing / auth shell</td><td>Next.js SaaS boilerplate</td><td>MIT / Apache-2.0</td><td>pick one — pending</td></tr>
+          <tr><td>OAuth + token vault</td><td>Open Connector, self-hosted</td><td>Apache-2.0</td><td>confirmed — not Nango, whose license bars our exact use case</td></tr>
+          <tr><td>Job scheduler</td><td>BullMQ + custom idempotency table</td><td>MIT</td><td>confirmed — not Temporal (too heavy for our team)</td></tr>
+          <tr><td>Observability</td><td>GlitchTip + Prometheus/Grafana</td><td>MIT / Apache-2.0</td><td>confirmed</td></tr>
+          <tr><td>Postgres backup/DR</td><td>WAL-G + restore-test job</td><td>Apache-2.0</td><td>confirmed — not pgBackRest (archived Apr 2026)</td></tr>
+          <tr><td>Consent gating (Clarity)</td><td>Klaro, per client site</td><td>BSD-3-Clause</td><td>confirmed — enforcement live since Oct 31, 2025</td></tr>
+          <tr><td>General secrets</td><td>Infisical, self-hosted</td><td>MIT core / <code>ee/</code> proprietary</td><td>confirmed — stay out of <code>ee/</code></td></tr>
+          <tr><td>Billing / auth shell</td><td><code>next-saas-stripe-starter</code></td><td>MIT</td><td>confirmed</td></tr>
         </tbody>
       </table>
     </div>
@@ -434,19 +438,31 @@ footer {
       <div class="risk-card high">
         <div class="risk-title">Clarity's GDPR posture is not automatic</div>
         <div class="risk-scenario">Default config leaves form/PII fields unmasked; consent-gating and a DPA are required per client, not global.</div>
-        <div class="risk-status"><span class="status-pill open">Open</span>Needs a per-client onboarding checklist item.</div>
+        <div class="risk-status"><span class="status-pill resolved">Resolved in design</span>Klaro gates it per site. Microsoft has enforced consent signals for EEA/UK/Switzerland traffic since Oct 31, 2025 — already in effect, not a future date.</div>
+      </div>
+
+      <div class="risk-card high">
+        <div class="risk-title">Clarity's Data Export API has no pagination or backfill</div>
+        <div class="risk-scenario">1–3 day trailing window, 1,000-row cap. Any scheduling slip past the window loses that data permanently, not just late — and this risk grows with client count via scheduling-collision odds, not quota.</div>
+        <div class="risk-status"><span class="status-pill open">Open</span>Needs an operational safeguard (alert before a pull risks missing the cutoff).</div>
       </div>
 
       <div class="risk-card high">
         <div class="risk-title">No job-scheduler idempotency / retry design</div>
         <div class="risk-scenario">A monthly report half-completes (GSC ok, GA4 times out) and either ships broken or drops silently.</div>
-        <div class="risk-status"><span class="status-pill open">Open</span>Evaluate Temporal or BullMQ — research backlog.</div>
+        <div class="risk-status"><span class="status-pill resolved">Resolved in design</span>BullMQ + a <code>job_run_steps</code> table + Flow Producer DAG + a stuck-step reconciler. Design closed, ~100–150 lines still to build.</div>
       </div>
 
       <div class="risk-card high">
         <div class="risk-title">Quota/capacity math never run against a real client count</div>
-        <div class="risk-scenario">Clarity's 10/day cap, GSC/GA4/PSI quotas, and DataForSEO's ~4–5s/call latency all stack once every client runs the same weekly schedule.</div>
-        <div class="risk-status"><span class="status-pill open">Open</span>Limits are listed, not modeled.</div>
+        <div class="risk-scenario">Clarity's 10/day cap, GSC/GA4/PSI quotas, and DataForSEO's call volume all stack once every client runs the same weekly schedule.</div>
+        <div class="risk-status"><span class="status-pill resolved">Resolved</span>GSC/GA4/PSI don't break at 100 clients if per-tenant OAuth is genuinely implemented — a shared service account instead would reintroduce a per-user quota bottleneck. Verify the build matches this intent.</div>
+      </div>
+
+      <div class="risk-card high">
+        <div class="risk-title">DataForSEO "Live" vs "Standard" queue cost trap</div>
+        <div class="risk-scenario">Defaulting rank-tracking to the Live priority queue instead of Standard is a documented ~3.3x cost multiplier — at 100 clients, a linear, invisible margin leak from one wrong default.</div>
+        <div class="risk-status"><span class="status-pill open">Open</span>Enforce Standard queue as the default at the integration layer.</div>
       </div>
 
       <div class="risk-card high">
@@ -460,6 +476,12 @@ footer {
         <div class="risk-scenario">Elmo: 146★/14 forks. Open Connector: ~800★/6 contributors. Small-team maintenance risk if either stalls.</div>
         <div class="risk-status"><span class="status-pill accepted">Accepted, sized</span>Trading cash cost for maintenance-risk debt, knowingly.</div>
       </div>
+
+      <div class="risk-card high">
+        <div class="risk-title">Google v. SerpApi litigation</div>
+        <div class="risk-scenario">Our accepted rank-tracking risk (DataForSEO's SERP endpoint) shares the same legal theory as this live case.</div>
+        <div class="risk-status"><span class="status-pill accepted">De-risked, not resolved</span>July 20, 2026: most claims dismissed with prejudice. Google's Aug 10 amended complaint dropped Shopping/Maps, now hangs on two contested-copyright photos. Hearing Sept 29, 2026 — revisit after.</div>
+      </div>
     </div>
 
     <div class="risk-group">
@@ -468,7 +490,7 @@ footer {
       <div class="risk-card med">
         <div class="risk-title">DataForSEO isn't Ahrefs/Semrush-grade</div>
         <div class="risk-scenario">A client cross-checks our numbers against a Semrush trial and finds a mismatch.</div>
-        <div class="risk-status"><span class="status-pill open">Open</span>Disclose data provenance rather than imply parity.</div>
+        <div class="risk-status"><span class="status-pill open">Elevated by evidence</span>Independent verification is thinner than expected — real practitioner discussion was largely unfindable, and a named G2 reviewer specifically flags search-volume data quality. Run a 2–4 week shadow comparison against a paid competitor before any number ships client-facing.</div>
       </div>
 
       <div class="risk-card med">
@@ -494,7 +516,7 @@ footer {
       <li>Rank tracking ships in v1 via DataForSEO's SERP endpoint; the shared litigation-adjacent risk is explicitly accepted.</li>
       <li>PR outreach / guest posting scoped to suggest-and-draft only; execution stays human; cuttable from v1.</li>
       <li>OAuth friction accepted as essential, not a blocker.</li>
-      <li>Borrow OSS wherever the license permits — confirmed for MIT/Apache pieces; Open Connector gated on its license-file check.</li>
+      <li>Borrow OSS wherever the license permits — full stack license-audited (Open Connector, Elmo, seo-monster, crawlseo, open-seo-crawler, BullMQ, GlitchTip, WAL-G, Klaro, the SaaS boilerplate, Infisical core all clean). Nango and Infisical's <code>ee/</code> directory are the two pieces that need a paid license and are avoided.</li>
     </ul>
   </section>
 
@@ -502,11 +524,12 @@ footer {
     <p class="sec-eyebrow">08 — Backlog</p>
     <h2>Open items</h2>
     <ol class="open-list">
-      <li>Nango vs. Open Connector — check Open Connector's actual <code>LICENSE</code> file directly (site claims AGPL-3.0, third-party stats say Apache-2.0).</li>
       <li>GBP API scope tier — resolve by configuring the real scopes in Google Cloud Console, not further search.</li>
-      <li>Job-scheduler idempotency/retry design — unresolved.</li>
-      <li>Quota/capacity math against a real client count — not yet run.</li>
-      <li>Clarity consent/masking rollout process per client — not yet designed.</li>
+      <li>Build the <code>job_run_steps</code> idempotency layer on top of BullMQ — design resolved, implementation pending.</li>
+      <li>Verify per-tenant OAuth (not a shared service account) is actually how GSC/GA4 gets built — the capacity math depends on it.</li>
+      <li>Run a 2–4 week DataForSEO-vs-paid-competitor shadow comparison before any number reaches a client-facing report.</li>
+      <li>Design an alert for Clarity's no-backfill window before a client's pull risks missing the 3-day cutoff.</li>
+      <li>Revisit the Google v. SerpApi risk acceptance after the Sept 29, 2026 hearing.</li>
     </ol>
   </section>
 
