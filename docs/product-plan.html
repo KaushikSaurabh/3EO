@@ -378,7 +378,7 @@ footer {
         <tbody>
           <tr><td>GSC / GA4 / PSI / sitemap</td><td>official Google APIs, or <code>seo-monster</code> / <code>crawlseo</code> as a bundler</td><td>free / MIT</td><td>pick one bundler — pending</td></tr>
           <tr><td>Site crawl / audit</td><td><code>open-seo-crawler</code></td><td>MIT</td><td>confirmed</td></tr>
-          <tr><td>UX signal</td><td>Microsoft Clarity Data Export API</td><td>free, capped 10 req/day</td><td>confirmed — poll &amp; store</td></tr>
+          <tr><td>UX/heatmap signal</td><td><strong>OpenReplay, self-hosted</strong> — not Clarity</td><td>AGPLv3 + MIT core; <code>ee/</code> unused (SSO/RBAC only)</td><td>confirmed — full replay/heatmaps/rage-clicks/funnels free; own dedicated VPS, 16GB+</td></tr>
           <tr><td>Content drafting</td><td>LLM + <code>ai_tell_lint</code> gate</td><td>—</td><td>designed, not built</td></tr>
           <tr><td>Keyword / backlink / rank</td><td>DataForSEO</td><td>commercial, resale confirmed permitted</td><td>confirmed, cost absorbed</td></tr>
           <tr><td>AI-citation tracking</td><td><code>elmohq/elmo</code>, self-hosted</td><td>MIT</td><td>confirmed</td></tr>
@@ -400,6 +400,7 @@ footer {
     <ul>
       <li><strong>Modular monolith</strong>, not microservices, at this stage — consistent 2026 guidance for pre-scale SaaS.</li>
       <li><strong>One shared Postgres</strong>, multi-tenant via <code>tenant_id</code> + row-level security. Elmo points at the same instance, separate schema.</li>
+      <li><strong>OpenReplay is the one exception to "single host"</strong> — its 7-service stack runs on its own dedicated VPS; the job worker calls its API, same pattern as Elmo.</li>
       <li><strong>Background job queue is mandatory</strong> — every cadence-based task is a scheduled job, never inline request work.</li>
       <li><strong>Single Docker Compose host</strong> to start. Kubernetes is a later-stage move, not a day-one need.</li>
       <li><strong>Incremental OAuth</strong> — read-only scopes at signup, write scopes only at retainer upgrade, every grant logged with a timestamp.</li>
@@ -436,15 +437,15 @@ footer {
       <span class="risk-group-label high"><span class="dot high"></span>High</span>
 
       <div class="risk-card high">
-        <div class="risk-title">Clarity's GDPR posture is not automatic</div>
-        <div class="risk-scenario">Default config leaves form/PII fields unmasked; consent-gating and a DPA are required per client, not global.</div>
-        <div class="risk-status"><span class="status-pill resolved">Resolved in design</span>Klaro gates it per site. Microsoft has enforced consent signals for EEA/UK/Switzerland traffic since Oct 31, 2025 — already in effect, not a future date.</div>
+        <div class="risk-title">Session-recording GDPR posture is not automatic</div>
+        <div class="risk-scenario">Form/PII fields need explicit masking; consent-gating before load and a DPA-equivalent policy are required per client, not global.</div>
+        <div class="risk-status"><span class="status-pill resolved">Resolved in design</span>Klaro gates the OpenReplay script per site. Consent-mode enforcement precedent (Oct 31, 2025) means this is a live obligation, not a future one.</div>
       </div>
 
       <div class="risk-card high">
-        <div class="risk-title">Clarity's Data Export API has no pagination or backfill</div>
-        <div class="risk-scenario">1–3 day trailing window, 1,000-row cap. Any scheduling slip past the window loses that data permanently, not just late — and this risk grows with client count via scheduling-collision odds, not quota.</div>
-        <div class="risk-status"><span class="status-pill open">Open</span>Needs an operational safeguard (alert before a pull risks missing the cutoff).</div>
+        <div class="risk-title">OpenReplay self-hosting ops burden</div>
+        <div class="risk-scenario">7-service stack (Postgres, ClickHouse, Kafka, Redis, S3-compatible storage, API, Go microservices) needs its own dedicated VPS at 16GB+ RAM, plus an ongoing ~4–8 week upgrade cadence that's now our burden instead of Microsoft's.</div>
+        <div class="risk-status"><span class="status-pill accepted">Accepted, deliberate</span>Chosen specifically to eliminate the third-party rate-limit/auth dependency. Pilot on one dedicated box with a handful of clients first; set an explicit retention window immediately.</div>
       </div>
 
       <div class="risk-card high">
@@ -455,7 +456,7 @@ footer {
 
       <div class="risk-card high">
         <div class="risk-title">Quota/capacity math never run against a real client count</div>
-        <div class="risk-scenario">Clarity's 10/day cap, GSC/GA4/PSI quotas, and DataForSEO's call volume all stack once every client runs the same weekly schedule.</div>
+        <div class="risk-scenario">GSC/GA4/PSI quotas and DataForSEO's call volume all stack once every client runs the same weekly schedule.</div>
         <div class="risk-status"><span class="status-pill resolved">Resolved</span>GSC/GA4/PSI don't break at 100 clients if per-tenant OAuth is genuinely implemented — a shared service account instead would reintroduce a per-user quota bottleneck. Verify the build matches this intent.</div>
       </div>
 
@@ -516,7 +517,8 @@ footer {
       <li>Rank tracking ships in v1 via DataForSEO's SERP endpoint; the shared litigation-adjacent risk is explicitly accepted.</li>
       <li>PR outreach / guest posting scoped to suggest-and-draft only; execution stays human; cuttable from v1.</li>
       <li>OAuth friction accepted as essential, not a blocker.</li>
-      <li>Borrow OSS wherever the license permits — full stack license-audited (Open Connector, Elmo, seo-monster, crawlseo, open-seo-crawler, BullMQ, GlitchTip, WAL-G, Klaro, the SaaS boilerplate, Infisical core all clean). Nango and Infisical's <code>ee/</code> directory are the two pieces that need a paid license and are avoided.</li>
+      <li>Borrow OSS wherever the license permits — full stack license-audited (Open Connector, Elmo, seo-monster, crawlseo, open-seo-crawler, BullMQ, GlitchTip, WAL-G, Klaro, OpenReplay core, the SaaS boilerplate, Infisical core all clean). Nango and Infisical's <code>ee/</code> directory are the two pieces that need a paid license and are avoided.</li>
+      <li>UX/heatmap signal = self-hosted OpenReplay, not Microsoft Clarity — deliberately eliminates the third-party rate-limit/auth dependency, accepting real self-hosting ops cost in exchange. PostHog (multi-tenancy paid-gated) and Matomo (heatmap/replay is a separate paid plugin) were evaluated and rejected.</li>
     </ul>
   </section>
 
@@ -528,7 +530,7 @@ footer {
       <li>Build the <code>job_run_steps</code> idempotency layer on top of BullMQ — design resolved, implementation pending.</li>
       <li>Verify per-tenant OAuth (not a shared service account) is actually how GSC/GA4 gets built — the capacity math depends on it.</li>
       <li>Run a 2–4 week DataForSEO-vs-paid-competitor shadow comparison before any number reaches a client-facing report.</li>
-      <li>Design an alert for Clarity's no-backfill window before a client's pull risks missing the 3-day cutoff.</li>
+      <li>Pilot OpenReplay on one dedicated VPS with a handful of client sites; measure real per-session storage growth (no official figure exists) before committing a storage budget.</li>
       <li>Revisit the Google v. SerpApi risk acceptance after the Sept 29, 2026 hearing.</li>
     </ol>
   </section>
