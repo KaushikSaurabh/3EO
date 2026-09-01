@@ -1,0 +1,11 @@
+{
+  "name": "@3eo/integrations",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "src/rate-limiter.ts",
+  "types": "src/rate-limiter.ts",
+  "dependencies": {
+    "googleapis": "^144.0.0"
+  }
+}
