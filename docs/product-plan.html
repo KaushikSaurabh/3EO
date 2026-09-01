@@ -1,0 +1,523 @@
+<title>Ops Automation Plan</title>
+<meta name="description" content="Product plan for automating WE-Viral's SEO/AEO/GEO ops tracker: pipeline, task tiering, OSS tooling, architecture, and risk register.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Archivo+Expanded:wght@600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --paper: #eef1f0;
+  --paper-raised: #f8faf9;
+  --ink: #171b1a;
+  --muted: #5c655f;
+  --faint: #8b948e;
+  --line: #d5dbd8;
+  --line-strong: #b9c2be;
+  --accent: #1f7d74;
+  --accent-ink: #0f4d47;
+  --accent-soft: #dcece9;
+  --sev-block: #b4392f;
+  --sev-block-soft: #f3e0dd;
+  --sev-high: #a8721f;
+  --sev-high-soft: #f2e6d3;
+  --sev-med: #3a5f8a;
+  --sev-med-soft: #dde5ee;
+  --ok: #3d7a4f;
+  --ok-soft: #dcebe0;
+  --shadow: 0 1px 2px rgba(23,27,26,0.06), 0 8px 24px -12px rgba(23,27,26,0.18);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #121615;
+    --paper-raised: #191f1d;
+    --ink: #e9ede9;
+    --muted: #93a09a;
+    --faint: #6a746e;
+    --line: #293230;
+    --line-strong: #3a4441;
+    --accent: #55c7b9;
+    --accent-ink: #a8e6dc;
+    --accent-soft: #1b3835;
+    --sev-block: #e2685c;
+    --sev-block-soft: #3a2320;
+    --sev-high: #d4a24f;
+    --sev-high-soft: #362c17;
+    --sev-med: #82aada;
+    --sev-med-soft: #1f2c3a;
+    --ok: #7ec092;
+    --ok-soft: #1c3324;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -12px rgba(0,0,0,0.5);
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #121615;
+  --paper-raised: #191f1d;
+  --ink: #e9ede9;
+  --muted: #93a09a;
+  --faint: #6a746e;
+  --line: #293230;
+  --line-strong: #3a4441;
+  --accent: #55c7b9;
+  --accent-ink: #a8e6dc;
+  --accent-soft: #1b3835;
+  --sev-block: #e2685c;
+  --sev-block-soft: #3a2320;
+  --sev-high: #d4a24f;
+  --sev-high-soft: #362c17;
+  --sev-med: #82aada;
+  --sev-med-soft: #1f2c3a;
+  --ok: #7ec092;
+  --ok-soft: #1c3324;
+  --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -12px rgba(0,0,0,0.5);
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Source Serif 4", Georgia, "Times New Roman", serif;
+  font-size: 17px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--accent-soft); color: var(--accent-ink); }
+
+.wrap { max-width: 760px; margin: 0 auto; padding: 4rem 1.5rem 6rem; }
+
+/* ---- Header ---- */
+.doc-head { margin-bottom: 3rem; }
+.doc-meta {
+  display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 1.1rem;
+}
+.doc-meta .tag {
+  border: 1px solid var(--line-strong); border-radius: 3px;
+  padding: 0.18rem 0.5rem; color: var(--accent-ink); background: var(--accent-soft);
+  border-color: transparent;
+}
+h1 {
+  font-family: "Archivo Expanded", "Archivo", sans-serif;
+  font-weight: 700;
+  font-size: clamp(1.8rem, 4vw, 2.5rem);
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  margin: 0 0 0.6rem;
+}
+.doc-sub { color: var(--muted); font-size: 1.05rem; max-width: 58ch; margin: 0; }
+
+nav.toc {
+  margin-top: 2rem; padding: 1rem 1.2rem;
+  background: var(--paper-raised); border: 1px solid var(--line); border-radius: 10px;
+}
+nav.toc .toc-label {
+  font-family: "IBM Plex Mono", monospace; font-size: 0.68rem; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--faint); display: block; margin-bottom: 0.6rem;
+}
+nav.toc ol { margin: 0; padding: 0; list-style: none; columns: 2; column-gap: 1.5rem; }
+nav.toc li { break-inside: avoid; margin-bottom: 0.35rem; font-size: 0.88rem; }
+nav.toc a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line-strong); }
+nav.toc a:hover { color: var(--accent-ink); border-color: var(--accent); }
+
+/* ---- Sections ---- */
+section { margin-top: 3.2rem; scroll-margin-top: 1.5rem; }
+.sec-eyebrow {
+  font-family: "IBM Plex Mono", monospace; font-size: 0.7rem; letter-spacing: 0.09em;
+  text-transform: uppercase; color: var(--accent-ink); margin: 0 0 0.4rem;
+}
+h2 {
+  font-family: "Archivo", sans-serif; font-weight: 700; font-size: 1.5rem;
+  letter-spacing: -0.005em; text-wrap: balance; margin: 0 0 1rem;
+  padding-bottom: 0.6rem; border-bottom: 1px solid var(--line);
+}
+h3 {
+  font-family: "Archivo", sans-serif; font-weight: 600; font-size: 1.05rem;
+  margin: 1.6rem 0 0.6rem;
+}
+p { max-width: 66ch; }
+p + p { margin-top: 0.9rem; }
+strong { font-weight: 600; color: var(--ink); }
+code {
+  font-family: "IBM Plex Mono", monospace; font-size: 0.86em;
+  background: var(--paper-raised); border: 1px solid var(--line);
+  border-radius: 4px; padding: 0.08em 0.35em;
+}
+
+/* ---- Pipeline diagram ---- */
+.pipeline {
+  display: flex; flex-wrap: wrap; gap: 0; align-items: stretch;
+  margin: 1.6rem 0; border: 1px solid var(--line); border-radius: 12px;
+  overflow: hidden; background: var(--paper-raised); box-shadow: var(--shadow);
+}
+.pipe-step {
+  flex: 1 1 150px; padding: 1.1rem 1.1rem 1.2rem; position: relative;
+  border-right: 1px solid var(--line);
+}
+.pipe-step:last-child { border-right: none; }
+.pipe-step .n {
+  font-family: "IBM Plex Mono", monospace; font-size: 0.72rem; color: var(--accent-ink);
+  font-weight: 600;
+}
+.pipe-step h4 {
+  font-family: "Archivo", sans-serif; font-size: 1rem; font-weight: 700; margin: 0.35rem 0 0.3rem;
+}
+.pipe-step p { font-size: 0.83rem; color: var(--muted); margin: 0; max-width: none; }
+.pipe-step.human { background: var(--accent-soft); }
+.pipe-step.human h4 { color: var(--accent-ink); }
+.pipe-arrow {
+  display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  color: var(--faint); font-size: 1.1rem; padding: 0 0.15rem;
+}
+.publish-branch {
+  display: flex; flex-direction: column; gap: 0.5rem; margin-top: 1.5rem;
+}
+.branch-row { display: flex; gap: 0.8rem; align-items: baseline; }
+.branch-tag {
+  font-family: "IBM Plex Mono", monospace; font-size: 0.68rem; text-transform: uppercase;
+  letter-spacing: 0.05em; padding: 0.15rem 0.5rem; border-radius: 3px; flex: 0 0 auto;
+  background: var(--paper-raised); border: 1px solid var(--line-strong); color: var(--muted);
+}
+.branch-row p { margin: 0; font-size: 0.92rem; }
+
+/* ---- Tables ---- */
+.table-wrap { overflow-x: auto; margin: 1.2rem 0; border: 1px solid var(--line); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 0.88rem; min-width: 480px; }
+th {
+  font-family: "Archivo", sans-serif; font-weight: 600; font-size: 0.76rem;
+  text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted);
+  text-align: left; padding: 0.65rem 0.9rem; background: var(--paper-raised);
+  border-bottom: 1px solid var(--line-strong); white-space: nowrap;
+}
+td { padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+td:first-child, th:first-child { font-family: "IBM Plex Mono", monospace; font-size: 0.82em; }
+tbody tr:hover { background: var(--paper-raised); }
+
+/* ---- Severity chips / risk cards ---- */
+.risk-group { margin-top: 1.4rem; }
+.risk-group-label {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  font-family: "IBM Plex Mono", monospace; font-size: 0.75rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.8rem;
+}
+.dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; display: inline-block; }
+.dot.block { background: var(--sev-block); }
+.dot.high { background: var(--sev-high); }
+.dot.med { background: var(--sev-med); }
+.risk-group-label.block { color: var(--sev-block); }
+.risk-group-label.high { color: var(--sev-high); }
+.risk-group-label.med { color: var(--sev-med); }
+
+.risk-card {
+  border: 1px solid var(--line); border-left: 3px solid var(--line-strong);
+  border-radius: 8px; padding: 0.9rem 1.1rem; margin-bottom: 0.7rem; background: var(--paper-raised);
+}
+.risk-card.block { border-left-color: var(--sev-block); }
+.risk-card.high { border-left-color: var(--sev-high); }
+.risk-card.med { border-left-color: var(--sev-med); }
+.risk-card .risk-title { font-weight: 600; font-family: "Archivo", sans-serif; font-size: 0.96rem; margin-bottom: 0.3rem; }
+.risk-card .risk-scenario { font-size: 0.86rem; color: var(--muted); margin-bottom: 0.5rem; }
+.risk-card .risk-status { font-size: 0.86rem; }
+.status-pill {
+  display: inline-block; font-family: "IBM Plex Mono", monospace; font-size: 0.68rem;
+  text-transform: uppercase; letter-spacing: 0.04em; padding: 0.1rem 0.45rem;
+  border-radius: 3px; margin-right: 0.4rem; font-weight: 600;
+}
+.status-pill.open { background: var(--sev-block-soft); color: var(--sev-block); }
+.status-pill.mitigated { background: var(--ok-soft); color: var(--ok); }
+.status-pill.accepted { background: var(--sev-med-soft); color: var(--sev-med); }
+.status-pill.resolved { background: var(--ok-soft); color: var(--ok); }
+
+/* ---- Decisions / open items lists ---- */
+.decision-list, .open-list { list-style: none; margin: 0; padding: 0; }
+.decision-list li {
+  display: flex; gap: 0.7rem; padding: 0.55rem 0; border-bottom: 1px solid var(--line);
+  font-size: 0.94rem;
+}
+.decision-list li::before { content: "✓"; color: var(--ok); font-weight: 700; flex: 0 0 auto; }
+.open-list li {
+  display: flex; gap: 0.7rem; padding: 0.55rem 0; border-bottom: 1px solid var(--line);
+  font-size: 0.94rem; counter-increment: openitem;
+}
+.open-list { counter-reset: openitem; }
+.open-list li::before {
+  content: counter(openitem); font-family: "IBM Plex Mono", monospace; font-size: 0.75rem;
+  color: var(--accent-ink); background: var(--accent-soft); border-radius: 50%;
+  width: 1.3rem; height: 1.3rem; display: flex; align-items: center; justify-content: center;
+  flex: 0 0 auto;
+}
+.decision-list li:last-child, .open-list li:last-child { border-bottom: none; }
+
+.callout {
+  margin: 1.4rem 0; padding: 1rem 1.2rem; border-radius: 10px;
+  background: var(--accent-soft); border: 1px solid transparent;
+  font-size: 0.94rem;
+}
+.callout p { margin: 0; max-width: none; }
+.callout .callout-label {
+  font-family: "IBM Plex Mono", monospace; font-size: 0.68rem; text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--accent-ink); display: block; margin-bottom: 0.4rem; font-weight: 600;
+}
+
+footer {
+  margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--line);
+  font-family: "IBM Plex Mono", monospace; font-size: 0.72rem; color: var(--faint);
+}
+
+@media (max-width: 620px) {
+  .pipeline { flex-direction: column; }
+  .pipe-step { border-right: none; border-bottom: 1px solid var(--line); }
+  .pipe-step:last-child { border-bottom: none; }
+  .pipe-arrow { transform: rotate(90deg); padding: 0.3rem 0; }
+  nav.toc ol { columns: 1; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<div class="wrap">
+
+  <div class="doc-head">
+    <div class="doc-meta">
+      <span class="tag">Draft v1</span>
+      <span>2026-09-01</span>
+      <span>Owner — Johnny, WE-Viral</span>
+    </div>
+    <h1>SEO/AEO/GEO Ops Automation — Product Plan</h1>
+    <p class="doc-sub">The automation layer for WE-Viral's own ops tracker: what's actually automatable, which open-source pieces build it, and every risk that has to be closed before a client's Google account touches this system.</p>
+
+    <nav class="toc" aria-label="Table of contents">
+      <span class="toc-label">Contents</span>
+      <ol>
+        <li><a href="#origin">1. Origin &amp; what changed</a></li>
+        <li><a href="#pipeline">2. The pipeline</a></li>
+        <li><a href="#tiering">3. Task tiering</a></li>
+        <li><a href="#tooling">4. Tooling decisions</a></li>
+        <li><a href="#architecture">5. Architecture</a></li>
+        <li><a href="#risk">6. Risk register</a></li>
+        <li><a href="#decisions">7. Decisions log</a></li>
+        <li><a href="#open">8. Open items</a></li>
+        <li><a href="#sequencing">9. Sequencing</a></li>
+      </ol>
+    </nav>
+  </div>
+
+  <section id="origin">
+    <p class="sec-eyebrow">01 — Context</p>
+    <h2>Origin &amp; what changed</h2>
+    <p>Started as: <em>"a user signs up, enters a client name, selects tasks or the full suite, we bill them, the app executes everything and hands back reports."</em> That pitch doesn't survive a plausibility pass unchanged — roughly a third of the 29-task tracker depends on data or relationships no software can automate (proprietary backlink/keyword indexes, PR outreach, guest-post pitching), and the single most valuable piece — SERP rank tracking — sits inside live, unresolved litigation: <strong>Google v. SerpApi</strong>, DMCA §1201 anti-circumvention claims, filed December 2025.</p>
+    <p>What survived: a real, sellable pipeline that automates as much as free/OSS tooling honestly allows, is explicit about where a human has to sit, and reuses mature open-source rather than building infrastructure from zero.</p>
+  </section>
+
+  <section id="pipeline">
+    <p class="sec-eyebrow">02 — Flow</p>
+    <h2>The pipeline</h2>
+    <p>One sequence, not three parallel tiers. Approve is the only mandatory human step — everything before it runs unattended.</p>
+    <div class="pipeline">
+      <div class="pipe-step">
+        <span class="n">01 · AUTO</span>
+        <h4>Analyze</h4>
+        <p>GSC, GA4, PSI, Clarity, crawler, DataForSEO, Elmo — pulled on schedule, no human in the loop.</p>
+      </div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step">
+        <span class="n">02 · AUTO</span>
+        <h4>Draft</h4>
+        <p>LLM writes the content or recommendation, then passes through <code>ai_tell_lint</code> before it's shown to anyone.</p>
+      </div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step human">
+        <span class="n">03 · HUMAN</span>
+        <h4>Approve</h4>
+        <p>Client reviews, one click. The only step that isn't automatic — by design, not by limitation.</p>
+      </div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-step">
+        <span class="n">04 · BRANCHES</span>
+        <h4>Publish</h4>
+        <p>Splits by plan tier — see below.</p>
+      </div>
+    </div>
+    <div class="publish-branch">
+      <div class="branch-row">
+        <span class="branch-tag">Self-serve</span>
+        <p>Client takes the approved draft live themselves. We never hold write access to their site or profiles.</p>
+      </div>
+      <div class="branch-row">
+        <span class="branch-tag">Retainer</span>
+        <p>An agency human clicks Publish in our internal ops view, using elevated write-scope OAuth requested only at upgrade.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="tiering">
+    <p class="sec-eyebrow">03 — Scope</p>
+    <h2>Task tiering</h2>
+    <p>Drawn from the 29-task tracker, split by what's actually automatable rather than what we'd like to sell.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Tier</th><th>Count</th><th>Automatable?</th><th>Examples</th></tr></thead>
+        <tbody>
+          <tr><td>A — Autopilot</td><td>10</td><td>Fully, free official APIs, zero legal risk</td><td>GSC health, GA4, CWV/PSI, sitemap, schema validation, AI-crawler audit, monthly report</td></tr>
+          <tr><td>B — Assisted</td><td>7</td><td>AI drafts, client approves before anything ships</td><td>Alt text, internal linking, on-page rewrites, AEO restructuring, blog drafts, GBP copy, entity updates</td></tr>
+          <tr><td>C — Dependent</td><td>12</td><td>Needs paid data or is genuinely human labor</td><td>Keyword/backlink gap, rank tracking, AI-citation tracking, PR outreach, guest-post pitching</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="font-size:0.9rem;color:var(--muted)">Tier C's PR/guest-posting tasks are scoped to suggest-and-draft only — outreach stays human, and this slice is explicitly cuttable from v1 if it slows launch.</p>
+  </section>
+
+  <section id="tooling">
+    <p class="sec-eyebrow">04 — Stack</p>
+    <h2>Tooling decisions</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Capability</th><th>Tool</th><th>License</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>GSC / GA4 / PSI / sitemap</td><td>official Google APIs, or <code>seo-monster</code> / <code>crawlseo</code> as a bundler</td><td>free / MIT</td><td>pick one bundler — pending</td></tr>
+          <tr><td>Site crawl / audit</td><td><code>open-seo-crawler</code></td><td>MIT</td><td>confirmed</td></tr>
+          <tr><td>UX signal</td><td>Microsoft Clarity Data Export API</td><td>free, capped 10 req/day</td><td>confirmed — poll &amp; store</td></tr>
+          <tr><td>Content drafting</td><td>LLM + <code>ai_tell_lint</code> gate</td><td>—</td><td>designed, not built</td></tr>
+          <tr><td>Keyword / backlink / rank</td><td>DataForSEO</td><td>commercial, resale confirmed permitted</td><td>confirmed, cost absorbed</td></tr>
+          <tr><td>AI-citation tracking</td><td><code>elmohq/elmo</code>, self-hosted</td><td>MIT</td><td>confirmed</td></tr>
+          <tr><td>OAuth + token vault</td><td>Nango or Open Connector, self-hosted</td><td>Elastic / license conflict — verify</td><td>pending</td></tr>
+          <tr><td>General secrets</td><td>Infisical, self-hosted</td><td>MIT</td><td>confirmed</td></tr>
+          <tr><td>Billing / auth shell</td><td>Next.js SaaS boilerplate</td><td>MIT / Apache-2.0</td><td>pick one — pending</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="architecture">
+    <p class="sec-eyebrow">05 — System</p>
+    <h2>Architecture</h2>
+    <ul>
+      <li><strong>Modular monolith</strong>, not microservices, at this stage — consistent 2026 guidance for pre-scale SaaS.</li>
+      <li><strong>One shared Postgres</strong>, multi-tenant via <code>tenant_id</code> + row-level security. Elmo points at the same instance, separate schema.</li>
+      <li><strong>Background job queue is mandatory</strong> — every cadence-based task is a scheduled job, never inline request work.</li>
+      <li><strong>Single Docker Compose host</strong> to start. Kubernetes is a later-stage move, not a day-one need.</li>
+      <li><strong>Incremental OAuth</strong> — read-only scopes at signup, write scopes only at retainer upgrade, every grant logged with a timestamp.</li>
+    </ul>
+  </section>
+
+  <section id="risk">
+    <p class="sec-eyebrow">06 — Register</p>
+    <h2>Risk register</h2>
+
+    <div class="risk-group">
+      <span class="risk-group-label block"><span class="dot block"></span>Blocking</span>
+
+      <div class="risk-card block">
+        <div class="risk-title">Our Google OAuth app is unverified (Testing mode, 100-user cap)</div>
+        <div class="risk-scenario">Client #47 hits "app not verified" or the hard user cap at signup — the pitch dies on the first click.</div>
+        <div class="risk-status"><span class="status-pill mitigated">Not blocking</span>Sensitive-scope verification runs 3–10 business days on a clean submission. Domain verification and the Google-specific privacy policy can both start today, free, in parallel with build.</div>
+      </div>
+
+      <div class="risk-card block">
+        <div class="risk-title">No token-custody design</div>
+        <div class="risk-scenario">A breach hands an attacker live publish access to every client's Google Business Profile, not just our data.</div>
+        <div class="risk-status"><span class="status-pill mitigated">Mitigated</span>Nango or Open Connector (self-hosted, per-tenant isolation, encryption key never leaves our infra) + Infisical for general secrets — no custom KMS build needed.</div>
+      </div>
+
+      <div class="risk-card block">
+        <div class="risk-title">Multi-tenant blast radius once writes exist</div>
+        <div class="risk-scenario">A queue bug attaches client A's approved draft to client B's OAuth token — wrong content posted to a real client's live profile.</div>
+        <div class="risk-status"><span class="status-pill open">Open</span>Nango's per-tenant isolation helps, but no dry-run/staging gate is designed yet before any publish action goes live.</div>
+      </div>
+    </div>
+
+    <div class="risk-group">
+      <span class="risk-group-label high"><span class="dot high"></span>High</span>
+
+      <div class="risk-card high">
+        <div class="risk-title">Clarity's GDPR posture is not automatic</div>
+        <div class="risk-scenario">Default config leaves form/PII fields unmasked; consent-gating and a DPA are required per client, not global.</div>
+        <div class="risk-status"><span class="status-pill open">Open</span>Needs a per-client onboarding checklist item.</div>
+      </div>
+
+      <div class="risk-card high">
+        <div class="risk-title">No job-scheduler idempotency / retry design</div>
+        <div class="risk-scenario">A monthly report half-completes (GSC ok, GA4 times out) and either ships broken or drops silently.</div>
+        <div class="risk-status"><span class="status-pill open">Open</span>Evaluate Temporal or BullMQ — research backlog.</div>
+      </div>
+
+      <div class="risk-card high">
+        <div class="risk-title">Quota/capacity math never run against a real client count</div>
+        <div class="risk-scenario">Clarity's 10/day cap, GSC/GA4/PSI quotas, and DataForSEO's ~4–5s/call latency all stack once every client runs the same weekly schedule.</div>
+        <div class="risk-status"><span class="status-pill open">Open</span>Limits are listed, not modeled.</div>
+      </div>
+
+      <div class="risk-card high">
+        <div class="risk-title">Every third-party API can change on someone else's timeline</div>
+        <div class="risk-scenario">Demonstrated directly this session: Google is sunsetting the Custom Search API entirely by Jan 1, 2027.</div>
+        <div class="risk-status"><span class="status-pill accepted">Accepted, ongoing</span>Standing maintenance burden for the life of the product.</div>
+      </div>
+
+      <div class="risk-card high">
+        <div class="risk-title">The OSS foundation is young</div>
+        <div class="risk-scenario">Elmo: 146★/14 forks. Open Connector: ~800★/6 contributors. Small-team maintenance risk if either stalls.</div>
+        <div class="risk-status"><span class="status-pill accepted">Accepted, sized</span>Trading cash cost for maintenance-risk debt, knowingly.</div>
+      </div>
+    </div>
+
+    <div class="risk-group">
+      <span class="risk-group-label med"><span class="dot med"></span>Medium</span>
+
+      <div class="risk-card med">
+        <div class="risk-title">DataForSEO isn't Ahrefs/Semrush-grade</div>
+        <div class="risk-scenario">A client cross-checks our numbers against a Semrush trial and finds a mismatch.</div>
+        <div class="risk-status"><span class="status-pill open">Open</span>Disclose data provenance rather than imply parity.</div>
+      </div>
+
+      <div class="risk-card med">
+        <div class="risk-title">AI-citation "reference rate" is inherently noisy</div>
+        <div class="risk-scenario">LLM outputs vary run-to-run and models update silently underneath us — a bare percentage overstates precision.</div>
+        <div class="risk-status"><span class="status-pill open">Open</span>Needs confidence-interval framing, not a single number.</div>
+      </div>
+
+      <div class="risk-card med">
+        <div class="risk-title">AI-drafted content shipping without the house quality bar</div>
+        <div class="risk-scenario">The app mass-produces AI-tell content at scale across every client account.</div>
+        <div class="risk-status"><span class="status-pill resolved">Resolved in design</span><code>ai_tell_lint</code> runs before any draft reaches Approve.</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="decisions">
+    <p class="sec-eyebrow">07 — Record</p>
+    <h2>Decisions log</h2>
+    <ul class="decision-list">
+      <li>MVP scope = Tier A only, first.</li>
+      <li>Cost model = agency absorbs Tier C's metered cost — no BYOK, client experience is click-and-go.</li>
+      <li>Rank tracking ships in v1 via DataForSEO's SERP endpoint; the shared litigation-adjacent risk is explicitly accepted.</li>
+      <li>PR outreach / guest posting scoped to suggest-and-draft only; execution stays human; cuttable from v1.</li>
+      <li>OAuth friction accepted as essential, not a blocker.</li>
+      <li>Borrow OSS wherever the license permits — confirmed for MIT/Apache pieces; Open Connector gated on its license-file check.</li>
+    </ul>
+  </section>
+
+  <section id="open">
+    <p class="sec-eyebrow">08 — Backlog</p>
+    <h2>Open items</h2>
+    <ol class="open-list">
+      <li>Nango vs. Open Connector — check Open Connector's actual <code>LICENSE</code> file directly (site claims AGPL-3.0, third-party stats say Apache-2.0).</li>
+      <li>GBP API scope tier — resolve by configuring the real scopes in Google Cloud Console, not further search.</li>
+      <li>Job-scheduler idempotency/retry design — unresolved.</li>
+      <li>Quota/capacity math against a real client count — not yet run.</li>
+      <li>Clarity consent/masking rollout process per client — not yet designed.</li>
+    </ol>
+  </section>
+
+  <section id="sequencing">
+    <p class="sec-eyebrow">09 — Path</p>
+    <h2>Sequencing</h2>
+    <div class="callout">
+      <span class="callout-label">Recommendation</span>
+      <p>Build and run this against WE-Viral's <strong>own existing clients first</strong> — no public signup, no stranger's Google account, no billing flow. Blast radius stays contained to accounts we already operate, and the OAuth-verification clock isn't even running yet since there's no public consent screen. Prove reliability and the content-quality gate, get real per-client cost numbers — then externalize. Start Google verification prep now regardless; its lead time is fixed no matter when the rest gets built.</p>
+    </div>
+  </section>
+
+  <footer>EOEOEO / WE-Viral · Draft v1 · full source in PRD.md</footer>
+</div>
