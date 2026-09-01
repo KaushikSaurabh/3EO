@@ -1,6 +1,6 @@
-# EOEOEO — SEO / AEO / GEO Ops Tracker
+# 3EO — SEO / AEO / GEO Ops Tracker
 
-Reusable monthly-ops tracker template for the SEO/AEO/GEO team, built for agency-wide use (not a single-client sheet). This repo's filled instance is WE-Viral's own.
+Reusable monthly-ops tracker template for an SEO/AEO/GEO team, built for agency-wide use (not a single-client sheet). This repo also includes one filled example instance with real client data, not a template.
 
 ## File
 

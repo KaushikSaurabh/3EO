@@ -1,292 +1,122 @@
 <title>Ops Automation Plan</title>
-<meta name="description" content="Product plan for automating WE-Viral's SEO/AEO/GEO ops tracker: pipeline, task tiering, OSS tooling, architecture, and risk register.">
+<meta name="description" content="Product plan for automating an SEO/AEO/GEO ops tracker: pipeline, task tiering, a pilot-vs-external tooling split, architecture, and risk register.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Archivo+Expanded:wght@600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
 <style>
 :root {
-  --paper: #eef1f0;
-  --paper-raised: #f8faf9;
-  --ink: #171b1a;
-  --muted: #5c655f;
-  --faint: #8b948e;
-  --line: #d5dbd8;
-  --line-strong: #b9c2be;
-  --accent: #1f7d74;
-  --accent-ink: #0f4d47;
-  --accent-soft: #dcece9;
-  --sev-block: #b4392f;
-  --sev-block-soft: #f3e0dd;
-  --sev-high: #a8721f;
-  --sev-high-soft: #f2e6d3;
-  --sev-med: #3a5f8a;
-  --sev-med-soft: #dde5ee;
-  --ok: #3d7a4f;
-  --ok-soft: #dcebe0;
+  --paper: #eef1f0; --paper-raised: #f8faf9; --ink: #171b1a; --muted: #5c655f; --faint: #8b948e;
+  --line: #d5dbd8; --line-strong: #b9c2be; --accent: #1f7d74; --accent-ink: #0f4d47; --accent-soft: #dcece9;
+  --sev-block: #b4392f; --sev-block-soft: #f3e0dd; --sev-high: #a8721f; --sev-high-soft: #f2e6d3;
+  --sev-med: #3a5f8a; --sev-med-soft: #dde5ee; --ok: #3d7a4f; --ok-soft: #dcebe0;
   --shadow: 0 1px 2px rgba(23,27,26,0.06), 0 8px 24px -12px rgba(23,27,26,0.18);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --paper: #121615;
-    --paper-raised: #191f1d;
-    --ink: #e9ede9;
-    --muted: #93a09a;
-    --faint: #6a746e;
-    --line: #293230;
-    --line-strong: #3a4441;
-    --accent: #55c7b9;
-    --accent-ink: #a8e6dc;
-    --accent-soft: #1b3835;
-    --sev-block: #e2685c;
-    --sev-block-soft: #3a2320;
-    --sev-high: #d4a24f;
-    --sev-high-soft: #362c17;
-    --sev-med: #82aada;
-    --sev-med-soft: #1f2c3a;
-    --ok: #7ec092;
-    --ok-soft: #1c3324;
+    --paper: #121615; --paper-raised: #191f1d; --ink: #e9ede9; --muted: #93a09a; --faint: #6a746e;
+    --line: #293230; --line-strong: #3a4441; --accent: #55c7b9; --accent-ink: #a8e6dc; --accent-soft: #1b3835;
+    --sev-block: #e2685c; --sev-block-soft: #3a2320; --sev-high: #d4a24f; --sev-high-soft: #362c17;
+    --sev-med: #82aada; --sev-med-soft: #1f2c3a; --ok: #7ec092; --ok-soft: #1c3324;
     --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -12px rgba(0,0,0,0.5);
   }
 }
 :root[data-theme="dark"] {
-  --paper: #121615;
-  --paper-raised: #191f1d;
-  --ink: #e9ede9;
-  --muted: #93a09a;
-  --faint: #6a746e;
-  --line: #293230;
-  --line-strong: #3a4441;
-  --accent: #55c7b9;
-  --accent-ink: #a8e6dc;
-  --accent-soft: #1b3835;
-  --sev-block: #e2685c;
-  --sev-block-soft: #3a2320;
-  --sev-high: #d4a24f;
-  --sev-high-soft: #362c17;
-  --sev-med: #82aada;
-  --sev-med-soft: #1f2c3a;
-  --ok: #7ec092;
-  --ok-soft: #1c3324;
+  --paper: #121615; --paper-raised: #191f1d; --ink: #e9ede9; --muted: #93a09a; --faint: #6a746e;
+  --line: #293230; --line-strong: #3a4441; --accent: #55c7b9; --accent-ink: #a8e6dc; --accent-soft: #1b3835;
+  --sev-block: #e2685c; --sev-block-soft: #3a2320; --sev-high: #d4a24f; --sev-high-soft: #362c17;
+  --sev-med: #82aada; --sev-med-soft: #1f2c3a; --ok: #7ec092; --ok-soft: #1c3324;
   --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -12px rgba(0,0,0,0.5);
 }
-
 * { box-sizing: border-box; }
-body {
-  margin: 0;
-  background: var(--paper);
-  color: var(--ink);
-  font-family: "Source Serif 4", Georgia, "Times New Roman", serif;
-  font-size: 17px;
-  line-height: 1.65;
-  -webkit-font-smoothing: antialiased;
-}
-::selection { background: var(--accent-soft); color: var(--accent-ink); }
-
-.wrap { max-width: 760px; margin: 0 auto; padding: 4rem 1.5rem 6rem; }
-
-/* ---- Header ---- */
-.doc-head { margin-bottom: 3rem; }
-.doc-meta {
-  display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center;
-  font-family: "IBM Plex Mono", ui-monospace, monospace;
-  font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase;
-  color: var(--muted); margin-bottom: 1.1rem;
-}
-.doc-meta .tag {
-  border: 1px solid var(--line-strong); border-radius: 3px;
-  padding: 0.18rem 0.5rem; color: var(--accent-ink); background: var(--accent-soft);
-  border-color: transparent;
-}
-h1 {
-  font-family: "Archivo Expanded", "Archivo", sans-serif;
-  font-weight: 700;
-  font-size: clamp(1.8rem, 4vw, 2.5rem);
-  line-height: 1.12;
-  letter-spacing: -0.01em;
-  text-wrap: balance;
-  margin: 0 0 0.6rem;
-}
-.doc-sub { color: var(--muted); font-size: 1.05rem; max-width: 58ch; margin: 0; }
-
-nav.toc {
-  margin-top: 2rem; padding: 1rem 1.2rem;
-  background: var(--paper-raised); border: 1px solid var(--line); border-radius: 10px;
-}
-nav.toc .toc-label {
-  font-family: "IBM Plex Mono", monospace; font-size: 0.68rem; letter-spacing: 0.08em;
-  text-transform: uppercase; color: var(--faint); display: block; margin-bottom: 0.6rem;
-}
-nav.toc ol { margin: 0; padding: 0; list-style: none; columns: 2; column-gap: 1.5rem; }
-nav.toc li { break-inside: avoid; margin-bottom: 0.35rem; font-size: 0.88rem; }
-nav.toc a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line-strong); }
-nav.toc a:hover { color: var(--accent-ink); border-color: var(--accent); }
-
-/* ---- Sections ---- */
-section { margin-top: 3.2rem; scroll-margin-top: 1.5rem; }
-.sec-eyebrow {
-  font-family: "IBM Plex Mono", monospace; font-size: 0.7rem; letter-spacing: 0.09em;
-  text-transform: uppercase; color: var(--accent-ink); margin: 0 0 0.4rem;
-}
-h2 {
-  font-family: "Archivo", sans-serif; font-weight: 700; font-size: 1.5rem;
-  letter-spacing: -0.005em; text-wrap: balance; margin: 0 0 1rem;
-  padding-bottom: 0.6rem; border-bottom: 1px solid var(--line);
-}
-h3 {
-  font-family: "Archivo", sans-serif; font-weight: 600; font-size: 1.05rem;
-  margin: 1.6rem 0 0.6rem;
-}
-p { max-width: 66ch; }
-p + p { margin-top: 0.9rem; }
-strong { font-weight: 600; color: var(--ink); }
-code {
-  font-family: "IBM Plex Mono", monospace; font-size: 0.86em;
-  background: var(--paper-raised); border: 1px solid var(--line);
-  border-radius: 4px; padding: 0.08em 0.35em;
-}
-
-/* ---- Pipeline diagram ---- */
-.pipeline {
-  display: flex; flex-wrap: wrap; gap: 0; align-items: stretch;
-  margin: 1.6rem 0; border: 1px solid var(--line); border-radius: 12px;
-  overflow: hidden; background: var(--paper-raised); box-shadow: var(--shadow);
-}
-.pipe-step {
-  flex: 1 1 150px; padding: 1.1rem 1.1rem 1.2rem; position: relative;
-  border-right: 1px solid var(--line);
-}
-.pipe-step:last-child { border-right: none; }
-.pipe-step .n {
-  font-family: "IBM Plex Mono", monospace; font-size: 0.72rem; color: var(--accent-ink);
-  font-weight: 600;
-}
-.pipe-step h4 {
-  font-family: "Archivo", sans-serif; font-size: 1rem; font-weight: 700; margin: 0.35rem 0 0.3rem;
-}
-.pipe-step p { font-size: 0.83rem; color: var(--muted); margin: 0; max-width: none; }
-.pipe-step.human { background: var(--accent-soft); }
-.pipe-step.human h4 { color: var(--accent-ink); }
-.pipe-arrow {
-  display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
-  color: var(--faint); font-size: 1.1rem; padding: 0 0.15rem;
-}
-.publish-branch {
-  display: flex; flex-direction: column; gap: 0.5rem; margin-top: 1.5rem;
-}
-.branch-row { display: flex; gap: 0.8rem; align-items: baseline; }
-.branch-tag {
-  font-family: "IBM Plex Mono", monospace; font-size: 0.68rem; text-transform: uppercase;
-  letter-spacing: 0.05em; padding: 0.15rem 0.5rem; border-radius: 3px; flex: 0 0 auto;
-  background: var(--paper-raised); border: 1px solid var(--line-strong); color: var(--muted);
-}
-.branch-row p { margin: 0; font-size: 0.92rem; }
-
-/* ---- Tables ---- */
-.table-wrap { overflow-x: auto; margin: 1.2rem 0; border: 1px solid var(--line); border-radius: 10px; }
-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; min-width: 480px; }
-th {
-  font-family: "Archivo", sans-serif; font-weight: 600; font-size: 0.76rem;
-  text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted);
-  text-align: left; padding: 0.65rem 0.9rem; background: var(--paper-raised);
-  border-bottom: 1px solid var(--line-strong); white-space: nowrap;
-}
-td { padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-tr:last-child td { border-bottom: none; }
-td:first-child, th:first-child { font-family: "IBM Plex Mono", monospace; font-size: 0.82em; }
-tbody tr:hover { background: var(--paper-raised); }
-
-/* ---- Severity chips / risk cards ---- */
-.risk-group { margin-top: 1.4rem; }
-.risk-group-label {
-  display: inline-flex; align-items: center; gap: 0.45rem;
-  font-family: "IBM Plex Mono", monospace; font-size: 0.75rem; font-weight: 600;
-  text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.8rem;
-}
-.dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; display: inline-block; }
-.dot.block { background: var(--sev-block); }
-.dot.high { background: var(--sev-high); }
-.dot.med { background: var(--sev-med); }
-.risk-group-label.block { color: var(--sev-block); }
-.risk-group-label.high { color: var(--sev-high); }
-.risk-group-label.med { color: var(--sev-med); }
-
-.risk-card {
-  border: 1px solid var(--line); border-left: 3px solid var(--line-strong);
-  border-radius: 8px; padding: 0.9rem 1.1rem; margin-bottom: 0.7rem; background: var(--paper-raised);
-}
-.risk-card.block { border-left-color: var(--sev-block); }
-.risk-card.high { border-left-color: var(--sev-high); }
-.risk-card.med { border-left-color: var(--sev-med); }
-.risk-card .risk-title { font-weight: 600; font-family: "Archivo", sans-serif; font-size: 0.96rem; margin-bottom: 0.3rem; }
-.risk-card .risk-scenario { font-size: 0.86rem; color: var(--muted); margin-bottom: 0.5rem; }
-.risk-card .risk-status { font-size: 0.86rem; }
-.status-pill {
-  display: inline-block; font-family: "IBM Plex Mono", monospace; font-size: 0.68rem;
-  text-transform: uppercase; letter-spacing: 0.04em; padding: 0.1rem 0.45rem;
-  border-radius: 3px; margin-right: 0.4rem; font-weight: 600;
-}
-.status-pill.open { background: var(--sev-block-soft); color: var(--sev-block); }
-.status-pill.mitigated { background: var(--ok-soft); color: var(--ok); }
-.status-pill.accepted { background: var(--sev-med-soft); color: var(--sev-med); }
-.status-pill.resolved { background: var(--ok-soft); color: var(--ok); }
-
-/* ---- Decisions / open items lists ---- */
-.decision-list, .open-list { list-style: none; margin: 0; padding: 0; }
-.decision-list li {
-  display: flex; gap: 0.7rem; padding: 0.55rem 0; border-bottom: 1px solid var(--line);
-  font-size: 0.94rem;
-}
-.decision-list li::before { content: "✓"; color: var(--ok); font-weight: 700; flex: 0 0 auto; }
-.open-list li {
-  display: flex; gap: 0.7rem; padding: 0.55rem 0; border-bottom: 1px solid var(--line);
-  font-size: 0.94rem; counter-increment: openitem;
-}
-.open-list { counter-reset: openitem; }
-.open-list li::before {
-  content: counter(openitem); font-family: "IBM Plex Mono", monospace; font-size: 0.75rem;
-  color: var(--accent-ink); background: var(--accent-soft); border-radius: 50%;
-  width: 1.3rem; height: 1.3rem; display: flex; align-items: center; justify-content: center;
-  flex: 0 0 auto;
-}
-.decision-list li:last-child, .open-list li:last-child { border-bottom: none; }
-
-.callout {
-  margin: 1.4rem 0; padding: 1rem 1.2rem; border-radius: 10px;
-  background: var(--accent-soft); border: 1px solid transparent;
-  font-size: 0.94rem;
-}
-.callout p { margin: 0; max-width: none; }
-.callout .callout-label {
-  font-family: "IBM Plex Mono", monospace; font-size: 0.68rem; text-transform: uppercase;
-  letter-spacing: 0.06em; color: var(--accent-ink); display: block; margin-bottom: 0.4rem; font-weight: 600;
-}
-
-footer {
-  margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--line);
-  font-family: "IBM Plex Mono", monospace; font-size: 0.72rem; color: var(--faint);
-}
-
-@media (max-width: 620px) {
-  .pipeline { flex-direction: column; }
-  .pipe-step { border-right: none; border-bottom: 1px solid var(--line); }
-  .pipe-step:last-child { border-bottom: none; }
-  .pipe-arrow { transform: rotate(90deg); padding: 0.3rem 0; }
-  nav.toc ol { columns: 1; }
-}
-@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+body { margin:0; background:var(--paper); color:var(--ink); font-family:"Source Serif 4",Georgia,serif; font-size:17px; line-height:1.65; -webkit-font-smoothing:antialiased; }
+::selection { background:var(--accent-soft); color:var(--accent-ink); }
+.wrap { max-width:800px; margin:0 auto; padding:4rem 1.5rem 6rem; }
+.doc-head { margin-bottom:3rem; }
+.doc-meta { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; font-family:"IBM Plex Mono",monospace; font-size:.72rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-bottom:1.1rem; }
+.doc-meta .tag { border:1px solid var(--line-strong); border-radius:3px; padding:.18rem .5rem; color:var(--accent-ink); background:var(--accent-soft); border-color:transparent; }
+h1 { font-family:"Archivo Expanded","Archivo",sans-serif; font-weight:700; font-size:clamp(1.8rem,4vw,2.5rem); line-height:1.12; letter-spacing:-.01em; text-wrap:balance; margin:0 0 .6rem; }
+.doc-sub { color:var(--muted); font-size:1.05rem; max-width:60ch; margin:0; }
+.changenote { margin-top:1.2rem; padding:.9rem 1.1rem; border-radius:8px; background:var(--sev-high-soft); border-left:3px solid var(--sev-high); font-size:.9rem; }
+.changenote strong { color:var(--sev-high); }
+nav.toc { margin-top:2rem; padding:1rem 1.2rem; background:var(--paper-raised); border:1px solid var(--line); border-radius:10px; }
+nav.toc .toc-label { font-family:"IBM Plex Mono",monospace; font-size:.68rem; letter-spacing:.08em; text-transform:uppercase; color:var(--faint); display:block; margin-bottom:.6rem; }
+nav.toc ol { margin:0; padding:0; list-style:none; columns:2; column-gap:1.5rem; }
+nav.toc li { break-inside:avoid; margin-bottom:.35rem; font-size:.85rem; }
+nav.toc a { color:var(--ink); text-decoration:none; border-bottom:1px solid var(--line-strong); }
+nav.toc a:hover { color:var(--accent-ink); border-color:var(--accent); }
+section { margin-top:3.2rem; scroll-margin-top:1.5rem; }
+.sec-eyebrow { font-family:"IBM Plex Mono",monospace; font-size:.7rem; letter-spacing:.09em; text-transform:uppercase; color:var(--accent-ink); margin:0 0 .4rem; }
+h2 { font-family:"Archivo",sans-serif; font-weight:700; font-size:1.5rem; letter-spacing:-.005em; text-wrap:balance; margin:0 0 1rem; padding-bottom:.6rem; border-bottom:1px solid var(--line); }
+h3 { font-family:"Archivo",sans-serif; font-weight:600; font-size:1.05rem; margin:1.6rem 0 .6rem; }
+p { max-width:66ch; } p + p { margin-top:.9rem; }
+strong { font-weight:600; color:var(--ink); }
+code { font-family:"IBM Plex Mono",monospace; font-size:.86em; background:var(--paper-raised); border:1px solid var(--line); border-radius:4px; padding:.08em .35em; }
+.pipeline { display:flex; flex-wrap:wrap; gap:0; align-items:stretch; margin:1.6rem 0; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:var(--paper-raised); box-shadow:var(--shadow); }
+.pipe-step { flex:1 1 150px; padding:1.1rem 1.1rem 1.2rem; position:relative; border-right:1px solid var(--line); }
+.pipe-step:last-child { border-right:none; }
+.pipe-step .n { font-family:"IBM Plex Mono",monospace; font-size:.72rem; color:var(--accent-ink); font-weight:600; }
+.pipe-step h4 { font-family:"Archivo",sans-serif; font-size:1rem; font-weight:700; margin:.35rem 0 .3rem; }
+.pipe-step p { font-size:.83rem; color:var(--muted); margin:0; max-width:none; }
+.pipe-step.human { background:var(--accent-soft); }
+.pipe-step.human h4 { color:var(--accent-ink); }
+.pipe-arrow { display:flex; align-items:center; justify-content:center; flex:0 0 auto; color:var(--faint); font-size:1.1rem; padding:0 .15rem; }
+.table-wrap { overflow-x:auto; margin:1.2rem 0; border:1px solid var(--line); border-radius:10px; }
+table { width:100%; border-collapse:collapse; font-size:.86rem; min-width:480px; }
+th { font-family:"Archivo",sans-serif; font-weight:600; font-size:.74rem; text-transform:uppercase; letter-spacing:.03em; color:var(--muted); text-align:left; padding:.6rem .85rem; background:var(--paper-raised); border-bottom:1px solid var(--line-strong); white-space:nowrap; }
+td { padding:.65rem .85rem; border-bottom:1px solid var(--line); vertical-align:top; }
+tr:last-child td { border-bottom:none; }
+tbody tr:hover { background:var(--paper-raised); }
+.section-label { display:inline-block; font-family:"IBM Plex Mono",monospace; font-size:.68rem; text-transform:uppercase; letter-spacing:.05em; padding:.15rem .55rem; border-radius:4px; margin-bottom:.8rem; font-weight:600; }
+.section-label.pilot { background:var(--ok-soft); color:var(--ok); }
+.section-label.external { background:var(--sev-med-soft); color:var(--sev-med); }
+.risk-group { margin-top:1.4rem; }
+.risk-group-label { display:inline-flex; align-items:center; gap:.45rem; font-family:"IBM Plex Mono",monospace; font-size:.75rem; font-weight:600; text-transform:uppercase; letter-spacing:.06em; margin-bottom:.8rem; }
+.dot { width:.55rem; height:.55rem; border-radius:50%; display:inline-block; }
+.dot.block { background:var(--sev-block); } .dot.high { background:var(--sev-high); } .dot.med { background:var(--sev-med); }
+.risk-group-label.block { color:var(--sev-block); } .risk-group-label.high { color:var(--sev-high); } .risk-group-label.med { color:var(--sev-med); }
+.risk-card { border:1px solid var(--line); border-left:3px solid var(--line-strong); border-radius:8px; padding:.9rem 1.1rem; margin-bottom:.7rem; background:var(--paper-raised); }
+.risk-card.block { border-left-color:var(--sev-block); } .risk-card.high { border-left-color:var(--sev-high); } .risk-card.med { border-left-color:var(--sev-med); }
+.risk-card .risk-title { font-weight:600; font-family:"Archivo",sans-serif; font-size:.96rem; margin-bottom:.3rem; }
+.risk-card .risk-scenario { font-size:.86rem; color:var(--muted); margin-bottom:.5rem; }
+.risk-card .risk-status { font-size:.86rem; }
+.status-pill { display:inline-block; font-family:"IBM Plex Mono",monospace; font-size:.68rem; text-transform:uppercase; letter-spacing:.04em; padding:.1rem .45rem; border-radius:3px; margin-right:.4rem; font-weight:600; }
+.status-pill.open { background:var(--sev-block-soft); color:var(--sev-block); }
+.status-pill.mitigated { background:var(--ok-soft); color:var(--ok); }
+.status-pill.accepted { background:var(--sev-med-soft); color:var(--sev-med); }
+.status-pill.resolved { background:var(--ok-soft); color:var(--ok); }
+.decision-list, .open-list { list-style:none; margin:0; padding:0; }
+.decision-list li { display:flex; gap:.7rem; padding:.55rem 0; border-bottom:1px solid var(--line); font-size:.93rem; }
+.decision-list li::before { content:"✓"; color:var(--ok); font-weight:700; flex:0 0 auto; }
+.open-list { counter-reset:openitem; }
+.open-list li { display:flex; gap:.7rem; padding:.55rem 0; border-bottom:1px solid var(--line); font-size:.93rem; counter-increment:openitem; }
+.open-list li::before { content:counter(openitem); font-family:"IBM Plex Mono",monospace; font-size:.75rem; color:var(--accent-ink); background:var(--accent-soft); border-radius:50%; width:1.3rem; height:1.3rem; display:flex; align-items:center; justify-content:center; flex:0 0 auto; }
+.decision-list li:last-child, .open-list li:last-child { border-bottom:none; }
+.callout { margin:1.4rem 0; padding:1rem 1.2rem; border-radius:10px; background:var(--accent-soft); font-size:.94rem; }
+.callout p { margin:0; max-width:none; }
+.callout .callout-label { font-family:"IBM Plex Mono",monospace; font-size:.68rem; text-transform:uppercase; letter-spacing:.06em; color:var(--accent-ink); display:block; margin-bottom:.4rem; font-weight:600; }
+.callout.retro { background:var(--sev-high-soft); }
+.callout.retro .callout-label { color:var(--sev-high); }
+.phase { border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; padding:1rem 1.2rem; margin-bottom:.9rem; background:var(--paper-raised); }
+.phase-head { display:flex; align-items:baseline; gap:.7rem; flex-wrap:wrap; margin-bottom:.5rem; }
+.phase-n { font-family:"IBM Plex Mono",monospace; font-size:.72rem; color:var(--accent-ink); font-weight:600; }
+.phase-title { font-family:"Archivo",sans-serif; font-weight:700; font-size:1.05rem; }
+.phase-cost { margin-left:auto; font-family:"IBM Plex Mono",monospace; font-size:.68rem; text-transform:uppercase; letter-spacing:.04em; padding:.12rem .5rem; border-radius:3px; background:var(--ok-soft); color:var(--ok); font-weight:600; }
+footer { margin-top:4rem; padding-top:1.5rem; border-top:1px solid var(--line); font-family:"IBM Plex Mono",monospace; font-size:.72rem; color:var(--faint); }
+@media (max-width:620px) { .pipeline { flex-direction:column; } .pipe-step { border-right:none; border-bottom:1px solid var(--line); } .pipe-step:last-child { border-bottom:none; } .pipe-arrow { transform:rotate(90deg); padding:.3rem 0; } nav.toc ol { columns:1; } }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior:auto !important; } }
 </style>
 
 <div class="wrap">
-
   <div class="doc-head">
     <div class="doc-meta">
-      <span class="tag">Draft v1</span>
-      <span>2026-09-01</span>
-      <span>Owner — Johnny, WE-Viral</span>
+      <span class="tag">Draft v2</span>
+      <span>2026-09-02</span>
+      <span>Owner — Johnny</span>
     </div>
     <h1>SEO/AEO/GEO Ops Automation — Product Plan</h1>
-    <p class="doc-sub">The automation layer for WE-Viral's own ops tracker: what's actually automatable, which open-source pieces build it, and every risk that has to be closed before a client's Google account touches this system.</p>
+    <p class="doc-sub">The automation layer for an agency's own ops tracker — what's automatable, a pilot-vs-external tooling split, and every risk that has to close before a client's Google account touches this system.</p>
+    <div class="changenote"><strong>v2:</strong> cut OpenReplay entirely (added after a Clarity question, never required by any tracker task — see §7), deferred all auth/OAuth-verification infrastructure to Phase 5, re-scoped the pilot to a genuinely $0/month stack.</div>
 
     <nav class="toc" aria-label="Table of contents">
       <span class="toc-label">Contents</span>
@@ -294,14 +124,15 @@ footer {
         <li><a href="#origin">1. Origin &amp; what changed</a></li>
         <li><a href="#pipeline">2. The pipeline</a></li>
         <li><a href="#tiering">3. Task tiering</a></li>
-        <li><a href="#tooling">4. Tooling decisions</a></li>
+        <li><a href="#tooling">4. Tooling: pilot vs. external</a></li>
         <li><a href="#architecture">5. Architecture</a></li>
         <li><a href="#risk">6. Risk register</a></li>
-        <li><a href="#decisions">7. Decisions log</a></li>
-        <li><a href="#open">8. Open items</a></li>
+        <li><a href="#retro">7. Why v1 over-built this</a></li>
+        <li><a href="#decisions">8. Decisions log</a></li>
         <li><a href="#safety">9. Publish safety design</a></li>
         <li><a href="#economics">10. Unit economics</a></li>
-        <li><a href="#sequencing">11. Sequencing</a></li>
+        <li><a href="#open">11. Open items</a></li>
+        <li><a href="#sequencing">12. Sequencing</a></li>
       </ol>
     </nav>
   </div>
@@ -309,55 +140,27 @@ footer {
   <section id="origin">
     <p class="sec-eyebrow">01 — Context</p>
     <h2>Origin &amp; what changed</h2>
-    <p>Started as: <em>"a user signs up, enters a client name, selects tasks or the full suite, we bill them, the app executes everything and hands back reports."</em> That pitch doesn't survive a plausibility pass unchanged — roughly a third of the 29-task tracker depends on data or relationships no software can automate (proprietary backlink/keyword indexes, PR outreach, guest-post pitching), and the single most valuable piece — SERP rank tracking — sits inside live, unresolved litigation: <strong>Google v. SerpApi</strong>, DMCA §1201 anti-circumvention claims, filed December 2025.</p>
-    <p>What survived: a real, sellable pipeline that automates as much as free/OSS tooling honestly allows, is explicit about where a human has to sit, and reuses mature open-source rather than building infrastructure from zero.</p>
+    <p>Started as: <em>"a user signs up, enters a client name, selects tasks or the full suite, we bill them, the app executes everything and hands back reports."</em> That pitch doesn't survive a plausibility pass unchanged — roughly a third of the 29-task tracker depends on data or relationships no software can automate, and the single most valuable piece — SERP rank tracking — sits inside live, unresolved litigation: <strong>Google v. SerpApi</strong>, DMCA §1201 anti-circumvention claims, filed December 2025.</p>
+    <p>What survived: a real pipeline that automates as much as free/OSS tooling honestly allows, is explicit about where a human sits, reuses mature open-source instead of building from scratch — and, as of v2, builds only what the current phase needs rather than what a mature multi-tenant SaaS will eventually need.</p>
   </section>
 
   <section id="pipeline">
     <p class="sec-eyebrow">02 — Flow</p>
     <h2>The pipeline</h2>
-    <p>One sequence, not three parallel tiers. Approve is the only mandatory human step — everything before it runs unattended.</p>
     <div class="pipeline">
-      <div class="pipe-step">
-        <span class="n">01 · AUTO</span>
-        <h4>Analyze</h4>
-        <p>GSC, GA4, PSI, OpenReplay, crawler, DataForSEO, Elmo — pulled on schedule, no human in the loop.</p>
-      </div>
+      <div class="pipe-step"><span class="n">01 · AUTO</span><h4>Analyze</h4><p>GSC, GA4, PSI, crawler, DataForSEO, Elmo — pulled on schedule, no human in the loop.</p></div>
       <div class="pipe-arrow">→</div>
-      <div class="pipe-step">
-        <span class="n">02 · AUTO</span>
-        <h4>Draft</h4>
-        <p>LLM writes the content or recommendation, then passes through <code>ai_tell_lint</code> before it's shown to anyone.</p>
-      </div>
+      <div class="pipe-step"><span class="n">02 · AUTO</span><h4>Draft</h4><p>LLM writes the content, then passes through <code>ai_tell_lint</code> before anyone sees it.</p></div>
       <div class="pipe-arrow">→</div>
-      <div class="pipe-step human">
-        <span class="n">03 · HUMAN</span>
-        <h4>Approve</h4>
-        <p>Client reviews, one click. The only step that isn't automatic — by design, not by limitation.</p>
-      </div>
+      <div class="pipe-step human"><span class="n">03 · HUMAN</span><h4>Approve</h4><p>Client reviews, one click. The only mandatory human step.</p></div>
       <div class="pipe-arrow">→</div>
-      <div class="pipe-step">
-        <span class="n">04 · BRANCHES</span>
-        <h4>Publish</h4>
-        <p>Splits by plan tier — see below.</p>
-      </div>
-    </div>
-    <div class="publish-branch">
-      <div class="branch-row">
-        <span class="branch-tag">Self-serve</span>
-        <p>Client takes the approved draft live themselves. We never hold write access to their site or profiles.</p>
-      </div>
-      <div class="branch-row">
-        <span class="branch-tag">Retainer</span>
-        <p>An agency human clicks Publish in our internal ops view, using elevated write-scope OAuth requested only at upgrade.</p>
-      </div>
+      <div class="pipe-step"><span class="n">04 · BRANCHES</span><h4>Publish</h4><p>Pilot: always self-serve, our own team. Retainer-managed publish doesn't exist until Phase 4.</p></div>
     </div>
   </section>
 
   <section id="tiering">
     <p class="sec-eyebrow">03 — Scope</p>
     <h2>Task tiering</h2>
-    <p>Drawn from the 29-task tracker, split by what's actually automatable rather than what we'd like to sell.</p>
     <div class="table-wrap">
       <table>
         <thead><tr><th>Tier</th><th>Count</th><th>Automatable?</th><th>Examples</th></tr></thead>
@@ -368,29 +171,43 @@ footer {
         </tbody>
       </table>
     </div>
-    <p style="font-size:0.9rem;color:var(--muted)">Tier C's PR/guest-posting tasks are scoped to suggest-and-draft only — outreach stays human, and this slice is explicitly cuttable from v1 if it slows launch.</p>
   </section>
 
   <section id="tooling">
     <p class="sec-eyebrow">04 — Stack</p>
-    <h2>Tooling decisions</h2>
+    <h2>Tooling: pilot vs. external</h2>
+    <p>Two different stacks, on purpose. Pilot tooling costs nothing and adds nothing today's actual scale doesn't need; external tooling is deferred until there's a proven product and a real reason to carry the extra weight.</p>
+
+    <span class="section-label pilot">Pilot — Phases 1–3</span>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Capability</th><th>Tool</th><th>License</th><th>Status</th></tr></thead>
+        <thead><tr><th>Capability</th><th>Tool</th><th>Cost</th><th>Why not the heavier option</th></tr></thead>
         <tbody>
-          <tr><td>GSC / GA4 / PSI / sitemap</td><td>official Google APIs, or <code>seo-monster</code> / <code>crawlseo</code> as a bundler</td><td>free / MIT</td><td>pick one bundler — pending</td></tr>
-          <tr><td>Site crawl / audit</td><td><code>open-seo-crawler</code></td><td>MIT</td><td>confirmed</td></tr>
-          <tr><td>UX/heatmap signal</td><td><strong>OpenReplay, self-hosted</strong> — not Clarity</td><td>AGPLv3 + MIT core; <code>ee/</code> unused (SSO/RBAC only)</td><td>confirmed — full replay/heatmaps/rage-clicks/funnels free; own dedicated VPS, 16GB+</td></tr>
-          <tr><td>Content drafting</td><td>LLM + <code>ai_tell_lint</code> gate</td><td>—</td><td>designed, not built</td></tr>
-          <tr><td>Keyword / backlink / rank</td><td>DataForSEO</td><td>commercial, resale confirmed permitted</td><td>confirmed, cost absorbed</td></tr>
-          <tr><td>AI-citation tracking</td><td><code>elmohq/elmo</code>, self-hosted</td><td>MIT</td><td>confirmed</td></tr>
-          <tr><td>OAuth + token vault</td><td>Open Connector, self-hosted</td><td>Apache-2.0</td><td>confirmed — not Nango, whose license bars our exact use case</td></tr>
-          <tr><td>Job scheduler</td><td>BullMQ + custom idempotency table</td><td>MIT</td><td>confirmed — not Temporal (too heavy for our team)</td></tr>
-          <tr><td>Observability</td><td>GlitchTip + Prometheus/Grafana</td><td>MIT / Apache-2.0</td><td>confirmed</td></tr>
-          <tr><td>Postgres backup/DR</td><td>WAL-G + restore-test job</td><td>Apache-2.0</td><td>confirmed — not pgBackRest (archived Apr 2026)</td></tr>
-          <tr><td>Consent gating (Clarity)</td><td>Klaro, per client site</td><td>BSD-3-Clause</td><td>confirmed — enforcement live since Oct 31, 2025</td></tr>
-          <tr><td>General secrets</td><td>Infisical, self-hosted</td><td>MIT core / <code>ee/</code> proprietary</td><td>confirmed — stay out of <code>ee/</code></td></tr>
-          <tr><td>Billing / auth shell</td><td><code>next-saas-stripe-starter</code></td><td>MIT</td><td>confirmed</td></tr>
+          <tr><td>Auth</td><td>Existing Google Workspace OAuth (Testing mode)</td><td>$0</td><td>100 test users covers a handful of pilot clients — no public consent screen to verify</td></tr>
+          <tr><td>GSC/GA4/PSI/sitemap</td><td>official APIs, or <code>seo-monster</code>/<code>crawlseo</code></td><td>free/MIT</td><td>pick one — open item</td></tr>
+          <tr><td>Crawl/audit</td><td><code>open-seo-crawler</code></td><td>MIT</td><td>confirmed</td></tr>
+          <tr><td>Scheduling</td><td>cron-triggered script</td><td>$0</td><td>1–3 clients isn't a concurrency problem</td></tr>
+          <tr><td>Secrets</td><td>git-ignored <code>.env</code></td><td>$0</td><td>1–2 person team doesn't need rotation/audit yet</td></tr>
+          <tr><td>Error tracking</td><td>log file + Slack webhook</td><td>$0</td><td>no multi-service complexity to observe yet</td></tr>
+          <tr><td>Backup</td><td>nightly <code>pg_dump</code> → Backblaze B2 free tier</td><td>$0</td><td>PITR earns its way in with real data volume</td></tr>
+          <tr><td>Hosting</td><td>Oracle Always Free (2 OCPU/12GB)</td><td>$0</td><td>covers Postgres + a small script; Hetzner fallback if capacity fails</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="font-size:.9rem;color:var(--muted)"><strong>Pilot-phase fixed infrastructure cost: $0/month.</strong> Only spend is Tier C's metered calls (DataForSEO + Elmo), starting Phase 3, small at pilot volume — see §10.</p>
+
+    <span class="section-label external">External — Phase 5+, deferred not designed away</span>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Capability</th><th>Tool</th><th>License</th><th>Deferred because</th></tr></thead>
+        <tbody>
+          <tr><td>Public OAuth</td><td>Google verification, sensitive scopes</td><td>—</td><td>no public consent screen exists yet</td></tr>
+          <tr><td>OAuth token vault</td><td>Open Connector, self-hosted</td><td>Apache-2.0 — not Nango, whose license bars our exact use case</td><td>solves multi-tenant problem pilot's single grant doesn't have</td></tr>
+          <tr><td>Job scheduler at scale</td><td>BullMQ + <code>job_run_steps</code></td><td>MIT — not Temporal (too heavy), Windmill (AGPL re-expose risk) or Inngest (SSPL)</td><td>solves concurrency cron doesn't have at 1–3 clients</td></tr>
+          <tr><td>Observability</td><td>GlitchTip + Prometheus/Grafana</td><td>MIT/Apache-2.0</td><td>solves multi-service debugging a log file doesn't have</td></tr>
+          <tr><td>Backup at scale</td><td>WAL-G + restore-test</td><td>Apache-2.0</td><td><code>pg_dump</code> is enough until data volume grows</td></tr>
+          <tr><td>Secrets platform</td><td>Infisical</td><td>MIT core / <code>ee/</code> paid</td><td>solves multi-person sprawl <code>.env</code> doesn't have</td></tr>
+          <tr><td>Billing/auth shell</td><td><code>next-saas-stripe-starter</code></td><td>MIT</td><td>nothing to bill until public signup exists</td></tr>
         </tbody>
       </table>
     </div>
@@ -399,222 +216,146 @@ footer {
   <section id="architecture">
     <p class="sec-eyebrow">05 — System</p>
     <h2>Architecture</h2>
-    <ul>
-      <li><strong>Modular monolith</strong>, not microservices, at this stage — consistent 2026 guidance for pre-scale SaaS.</li>
-      <li><strong>One shared Postgres</strong>, multi-tenant via <code>tenant_id</code> + row-level security. Elmo points at the same instance, separate schema.</li>
-      <li><strong>OpenReplay is the one exception to "single host"</strong> — its 7-service stack runs on its own dedicated VPS; the job worker calls its API, same pattern as Elmo.</li>
-      <li><strong>Background job queue is mandatory</strong> — every cadence-based task is a scheduled job, never inline request work.</li>
-      <li><strong>Single Docker Compose host</strong> to start. Kubernetes is a later-stage move, not a day-one need.</li>
-      <li><strong>Incremental OAuth</strong> — read-only scopes at signup, write scopes only at retainer upgrade, every grant logged with a timestamp.</li>
-    </ul>
+    <p><strong>Pilot:</strong> one free-tier box, Postgres, a cron-triggered script, existing OAuth, <code>.env</code>, log+Slack alerting, <code>pg_dump</code> backups. That's the whole stack.</p>
+    <p><strong>External:</strong> modular monolith, one shared Postgres with <code>tenant_id</code> + row-level security, Elmo and Open Connector on separate schemas of the same instance, job queue once cron can't keep up, Kubernetes only past even that.</p>
+    <p style="font-size:.92rem;color:var(--muted)">The upgrade path is deliberate, not a rewrite: <code>/packages/tasks</code> doesn't change shape when cron becomes BullMQ — only what invokes it does.</p>
   </section>
 
   <section id="risk">
     <p class="sec-eyebrow">06 — Register</p>
     <h2>Risk register</h2>
-
     <div class="risk-group">
       <span class="risk-group-label block"><span class="dot block"></span>Blocking</span>
-
       <div class="risk-card block">
-        <div class="risk-title">Our Google OAuth app is unverified (Testing mode, 100-user cap)</div>
-        <div class="risk-scenario">Client #47 hits "app not verified" or the hard user cap at signup — the pitch dies on the first click.</div>
-        <div class="risk-status"><span class="status-pill mitigated">Not blocking</span>Sensitive-scope verification runs 3–10 business days on a clean submission. Domain verification and the Google-specific privacy policy can both start today, free, in parallel with build.</div>
+        <div class="risk-title">No token-custody design (Phase 5+)</div>
+        <div class="risk-scenario">A breach hands an attacker live publish-access to every client's Google Business Profile.</div>
+        <div class="risk-status"><span class="status-pill mitigated">Deferred, designed</span>Open Connector + Infisical, when Phase 5 builds them. We've audited Open Connector's license, not its security architecture — verify the latter before storing a real token.</div>
       </div>
-
       <div class="risk-card block">
-        <div class="risk-title">No token-custody design</div>
-        <div class="risk-scenario">A breach hands an attacker live publish access to every client's Google Business Profile, not just our data.</div>
-        <div class="risk-status"><span class="status-pill mitigated">Mitigated, with a caveat</span>Open Connector (self-hosted) + Infisical for general secrets — no custom KMS build needed. We audited Open Connector's <em>license</em>, not its security architecture — Nango's per-tenant isolation and never-leaves-our-infra key were verified product claims; Open Connector's equivalent hasn't been confirmed. Verify before storing a real token.</div>
-      </div>
-
-      <div class="risk-card block">
-        <div class="risk-title">Multi-tenant blast radius once writes exist</div>
-        <div class="risk-scenario">A queue bug attaches client A's approved draft to client B's OAuth token — wrong content posted to a real client's live profile.</div>
-        <div class="risk-status"><span class="status-pill resolved">Resolved in design</span>Bound single-use publish token + human-visible tenant-named confirm + server-side three-way tenant assertion before any write call — see §9. Still needs building and a canary rollout on one client.</div>
+        <div class="risk-title">Multi-tenant blast radius once writes exist (Phase 4+)</div>
+        <div class="risk-scenario">A bug attaches client A's draft to client B's OAuth token.</div>
+        <div class="risk-status"><span class="status-pill resolved">Resolved in design</span>See §9. Not relevant until Phase 4 — pilot Publish is always self-serve/manual.</div>
       </div>
     </div>
-
     <div class="risk-group">
       <span class="risk-group-label high"><span class="dot high"></span>High</span>
-
       <div class="risk-card high">
-        <div class="risk-title">Session-recording GDPR posture is not automatic</div>
-        <div class="risk-scenario">Form/PII fields need explicit masking; consent-gating before load and a DPA-equivalent policy are required per client, not global.</div>
-        <div class="risk-status"><span class="status-pill resolved">Resolved in design</span>Klaro gates the OpenReplay script per site. Consent-mode enforcement precedent (Oct 31, 2025) means this is a live obligation, not a future one.</div>
+        <div class="risk-title">Oracle Always Free reliability</div>
+        <div class="risk-scenario">Oracle silently halved the ARM allocation in June 2026, no announcement; regional capacity isn't guaranteed.</div>
+        <div class="risk-status"><span class="status-pill accepted">Accepted, monitored</span>~$15/mo Hetzner fallback if provisioning fails or terms change again — the honest "free until it's the bottleneck" trigger.</div>
       </div>
-
-      <div class="risk-card high">
-        <div class="risk-title">OpenReplay self-hosting ops burden</div>
-        <div class="risk-scenario">7-service stack (Postgres, ClickHouse, Kafka, Redis, S3-compatible storage, API, Go microservices) needs its own dedicated VPS at 16GB+ RAM, plus an ongoing ~4–8 week upgrade cadence that's now our burden instead of Microsoft's.</div>
-        <div class="risk-status"><span class="status-pill accepted">Accepted, deliberate</span>Chosen specifically to eliminate the third-party rate-limit/auth dependency. Pilot on one dedicated box with a handful of clients first; set an explicit retention window immediately.</div>
-      </div>
-
-      <div class="risk-card high">
-        <div class="risk-title">No job-scheduler idempotency / retry design</div>
-        <div class="risk-scenario">A monthly report half-completes (GSC ok, GA4 times out) and either ships broken or drops silently.</div>
-        <div class="risk-status"><span class="status-pill resolved">Resolved in design</span>BullMQ + a <code>job_run_steps</code> table + Flow Producer DAG + a stuck-step reconciler. Design closed, ~100–150 lines still to build.</div>
-      </div>
-
-      <div class="risk-card high">
-        <div class="risk-title">Quota/capacity math never run against a real client count</div>
-        <div class="risk-scenario">GSC/GA4/PSI quotas and DataForSEO's call volume all stack once every client runs the same weekly schedule.</div>
-        <div class="risk-status"><span class="status-pill resolved">Resolved</span>GSC/GA4/PSI don't break at 100 clients if per-tenant OAuth is genuinely implemented — a shared service account instead would reintroduce a per-user quota bottleneck. Verify the build matches this intent.</div>
-      </div>
-
       <div class="risk-card high">
         <div class="risk-title">DataForSEO "Live" vs "Standard" queue cost trap</div>
-        <div class="risk-scenario">Defaulting rank-tracking to the Live priority queue instead of Standard is a documented ~3.3x cost multiplier — at 100 clients, a linear, invisible margin leak from one wrong default.</div>
-        <div class="risk-status"><span class="status-pill open">Open</span>Enforce Standard queue as the default at the integration layer.</div>
+        <div class="risk-scenario">Defaulting to Live is a confirmed 3.3x cost multiplier.</div>
+        <div class="risk-status"><span class="status-pill mitigated">Mitigated at the code level</span>Standard queue is the default in <code>integrations/dataforseo.ts</code>, not a setting to forget. Real dollar impact at near-term scale is small (§10).</div>
       </div>
-
       <div class="risk-card high">
-        <div class="risk-title">Every third-party API can change on someone else's timeline</div>
-        <div class="risk-scenario">Demonstrated directly this session: Google is sunsetting the Custom Search API entirely by Jan 1, 2027.</div>
-        <div class="risk-status"><span class="status-pill accepted">Accepted, ongoing</span>Standing maintenance burden for the life of the product.</div>
+        <div class="risk-title">Every dependency can change or sunset on someone else's timeline</div>
+        <div class="risk-scenario">Demonstrated directly: Google is sunsetting the Custom Search API by Jan 1, 2027.</div>
+        <div class="risk-status"><span class="status-pill accepted">Accepted, ongoing</span></div>
       </div>
-
-      <div class="risk-card high">
-        <div class="risk-title">The OSS foundation is young</div>
-        <div class="risk-scenario">Elmo: 146★/14 forks. Open Connector: ~800★/6 contributors. Small-team maintenance risk if either stalls.</div>
-        <div class="risk-status"><span class="status-pill accepted">Accepted, sized</span>Trading cash cost for maintenance-risk debt, knowingly.</div>
-      </div>
-
       <div class="risk-card high">
         <div class="risk-title">Google v. SerpApi litigation</div>
-        <div class="risk-scenario">Our accepted rank-tracking risk (DataForSEO's SERP endpoint) shares the same legal theory as this live case.</div>
-        <div class="risk-status"><span class="status-pill accepted">De-risked, not resolved</span>July 20, 2026: most claims dismissed with prejudice. Google's Aug 10 amended complaint dropped Shopping/Maps, now hangs on two contested-copyright photos. Hearing Sept 29, 2026 — revisit after.</div>
-      </div>
-
-      <div class="risk-card high">
-        <div class="risk-title">GA4 also needs Consent Mode v2 — only OpenReplay's gating was designed</div>
-        <div class="risk-scenario">GA4 is Tier A, day-one, every client — this gap is earlier and more universal than the OpenReplay one it was found alongside.</div>
-        <div class="risk-status"><span class="status-pill open">Open</span>Klaro (already adopted) supports Consent Mode v2 natively — extending it to GA4 is likely small, but undesigned.</div>
+        <div class="risk-scenario">Our accepted rank-tracking risk shares the same legal theory.</div>
+        <div class="risk-status"><span class="status-pill accepted">De-risked, not resolved</span>Most claims dismissed with prejudice July 2026; hearing Sept 29, 2026 — revisit after.</div>
       </div>
     </div>
-
     <div class="risk-group">
       <span class="risk-group-label med"><span class="dot med"></span>Medium</span>
-
       <div class="risk-card med">
         <div class="risk-title">DataForSEO isn't Ahrefs/Semrush-grade</div>
-        <div class="risk-scenario">A client cross-checks our numbers against a Semrush trial and finds a mismatch.</div>
-        <div class="risk-status"><span class="status-pill open">Elevated by evidence</span>Independent verification is thinner than expected — real practitioner discussion was largely unfindable, and a named G2 reviewer specifically flags search-volume data quality. Run a 2–4 week shadow comparison against a paid competitor before any number ships client-facing.</div>
+        <div class="risk-scenario">A client cross-check could surface a mismatch.</div>
+        <div class="risk-status"><span class="status-pill open">Open</span>Run a 2–4 week shadow comparison before any number ships client-facing.</div>
       </div>
-
-      <div class="risk-card med">
-        <div class="risk-title">AI-citation "reference rate" is inherently noisy</div>
-        <div class="risk-scenario">LLM outputs vary run-to-run and models update silently underneath us — a bare percentage overstates precision.</div>
-        <div class="risk-status"><span class="status-pill open">Open</span>Needs confidence-interval framing, not a single number.</div>
-      </div>
-
       <div class="risk-card med">
         <div class="risk-title">AI-drafted content shipping without the house quality bar</div>
-        <div class="risk-scenario">The app mass-produces AI-tell content at scale across every client account.</div>
+        <div class="risk-scenario">The pipeline mass-produces AI-tell content at scale.</div>
         <div class="risk-status"><span class="status-pill resolved">Resolved in design</span><code>ai_tell_lint</code> runs before any draft reaches Approve.</div>
       </div>
     </div>
   </section>
 
-  <section id="decisions">
-    <p class="sec-eyebrow">07 — Record</p>
-    <h2>Decisions log</h2>
-    <ul class="decision-list">
-      <li>MVP scope = Tier A only, first.</li>
-      <li>Cost model = agency absorbs Tier C's metered cost — no BYOK, client experience is click-and-go.</li>
-      <li>Rank tracking (Tier C, via DataForSEO's SERP endpoint) ships whenever Tier C is built — not part of the Tier-A MVP; the shared litigation-adjacent risk is explicitly accepted.</li>
-      <li>PR outreach / guest posting scoped to suggest-and-draft only; execution stays human; cuttable from v1.</li>
-      <li>OAuth friction accepted as essential, not a blocker.</li>
-      <li>Borrow OSS wherever the license permits — full stack license-audited (Open Connector, Elmo, seo-monster, crawlseo, open-seo-crawler, BullMQ, GlitchTip, WAL-G, Klaro, OpenReplay core, the SaaS boilerplate, Infisical core all clean). Nango and Infisical's <code>ee/</code> directory are the two pieces that need a paid license and are avoided.</li>
-      <li>UX/heatmap signal = self-hosted OpenReplay, not Microsoft Clarity — deliberately eliminates the third-party rate-limit/auth dependency, accepting real self-hosting ops cost in exchange. PostHog (multi-tenancy paid-gated) and Matomo (heatmap/replay is a separate paid plugin) were evaluated and rejected.</li>
-    </ul>
+  <section id="retro">
+    <p class="sec-eyebrow">07 — Retrospective</p>
+    <h2>Why v1 over-built this</h2>
+    <div class="callout retro">
+      <span class="callout-label">Kept, not deleted</span>
+      <p>v1 added OpenReplay — a whole dedicated VPS, 7-service stack, ongoing patch burden — after a fair question about Microsoft Clarity. But no tracker task actually requires session-replay data. The miss: when the dependency became a problem, the response was "find a better tool," not "check whether this needs to exist at all." The same root cause almost recurred across Open Connector, BullMQ, GlitchTip/Prometheus, Infisical, and the SaaS boilerplate — all being built for a multi-tenant, publicly-signed-up product that doesn't exist yet. §4's pilot/external split is the fix, applied once to the whole stack.</p>
+    </div>
   </section>
 
-  <section id="open">
-    <p class="sec-eyebrow">08 — Backlog</p>
-    <h2>Open items</h2>
-    <ol class="open-list">
-      <li>GBP API scope tier — resolve by configuring the real scopes in Google Cloud Console, not further search.</li>
-      <li>Build the <code>job_run_steps</code> idempotency layer on top of BullMQ — design resolved, implementation pending.</li>
-      <li>Verify per-tenant OAuth (not a shared service account) is actually how GSC/GA4 gets built — the capacity math depends on it.</li>
-      <li>Run a 2–4 week DataForSEO-vs-paid-competitor shadow comparison before any number reaches a client-facing report.</li>
-      <li>Pilot OpenReplay on one dedicated VPS with a handful of client sites; measure real per-session storage growth (no official figure exists) before committing a storage budget.</li>
-      <li>Revisit the Google v. SerpApi risk acceptance after the Sept 29, 2026 hearing.</li>
-      <li>Verify Open Connector's actual token-isolation architecture, not just its license, before storing real client tokens.</li>
-      <li>Extend Klaro's consent-gating to cover GA4 (Consent Mode v2), not just OpenReplay.</li>
-      <li>Pick the Tier A bundler — <code>seo-monster</code> vs <code>crawlseo</code> — this blocks the actual first thing to build.</li>
-      <li>Validate the unit-economics model (§10) against real production metering, especially Elmo's cost and DataForSEO's Labs endpoints.</li>
-      <li>Build and canary-test the publish safety design (§9) against one real client before enabling it broadly.</li>
-    </ol>
+  <section id="decisions">
+    <p class="sec-eyebrow">08 — Record</p>
+    <h2>Decisions log</h2>
+    <ul class="decision-list">
+      <li>MVP scope = Tier A only, first, on the pilot stack.</li>
+      <li><strong>Auth postponed to Phase 5</strong> — pilot reuses the existing Google Workspace OAuth grant.</li>
+      <li><strong>Deploy cost target = $0/month</strong> — Oracle Always Free; upgrade only at a real, named bottleneck.</li>
+      <li>Pilot tooling deliberately minimal with named upgrade triggers, not built ahead of need.</li>
+      <li>Tier C cost (from Phase 3) = agency absorbs it — no BYOK, click-and-go.</li>
+      <li>Rank tracking ships via DataForSEO whenever Tier C is built; litigation-adjacent risk explicitly accepted.</li>
+      <li>PR outreach / guest posting scoped to suggest-and-draft only; execution stays human.</li>
+      <li>Borrow OSS wherever license permits — full stack audited; Infisical's <code>ee/</code> and Nango are avoided whenever built.</li>
+    </ul>
   </section>
 
   <section id="safety">
     <p class="sec-eyebrow">09 — Guardrail</p>
     <h2>Publish safety design</h2>
-    <p>Closes the last Blocking risk. Three deliberately small layers — not overbuilt, but a real safety net beneath a human click, not just the click itself.</p>
+    <p style="font-size:.92rem;color:var(--muted)">Relevant from Phase 4 onward — pilot Publish is self-serve/manual.</p>
     <div class="pipeline" style="flex-direction:column;">
-      <div class="pipe-step" style="border-right:none;border-bottom:1px solid var(--line);">
-        <span class="n">1 · TOKEN</span>
-        <h4>Bound publish token</h4>
-        <p>Generated at Approve, scoped to <code>(tenant_id, content_id, target_platform, target_account_id)</code>, short TTL, single-use. No publish job runs without one.</p>
-      </div>
-      <div class="pipe-step human" style="border-bottom:1px solid var(--line);">
-        <span class="n">2 · HUMAN</span>
-        <h4>Preview naming the tenant</h4>
-        <p>The agency human sees the exact payload and confirms via a button reading <em>"Publish to [Client Name]'s Google Business Profile"</em> — not a generic "Confirm." The client's name in the action is the sanity check.</p>
-      </div>
-      <div class="pipe-step" style="border-right:none;">
-        <span class="n">3 · ASSERT</span>
-        <h4>Server-side three-way match</h4>
-        <p>Immediately before the write call: re-fetch the token by <code>tenant_id</code>, re-fetch the target account by the same <code>tenant_id</code>, assert all three tenants match. Any mismatch aborts loud — the technical net under the human step.</p>
-      </div>
+      <div class="pipe-step" style="border-right:none;border-bottom:1px solid var(--line);"><span class="n">1 · TOKEN</span><h4>Bound publish token</h4><p>Scoped to <code>(tenant_id, content_id, target_platform, target_account_id)</code>, short TTL, single-use.</p></div>
+      <div class="pipe-step human" style="border-bottom:1px solid var(--line);"><span class="n">2 · HUMAN</span><h4>Preview naming the tenant</h4><p>Confirms via <em>"Publish to [Client Name]'s Google Business Profile"</em> — not a generic confirm.</p></div>
+      <div class="pipe-step" style="border-right:none;"><span class="n">3 · ASSERT</span><h4>Server-side three-way match</h4><p>Token-tenant, content-tenant, account-tenant must all match. Any mismatch aborts loud.</p></div>
     </div>
-    <p style="font-size:0.92rem;color:var(--muted)">Plus: the token is single-use (blocks a retried job from double-posting), a per-tenant daily publish cap acts as a circuit breaker, every attempt is logged immutably, and the first real write-scope rollout runs against one low-risk, consenting client, human-double-checked, before trusting it broadly.</p>
   </section>
 
   <section id="economics">
     <p class="sec-eyebrow">10 — Model</p>
     <h2>Unit economics</h2>
-    <p>First-pass model from published rate cards (DataForSEO, Anthropic, Hetzner) — not yet validated against real measured usage. Directional, not final.</p>
-    <h3>Fixed infrastructure (amortizes across all clients)</h3>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>Item</th><th>Est. monthly cost</th></tr></thead>
-        <tbody>
-          <tr><td>Main app host (~8 vCPU/16GB)</td><td>~$18</td></tr>
-          <tr><td>OpenReplay dedicated host (16GB+)</td><td>~$25–35</td></tr>
-          <tr><td>Object storage (backups + recordings)</td><td>~$10–20</td></tr>
-          <tr><td><strong>Total fixed</strong></td><td><strong>~$55–75/month</strong></td></tr>
-        </tbody>
-      </table>
-    </div>
-    <h3>Variable, per client per month</h3>
+    <p><strong>Pilot phase (1–3): $0/month fixed.</strong> No paid infrastructure exists — see §4.</p>
+    <h3>Once Tier C exists (Phase 3+), variable cost per client/month</h3>
     <div class="table-wrap">
       <table>
         <thead><tr><th>Source</th><th>Basis</th><th>Est. cost</th></tr></thead>
         <tbody>
-          <tr><td>DataForSEO (rank + keyword/backlink gap)</td><td>~200–300 SERP calls/mo, Standard queue</td><td>~$0.15–0.20</td></tr>
-          <tr><td>— same, misconfigured to Live queue</td><td>same volume, confirmed exactly 3.3x Standard</td><td>~$0.45–0.60</td></tr>
-          <tr><td>LLM content drafting (~15 drafts/mo)</td><td>Sonnet 5, ~5k in / 1.5k out per draft</td><td>~$0.55–0.60</td></tr>
-          <tr><td>AI-citation tracking (Elmo)</td><td>~100–160 calls/mo, multi-provider</td><td>~$5–8</td></tr>
+          <tr><td>DataForSEO</td><td>~200–300 SERP calls/mo, Standard queue</td><td>~$0.15–0.20</td></tr>
+          <tr><td>LLM drafting</td><td>~15 drafts/mo, Sonnet 5</td><td>~$0.55–0.60</td></tr>
+          <tr><td>AI-citation (Elmo)</td><td>~100–160 multi-provider calls/mo</td><td>~$5–8</td></tr>
           <tr><td><strong>Total variable</strong></td><td></td><td><strong>~$6–9/client/month</strong></td></tr>
         </tbody>
       </table>
     </div>
     <div class="callout">
       <span class="callout-label">Reading it</span>
-      <p>All-in: ~$14.50/client/month at 10 clients, dropping to ~$7.75–10/client/month at 100 as fixed cost amortizes. The earlier DataForSEO "cost trap" concern is directionally correct (Live is confirmed exactly 3.3x Standard) but smaller in absolute terms than it sounded — roughly $30–45/month in aggregate at 100 clients, not hundreds. <strong>The real cost driver is Elmo's AI-citation tracking</strong>, 5–15x every other line item combined — and the least precisely known figure here, since it runs on third-party providers' rates, not ours.</p>
+      <p>Phase 5's fixed cost returns at ~$30–40/month total (app host + storage) — down from v1's ~$55–75/month, the difference being OpenReplay's dedicated host, removed along with the tool. <strong>Elmo's AI-citation tracking is the real cost driver</strong>, 5–15x every other line item.</p>
     </div>
+  </section>
+
+  <section id="open">
+    <p class="sec-eyebrow">11 — Backlog</p>
+    <h2>Open items</h2>
+    <ol class="open-list">
+      <li>GBP API scope tier — resolve in Google Cloud Console when Phase 5 needs it.</li>
+      <li>Verify per-tenant OAuth (not a shared service account) is how Phase 5 gets built.</li>
+      <li>Run a 2–4 week DataForSEO shadow comparison before client-facing numbers ship (Phase 3).</li>
+      <li>Revisit the Google v. SerpApi risk acceptance after the Sept 29, 2026 hearing.</li>
+      <li>Verify Open Connector's token-isolation architecture before Phase 5 stores a real token.</li>
+      <li>Pick the Tier A bundler — <code>seo-monster</code> vs <code>crawlseo</code> — blocks the first thing to build.</li>
+      <li>Validate the unit-economics model against real metering once Tier C exists.</li>
+      <li>Build and canary-test the publish safety design before Phase 4 enables it broadly.</li>
+      <li>Write concrete numeric upgrade triggers for cron→BullMQ and <code>.env</code>→Infisical.</li>
+    </ol>
   </section>
 
   <section id="sequencing">
-    <p class="sec-eyebrow">11 — Path</p>
+    <p class="sec-eyebrow">12 — Path</p>
     <h2>Sequencing</h2>
     <div class="callout">
       <span class="callout-label">Recommendation</span>
-      <p>Build and run this against WE-Viral's <strong>own existing clients first</strong> — no public signup, no stranger's Google account, no billing flow. Blast radius stays contained to accounts we already operate, and the OAuth-verification clock isn't even running yet since there's no public consent screen. Prove reliability and the content-quality gate, get real per-client cost numbers — then externalize. Start Google verification prep now regardless; its lead time is fixed no matter when the rest gets built.</p>
+      <p>Build against our own existing clients first, on the pilot stack — no public signup, no stranger's Google account, no billing flow, no paid infrastructure. Neither the OAuth-verification clock nor any infrastructure spend starts until there's an actual reason. Prove reliability and the content-quality gate, get real per-client cost numbers from Phase 3's usage ledger, then externalize — and only then does Phase 5's heavier stack get built.</p>
     </div>
   </section>
 
-  <footer>EOEOEO / WE-Viral · Draft v1 · full source in PRD.md</footer>
+  <footer>3EO · Draft v2 · full source in PRD.md · technical/deployment/schedule companion: <a href="https://claude.ai/code/artifact/a5668eb3-e5d9-4c0f-b92e-f874522a9132" style="color:inherit">Build Plan</a></footer>
 </div>

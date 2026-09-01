@@ -1,0 +1,254 @@
+<title>Ops Automation Build Plan</title>
+<meta name="description" content="Technical architecture, deployment topology, and phased development schedule for the SEO/AEO/GEO ops automation app — a $0/month pilot phase, external infrastructure deferred to Phase 5.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Archivo+Expanded:wght@600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --paper: #eef1f0; --paper-raised: #f8faf9; --ink: #171b1a; --muted: #5c655f; --faint: #8b948e;
+  --line: #d5dbd8; --line-strong: #b9c2be; --accent: #1f7d74; --accent-ink: #0f4d47; --accent-soft: #dcece9;
+  --sev-block: #b4392f; --sev-block-soft: #f3e0dd; --sev-high: #a8721f; --sev-high-soft: #f2e6d3;
+  --sev-med: #3a5f8a; --sev-med-soft: #dde5ee; --ok: #3d7a4f; --ok-soft: #dcebe0;
+  --shadow: 0 1px 2px rgba(23,27,26,0.06), 0 8px 24px -12px rgba(23,27,26,0.18);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #121615; --paper-raised: #191f1d; --ink: #e9ede9; --muted: #93a09a; --faint: #6a746e;
+    --line: #293230; --line-strong: #3a4441; --accent: #55c7b9; --accent-ink: #a8e6dc; --accent-soft: #1b3835;
+    --sev-block: #e2685c; --sev-block-soft: #3a2320; --sev-high: #d4a24f; --sev-high-soft: #362c17;
+    --sev-med: #82aada; --sev-med-soft: #1f2c3a; --ok: #7ec092; --ok-soft: #1c3324;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -12px rgba(0,0,0,0.5);
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #121615; --paper-raised: #191f1d; --ink: #e9ede9; --muted: #93a09a; --faint: #6a746e;
+  --line: #293230; --line-strong: #3a4441; --accent: #55c7b9; --accent-ink: #a8e6dc; --accent-soft: #1b3835;
+  --sev-block: #e2685c; --sev-block-soft: #3a2320; --sev-high: #d4a24f; --sev-high-soft: #362c17;
+  --sev-med: #82aada; --sev-med-soft: #1f2c3a; --ok: #7ec092; --ok-soft: #1c3324;
+  --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -12px rgba(0,0,0,0.5);
+}
+* { box-sizing: border-box; }
+body { margin:0; background:var(--paper); color:var(--ink); font-family:"Source Serif 4",Georgia,serif; font-size:17px; line-height:1.65; -webkit-font-smoothing:antialiased; }
+::selection { background:var(--accent-soft); color:var(--accent-ink); }
+.wrap { max-width:800px; margin:0 auto; padding:4rem 1.5rem 6rem; }
+.doc-head { margin-bottom:3rem; }
+.doc-meta { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; font-family:"IBM Plex Mono",monospace; font-size:.72rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-bottom:1.1rem; }
+.doc-meta .tag { border:1px solid var(--line-strong); border-radius:3px; padding:.18rem .5rem; color:var(--accent-ink); background:var(--accent-soft); border-color:transparent; }
+h1 { font-family:"Archivo Expanded","Archivo",sans-serif; font-weight:700; font-size:clamp(1.8rem,4vw,2.5rem); line-height:1.12; letter-spacing:-.01em; text-wrap:balance; margin:0 0 .6rem; }
+.doc-sub { color:var(--muted); font-size:1.05rem; max-width:60ch; margin:0; }
+.doc-sub a { color:var(--accent-ink); }
+nav.toc { margin-top:2rem; padding:1rem 1.2rem; background:var(--paper-raised); border:1px solid var(--line); border-radius:10px; }
+nav.toc .toc-label { font-family:"IBM Plex Mono",monospace; font-size:.68rem; letter-spacing:.08em; text-transform:uppercase; color:var(--faint); display:block; margin-bottom:.6rem; }
+nav.toc ol { margin:0; padding:0; list-style:none; columns:2; column-gap:1.5rem; }
+nav.toc li { break-inside:avoid; margin-bottom:.35rem; font-size:.88rem; }
+nav.toc a { color:var(--ink); text-decoration:none; border-bottom:1px solid var(--line-strong); }
+nav.toc a:hover { color:var(--accent-ink); border-color:var(--accent); }
+section { margin-top:3.2rem; scroll-margin-top:1.5rem; }
+.sec-eyebrow { font-family:"IBM Plex Mono",monospace; font-size:.7rem; letter-spacing:.09em; text-transform:uppercase; color:var(--accent-ink); margin:0 0 .4rem; }
+h2 { font-family:"Archivo",sans-serif; font-weight:700; font-size:1.5rem; letter-spacing:-.005em; text-wrap:balance; margin:0 0 1rem; padding-bottom:.6rem; border-bottom:1px solid var(--line); }
+h3 { font-family:"Archivo",sans-serif; font-weight:600; font-size:1.02rem; margin:1.6rem 0 .6rem; }
+p { max-width:68ch; } p + p { margin-top:.9rem; }
+strong { font-weight:600; color:var(--ink); }
+code { font-family:"IBM Plex Mono",monospace; font-size:.86em; background:var(--paper-raised); border:1px solid var(--line); border-radius:4px; padding:.08em .35em; }
+pre { font-family:"IBM Plex Mono",monospace; font-size:.8rem; line-height:1.6; background:var(--paper-raised); border:1px solid var(--line); border-radius:10px; padding:1.1rem 1.3rem; overflow-x:auto; margin:1.2rem 0; }
+pre code { background:none; border:none; padding:0; }
+.comment { color:var(--muted); }
+.table-wrap { overflow-x:auto; margin:1.2rem 0; border:1px solid var(--line); border-radius:10px; }
+table { width:100%; border-collapse:collapse; font-size:.86rem; min-width:420px; }
+th { font-family:"Archivo",sans-serif; font-weight:600; font-size:.74rem; text-transform:uppercase; letter-spacing:.03em; color:var(--muted); text-align:left; padding:.6rem .85rem; background:var(--paper-raised); border-bottom:1px solid var(--line-strong); white-space:nowrap; }
+td { padding:.65rem .85rem; border-bottom:1px solid var(--line); vertical-align:top; }
+tr:last-child td { border-bottom:none; }
+tbody tr:hover { background:var(--paper-raised); }
+.phase { border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:8px; padding:1rem 1.2rem; margin-bottom:.9rem; background:var(--paper-raised); }
+.phase-head { display:flex; align-items:baseline; gap:.7rem; flex-wrap:wrap; margin-bottom:.5rem; }
+.phase-n { font-family:"IBM Plex Mono",monospace; font-size:.72rem; color:var(--accent-ink); font-weight:600; }
+.phase-title { font-family:"Archivo",sans-serif; font-weight:700; font-size:1.05rem; }
+.phase-size { margin-left:auto; font-family:"IBM Plex Mono",monospace; font-size:.68rem; text-transform:uppercase; letter-spacing:.04em; padding:.12rem .5rem; border-radius:3px; background:var(--accent-soft); color:var(--accent-ink); font-weight:600; }
+.phase-cost { font-family:"IBM Plex Mono",monospace; font-size:.68rem; text-transform:uppercase; letter-spacing:.04em; padding:.12rem .5rem; border-radius:3px; background:var(--ok-soft); color:var(--ok); font-weight:600; }
+.phase ul { margin:.5rem 0 0; padding-left:1.2rem; font-size:.92rem; }
+.phase li { margin-bottom:.3rem; }
+.phase-note { font-size:.88rem; color:var(--muted); margin-top:.5rem; }
+.callout { margin:1.4rem 0; padding:1rem 1.2rem; border-radius:10px; background:var(--accent-soft); font-size:.94rem; }
+.callout p { margin:0; max-width:none; }
+.callout .callout-label { font-family:"IBM Plex Mono",monospace; font-size:.68rem; text-transform:uppercase; letter-spacing:.06em; color:var(--accent-ink); display:block; margin-bottom:.4rem; font-weight:600; }
+.host-block { border:1px solid var(--line); border-radius:10px; padding:1.1rem 1.3rem; margin:1rem 0; background:var(--paper-raised); }
+.host-block h3 { margin-top:0; }
+.host-block.external { border-style:dashed; }
+footer { margin-top:4rem; padding-top:1.5rem; border-top:1px solid var(--line); font-family:"IBM Plex Mono",monospace; font-size:.72rem; color:var(--faint); }
+@media (max-width:620px) { nav.toc ol { columns:1; } .phase-size { margin-left:0; } }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior:auto !important; } }
+</style>
+
+<div class="wrap">
+  <div class="doc-head">
+    <div class="doc-meta">
+      <span class="tag">Draft v2</span>
+      <span>2026-09-02</span>
+      <span>Owner — Johnny</span>
+    </div>
+    <h1>Ops Automation — Build Plan</h1>
+    <p class="doc-sub">Technical architecture, deployment topology, and a phased schedule — a $0/month pilot phase, external infrastructure deferred to Phase 5. Companion to the <a href="https://claude.ai/code/artifact/c5732b73-fea9-4c47-b4e3-68398d4aec9b">Ops Automation Plan</a>, especially §4 and §7 there.</p>
+
+    <nav class="toc" aria-label="Table of contents">
+      <span class="toc-label">Contents</span>
+      <ol>
+        <li><a href="#layout">1. Repo / module layout</a></li>
+        <li><a href="#data">2. Data model</a></li>
+        <li><a href="#deploy">3. Deployment topology</a></li>
+        <li><a href="#phases">4. Development phases</a></li>
+        <li><a href="#done">5. What "done" means</a></li>
+      </ol>
+    </nav>
+  </div>
+
+  <section id="layout">
+    <p class="sec-eyebrow">01 — Structure</p>
+    <h2>Repo / module layout</h2>
+    <p>Sized for the pilot phase first — external-phase pieces (queue, token broker, secrets platform) are named as upgrade targets, not built now.</p>
+    <pre><code>/apps
+  /web        <span class="comment">Pilot: internal status page, no public auth/billing.</span>
+              <span class="comment">Becomes the full SaaS boilerplate shell only in Phase 5.</span>
+  /runner     <span class="comment">Pilot: a cron-triggered script, one invocation per cadence.</span>
+              <span class="comment">Becomes a BullMQ worker only when cron demonstrably can't keep up.</span>
+/packages
+  /db         <span class="comment">Postgres schema + migrations + typed client — unchanged whether</span>
+              <span class="comment">the scheduler is cron or BullMQ. Deliberately scheduler-agnostic.</span>
+  /tasks      <span class="comment">One module per tracker task (TSK-001…024, DEL-001…005) —</span>
+              <span class="comment">fetch → normalize → write. 1:1 with the tracker's own rows.</span>
+              <span class="comment">Doesn't change shape between pilot and external phases.</span>
+  /integrations
+    gsc.ts / ga4.ts / psi.ts / gbp.ts   <span class="comment">official API wrappers, using the</span>
+                                         <span class="comment">existing Google Workspace OAuth grant</span>
+    dataforseo.ts                       <span class="comment">Standard queue by default in code</span>
+    elmo.ts                             <span class="comment">Phase 3</span>
+    llm.ts                              <span class="comment">Claude wrapper + ai_tell_lint gate — a draft</span>
+                                         <span class="comment">can't reach pending_approval without passing it</span>
+/infra
+  docker-compose.pilot.yml     <span class="comment">Phases 1–3: web, runner, Postgres. That's it.</span>
+  docker-compose.external.yml  <span class="comment">Phase 5+: adds Redis+BullMQ, Open Connector,</span>
+                                <span class="comment">Infisical, GlitchTip, Prometheus/Grafana</span></code></pre>
+    <p>Every task module mapping 1:1 to a tracker row is deliberate — it keeps the tracker Johnny actually reasons about and the code in permanent lockstep. This part doesn't change between phases; only what invokes the task modules does.</p>
+  </section>
+
+  <section id="data">
+    <p class="sec-eyebrow">02 — Schema</p>
+    <h2>Data model</h2>
+    <p>Built once, used by both phases.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Table</th><th>Key columns</th><th>Purpose</th></tr></thead>
+        <tbody>
+          <tr><td>tenants</td><td>id, name, plan_tier, created_at</td><td>a handful in the pilot, more later</td></tr>
+          <tr><td>oauth_grants</td><td>tenant_id, scope, granted_at, source</td><td>pilot: which of the existing grant's scopes cover which client</td></tr>
+          <tr><td>tasks</td><td>task_id, tier, pillar, cadence</td><td>static, seeded from the tracker</td></tr>
+          <tr><td>job_run_steps</td><td>tenant_id, run_id, step, status, idempotency_key</td><td>built once, used by cron or BullMQ alike</td></tr>
+          <tr><td>drafts</td><td>tenant_id, task_id, content, lint_result, status</td><td>Tier B output, Phase 2</td></tr>
+          <tr><td>publish_tokens</td><td>tenant_id, content_id, target, token, consumed_at</td><td>publish-safety design, Phase 4</td></tr>
+          <tr><td>publish_audit_log</td><td>tenant_id, content_id, actor, timestamp</td><td>immutable, Phase 4</td></tr>
+          <tr><td>usage_ledger</td><td>tenant_id, source, cost_usd, timestamp</td><td>from Phase 3's first Tier C call — turns the cost model into a measured number</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="font-size:.9rem;color:var(--muted)"><code>job_run_steps</code> is worth building correctly from Phase 1 even though cron doesn't strictly need it yet — cheap to build right the first time, expensive to retrofit once real task history depends on it.</p>
+  </section>
+
+  <section id="deploy">
+    <p class="sec-eyebrow">03 — Infra</p>
+    <h2>Deployment topology</h2>
+
+    <div class="host-block">
+      <h3>Pilot (Phases 1–3) — one box</h3>
+      <ul>
+        <li><strong>Host</strong>: Oracle Cloud Always Free, 2 OCPU/12GB ARM (cut from 4/24 in June 2026, no announcement — still free forever, just smaller than older guides describe). Runs Postgres, the status page, and the cron runner.</li>
+        <li><strong>Backup</strong>: nightly <code>pg_dump</code>, encrypted, to Backblaze B2's free 10GB tier. Manual restore check monthly at this data volume.</li>
+        <li><strong>Reverse proxy</strong>: Caddy if exposed at all — otherwise SSH tunnel/VPN only, no external users yet.</li>
+        <li><strong>Fallback</strong>: ~$15/mo Hetzner box if Oracle capacity or terms fail — the real "ultimate bottleneck" trigger, not a number picked in advance.</li>
+        <li><strong>No CI/CD yet</strong> — <code>git pull && docker compose up -d --build</code> is the right amount of process at this scale.</li>
+      </ul>
+    </div>
+
+    <div class="host-block external">
+      <h3>External (Phase 5+) — two hosts, real CI/CD</h3>
+      <ul>
+        <li><strong>Host A</strong>: ~8 vCPU/16GB — web, worker, Postgres, Redis, Open Connector, Infisical, GlitchTip, Prometheus/Grafana, WAL-G.</li>
+        <li><strong>Host B</strong>: not currently planned — v1's OpenReplay-driven second host was cut (see the Plan's §7); a future feature that genuinely needs dedicated infra gets evaluated then, not carried forward speculatively.</li>
+        <li><strong>CI/CD</strong>: GitHub Actions, lint/typecheck/test on PR, deploy on merge. Still no blue-green — add staged rollouts once client count justifies it.</li>
+        <li><strong>Staging environment</strong>: added here, not before — nothing a staging environment protects exists until a stranger's Google account is in play.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="phases">
+    <p class="sec-eyebrow">04 — Sequence</p>
+    <h2>Development phases</h2>
+    <p>Sized in relative effort, not calendar dates.</p>
+
+    <div class="phase">
+      <div class="phase-head"><span class="phase-n">PHASE 0</span><span class="phase-title">Prep</span><span class="phase-cost">$0</span><span class="phase-size">S</span></div>
+      <ul>
+        <li>Pick the Tier A bundler (<code>seo-monster</code> vs <code>crawlseo</code>) — blocks Phase 1.</li>
+        <li>Provision the one Oracle Always Free box; confirm the existing OAuth grant covers pilot clients' properties.</li>
+      </ul>
+      <p class="phase-note"><strong>No Google OAuth verification work starts here</strong> — deferred to Phase 5, where a public consent screen actually exists to verify.</p>
+    </div>
+
+    <div class="phase">
+      <div class="phase-head"><span class="phase-n">PHASE 1</span><span class="phase-title">Tier A MVP, on the pilot stack</span><span class="phase-cost">$0</span><span class="phase-size">L</span></div>
+      <ul>
+        <li>Data model + migrations: tenants, oauth_grants, tasks, job_run_steps.</li>
+        <li>Google API integrations via the existing OAuth grant — no token broker.</li>
+        <li>Cron runner, one invocation per cadence, looping over pilot clients.</li>
+        <li>The 10 Tier A task modules; a minimal internal status page.</li>
+      </ul>
+      <p class="phase-note"><strong>Deploy against 1–3 of our own real clients, run for real weeks before Phase 2.</strong> The bulk of the real engineering work.</p>
+    </div>
+
+    <div class="phase">
+      <div class="phase-head"><span class="phase-n">PHASE 2</span><span class="phase-title">Tier B — assisted drafting</span><span class="phase-cost">low usage-cost</span><span class="phase-size">M</span></div>
+      <ul>
+        <li>Claude API integration; <code>ai_tell_lint</code> as a hard gate, not optional.</li>
+        <li>Approve UI — still internal-only.</li>
+      </ul>
+    </div>
+
+    <div class="phase">
+      <div class="phase-head"><span class="phase-n">PHASE 3</span><span class="phase-title">Tier C</span><span class="phase-cost">~$6–9/client</span><span class="phase-size">M</span></div>
+      <ul>
+        <li>DataForSEO integration — Standard queue is the code default.</li>
+        <li>Elmo deployed (own schema, same box), integrated for AI-citation tracking.</li>
+        <li><code>usage_ledger</code> writes from the first call — validates the cost model.</li>
+      </ul>
+      <p class="phase-note">Smaller than v1's Phase 3 — OpenReplay's own deployment is no longer part of it.</p>
+    </div>
+
+    <div class="phase">
+      <div class="phase-head"><span class="phase-n">PHASE 4</span><span class="phase-title">Publish safety</span><span class="phase-cost">$0</span><span class="phase-size">M</span></div>
+      <ul>
+        <li>Build the bound-token + tenant-named-confirm + three-way-assertion design, for real, for the first time — the first phase writing to a live external account at all.</li>
+        <li>Still our own clients — no incremental OAuth upgrade needed yet.</li>
+      </ul>
+      <p class="phase-note"><strong>Canary: one real client, human-double-checked</strong> for the first several publishes.</p>
+    </div>
+
+    <div class="phase">
+      <div class="phase-head"><span class="phase-n">PHASE 5</span><span class="phase-title">External productization</span><span class="phase-cost">~$30–40/mo fixed</span><span class="phase-size">L</span></div>
+      <ul>
+        <li>Now the deferred pieces get built: Google OAuth verification, Open Connector, incremental OAuth, BullMQ replacing cron, Infisical replacing <code>.env</code>, GlitchTip/Prometheus replacing log+Slack, the SaaS boilerplate's public auth/Stripe.</li>
+        <li>Add the staging environment. Multi-tenant onboarding, tested against Phase 4's design first.</li>
+      </ul>
+      <p class="phase-note">Most likely phase to reveal problems 1–4 couldn't surface. Starts "when Phases 1–4 have proven themselves," not a fixed date picked today.</p>
+    </div>
+  </section>
+
+  <section id="done">
+    <p class="sec-eyebrow">05 — Bar</p>
+    <h2>What "done" means</h2>
+    <div class="callout">
+      <span class="callout-label">Not "the code exists"</span>
+      <p>"It ran unattended against a real client for real weeks and nothing silently broke." Phase 1 isn't done when the last Tier A module is written — it's done when a report shipped correctly, unattended, for three consecutive weeks. Same bar every phase after — the standard this whole plan holds every OSS tool claim to, applied to our own code and our own scoping decisions alike.</p>
+    </div>
+  </section>
+
+  <footer>3EO · Draft v2 · full source in BUILD_PLAN.md</footer>
+</div>
