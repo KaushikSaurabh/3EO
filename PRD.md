@@ -1,16 +1,16 @@
 # SEO / AEO / GEO Ops Automation — Product Plan
 
-Status: Draft v2 · 2026-09-02 · Owner: Johnny
+Status: Draft v3 · 2026-09-02 · Owner: Johnny
 
 Source of truth for the automation-app extension of this repo's ops tracker (`Worksheet _ AEO_GEO_SEO _ WE-Viral.xlsx`). Rendered version: `docs/product-plan.html`. Technical/deployment/schedule companion: `BUILD_PLAN.md` (rendered: `docs/build-plan.html`).
 
-**v2 change note**: cut OpenReplay/Klaro entirely (added after a Clarity question, never actually required by any tracker task — see §7), deferred all auth/OAuth-verification/multi-tenant infrastructure to Phase 5, and re-scoped the pilot phase to a genuinely $0/month stack. See §7 for the full reasoning on why v1 over-built this.
+**v3 change note**: an adversarial review round (one general-purpose pre-build audit, one `ecc:architect` independent pass, plus two closing research threads) caught a plan-breaking bug before any code was written — Testing-mode OAuth refresh tokens expire every 7 days, directly contradicting the pilot's own "run unattended for weeks" success bar — and a real gap in the data model (nowhere to store task results). Both fixed below, along with a dozen smaller cheap-now/expensive-later items. See §7 and §13.
 
 ## 1. Origin & what changed
 
-Started as: "an app where a user signs up, enters a client name, selects tasks or the full suite, we bill them, the app executes everything and hands back reports." After a plausibility pass, that pitch doesn't survive contact with reality unchanged — about a third of the 29-task tracker depends on data or relationships no software can automate (proprietary backlink/keyword indexes, PR outreach, guest-post pitching), and one of the most valuable pieces (SERP rank tracking) sits inside live, unresolved litigation (Google v. SerpApi, DMCA §1201 anti-circumvention claims, filed Dec 2025).
+Started as: "an app where a user signs up, enters a client name, selects tasks or the full suite, we bill them, the app executes everything and hands back reports." After a plausibility pass, that pitch doesn't survive contact with reality unchanged — about a third of the 29-task tracker depends on data or relationships no software can automate, and one of the most valuable pieces (SERP rank tracking) sits inside live, unresolved litigation (Google v. SerpApi, DMCA §1201 anti-circumvention claims, filed Dec 2025).
 
-What survived: a real, sellable pipeline that automates as much as free/OSS tooling honestly allows, is explicit about where a human has to sit, reuses mature open-source instead of building infrastructure from scratch — and, as of v2, builds only what the *current* phase needs rather than what a mature multi-tenant SaaS will eventually need.
+What survived: a real, sellable pipeline that automates as much as free/OSS tooling honestly allows, is explicit about where a human has to sit, reuses mature open-source instead of building infrastructure from scratch, builds only what the current phase needs (v2), and — as of v3 — has been through an adversarial pre-build review specifically to catch expensive mistakes before engineering time is spent, not after.
 
 ## 2. The pipeline
 
@@ -24,7 +24,7 @@ Analyze (fully automatic)  →  Draft (fully automatic)  →  Approve (human, on
                                                                                             exist during the pilot)
 ```
 
-Approve is the only mandatory human step. During the pilot (Phases 1–3), Publish is always self-serve — our own team reviews the output and acts on it directly, since we're the ones running the pilot on our own clients. The retainer branch (agency-executed publish via elevated OAuth) doesn't exist until Phase 4.
+Approve is the only mandatory human step. During the pilot (Phases 1–3), Publish is always self-serve — our own team reviews the output and acts on it directly. The retainer branch (agency-executed publish via elevated OAuth) doesn't exist until Phase 4.
 
 ## 3. Task tiering (from the 29-task tracker)
 
@@ -36,128 +36,161 @@ Approve is the only mandatory human step. During the pilot (Phases 1–3), Publi
 
 Tier C PR/guest-posting tasks are scoped down to *suggest + draft content*, not execute — outreach stays human, and this piece is explicitly cuttable if it slows launch.
 
+Tasks (`TSK-*`) and deliverables (`DEL-*`) are modeled differently, per §13's finding: **tasks fetch from APIs and write facts; deliverables (like the monthly report compile) read already-stored facts and compose them.** A deliverable that re-fetches from source APIs is slow, burns quota, and can disagree with the dashboard reading the same period.
+
 ## 4. Tooling — pilot phase vs. external phase
 
-Two different stacks, on purpose. Pilot tooling is chosen to cost nothing and add nothing that today's actual scale (a handful of pilot clients) doesn't need; external tooling is deferred until there's a proven product and a real reason (public signups, real concurrency, a team beyond 1–2 people) to carry the extra weight.
+Two different stacks, on purpose. Pilot tooling costs nothing (with one named exception, see below) and adds nothing today's actual scale doesn't need; external tooling is deferred until there's a proven product and a real reason to carry the extra weight.
 
-### Pilot phase (Phases 1–3) — what actually gets built now
+### Pilot phase (Phases 1–3)
 
-| Capability | Tool | Cost | Why this, not the heavier option |
+| Capability | Tool | Cost | Notes |
 |---|---|---|---|
-| Auth | **Existing Google Workspace OAuth** (Testing mode, `himanshu@we-viral.com`, already working) | $0 | Testing mode allows 100 test users — far more than a handful of pilot clients. No public consent screen, no verification submission needed yet |
-| GSC + GA4 + PSI/CrUX + sitemap | official Google APIs, or `avansaber/seo-monster` / `crawlseo/crawlseo` as a bundled foundation | free / MIT | pick one bundler — open item |
-| Site crawl / technical audit | `puneetindersingh/open-seo-crawler` | free / MIT | confirmed |
-| Scheduling | **Cron-triggered script**, not a job queue | $0 | 1–3 clients doesn't create a concurrency problem a queue solves. Upgrade trigger: real job overlap, or client count high enough that sequential execution is too slow (see §8) |
-| Secrets | **Git-ignored `.env`** + shared password manager | $0 | A 1–2 person team doesn't need centralized secret rotation/audit yet. Upgrade trigger: team grows, or a second environment needs its own secret set |
-| Error tracking | **Log file + a Slack webhook on failure** | $0 | A full observability stack solves a multi-service, multi-client-concurrency problem this phase doesn't have |
-| Backup | Nightly `pg_dump` → Backblaze B2 (free 10GB tier) | $0 | PITR-grade backup (WAL-G) earns its way back in with real data volume/criticality; a pilot's data is small and reconstructible |
-| Hosting | **Oracle Cloud Always Free** (2 OCPU/12GB ARM, cut from 4/24 in June 2026 — still free forever, not a trial) | $0 | Comfortably covers Postgres + a small script at this scale. Real caveat: Oracle has changed this once already without notice, and regional capacity isn't guaranteed — fallback is a ~$15/mo Hetzner box if provisioning fails |
-| Content drafting | LLM (Claude) — **must pass `ai_tell_lint` before reaching Approve** | usage-based, small at pilot volume | Tier B, Phase 2 |
-| Keyword / backlink / rank data | DataForSEO, pay-as-you-go, Standard queue enforced by default in code | usage-based, ~$0.15–0.20/client/month at pilot volume | Tier C, Phase 3 |
-| AI-citation / AEO tracking | `elmohq/elmo`, self-hosted, own Postgres schema | MIT, usage-based LLM pass-through (~$5–8/client/month) | Tier C, Phase 3 |
+| Auth for GSC/GA4 | **Google service account**, added as a Viewer on each client's property | $0 | **Not OAuth.** Testing-mode OAuth's refresh token expires every 7 days — directly incompatible with "run unattended for weeks." A service account has no token expiry and no consent screen. Tier A needs zero OAuth as a result |
+| Auth for PSI/CrUX | API key | $0 | no auth needed at all |
+| GSC + GA4 client libraries | `googleapis`/`@googleapis/searchconsole` + `@google-analytics/data` (Google's own Node team, Apache-2.0) | free | closed decision — not `seo-monster` (Python/MCP-only, wrong runtime for a backend service) or `crawlseo` (private Next.js app, no `exports`, missing GA4 entirely) |
+| Sitemap monitoring | `robots-parser` + a small XML parser (e.g. `fast-xml-parser`) | free/MIT | thin, purpose-built |
+| Site crawl / technical audit | **Crawlee** (Apache-2.0, Apify, 22k+★, actively released) as the crawl engine, with SEO-specific checks (titles/canonicals/headings) written on top, using `puneetindersingh/open-seo-crawler`'s MIT source as a reference, not a dependency | free | Crawlee is a mature, Node-native crawling engine; neither evaluated MCP-shaped bundler fit the "cron job calls a function" use case |
+| Scheduling | **Cron-triggered, resumable driver** — not a job queue | $0 | Cron doesn't give retry/backoff for free the way BullMQ would, so `job_run_steps` (see below) is the pilot's actual retry mechanism, not a nice-to-have built ahead of need. Requires an advisory lock against overlapping runs and a deterministic idempotency key — see `BUILD_PLAN.md` §2 |
+| Secrets | Git-ignored `.env` + shared password manager | $0 | Correct upgrade trigger: **the first per-tenant credential that has to live in Postgres**, not team size or environment count |
+| Error tracking | Log file + Slack webhook on failure, **plus a free heartbeat ping** (healthchecks.io or cronitor) on successful completion | $0 | The webhook only fires on a thrown error; the heartbeat is what catches "cron didn't run at all" (box rebooted, container down) — silence is the actual most likely pilot failure mode |
+| Backup | Nightly `pg_dump` → **Cloudflare R2** (not Backblaze B2) | $0 | R2's free tier has zero egress fees unconditionally; B2 caps free egress at 3x stored data, which a restore-*testing* workflow (repeatedly pulling the same files down) can plausibly exceed |
+| Hosting | **~$15/mo Hetzner box**, named exception to $0 — see §6 | ~$15/mo | Oracle Always Free downgraded from primary to optional/speculative |
+| CI/CD | GitHub Actions, build + push to GHCR, box does `docker compose pull && up -d` | $0 | Building a Next.js image on a 2-OCPU ARM box directly is slower and more failure-prone than a free CI build — "no CI/CD" was costing more ops, not less |
+| Content drafting | LLM (Claude) — must pass `ai_tell_lint` before reaching Approve, capped retry then a `lint_failed` status surfaced to a human | usage-based, small at pilot volume | Tier B, Phase 2 |
+| Keyword / backlink / rank data | DataForSEO, pay-as-you-go, Standard queue enforced in code | ~$0.15–0.20/client/month | Tier C, Phase 3 |
+| AI-citation / AEO tracking | `elmohq/elmo`, self-hosted, **own database** (not just own schema) on the same Postgres cluster, with its own dedicated per-provider API keys so cost is measured, not estimated | MIT, ~$5–8/client/month | Tier C, Phase 3 — see §13 for why a shared schema and shared keys would both be mistakes here |
 
-**Pilot-phase fixed infrastructure cost: $0/month.** The only real spend is Tier C's metered API calls (DataForSEO + Elmo), which don't start until Phase 3 and are small at pilot client counts (see §10).
+**The one deliberate exception to $0**: hosting. See §6 for why Oracle Always Free doesn't actually serve the pilot's purpose and Hetzner is the honest default, not a fallback.
 
 ### External phase (Phase 5+) — deferred, not designed away
 
-These are still the right calls *once there's a proven product and a public signup flow* — they solve real problems that don't exist yet:
-
 | Capability | Tool | License | Deferred because |
 |---|---|---|---|
-| Public OAuth for external clients | Google verification (sensitive scopes, ~3–10 business days if clean) | — | No public consent screen exists until Phase 5 — nothing to verify yet |
-| OAuth token vault, multi-tenant | `oomol-lab/open-connector`, self-hosted | Apache-2.0 (confirmed from repo `LICENSE.txt`; **not Nango** — its Elastic License 2.0 explicitly bars our exact "hosted service to third parties" use case) | Solves a multi-tenant token problem the pilot's single Google Workspace grant doesn't have |
-| Background job scheduler at real scale | BullMQ (Redis) + `job_run_steps` idempotency table + Flow Producer DAGs | MIT (not Temporal — 30+ table schema, more ops maturity than needed; not Windmill — AGPL "re-expose to users" clause is a live legal question for a client-facing product; not Inngest — SSPL, avoidable ambiguity) | Solves a concurrency/retry problem cron doesn't have at 1–3 clients |
-| Observability | GlitchTip (Sentry-wire-compatible) + Prometheus/Grafana | MIT / Apache-2.0 | Solves a multi-service, multi-client debugging problem a log file doesn't have |
-| Postgres backup at scale | WAL-G + object storage + scheduled restore-test | Apache-2.0 (not pgBackRest — archived April 2026, unmaintained) | Solves an RPO/RTO problem `pg_dump` is good enough for until data volume/criticality grows |
-| Secrets management | Infisical, self-hosted | MIT core / proprietary `ee/` needs a paid seat license | Solves a multi-person, multi-environment secret-sprawl problem `.env` doesn't have yet |
-| Billing / auth / multi-tenant shell | `mickasmt/next-saas-stripe-starter` | MIT | Nothing to bill or authenticate until there's a public signup flow |
+| Public OAuth for external clients | Google verification (sensitive scopes, ~3–10 business days if clean) | — | No public consent screen exists until Phase 5 |
+| Per-tenant OAuth + token vault | `oomol-lab/open-connector`, self-hosted | Apache-2.0 — not Nango, whose license bars our exact use case | Solves a multi-tenant token problem the pilot's service-account model doesn't have |
+| Background job scheduler at real scale | BullMQ (Redis) + Flow Producer DAGs, executing the same step-array task-module contract already built in the pilot | MIT — not Temporal (too heavy), Windmill (AGPL re-expose risk), or Inngest (SSPL) | Solves durability/concurrency cron's single-process model doesn't have |
+| Observability | GlitchTip + Prometheus/Grafana | MIT/Apache-2.0 | Solves multi-service debugging a log file doesn't have |
+| Postgres backup at scale | WAL-G + restore-test | Apache-2.0 — not pgBackRest (archived) | `pg_dump` is enough until data volume/criticality grows |
+| Secrets platform | Infisical | MIT core / `ee/` paid | Solves multi-person secret sprawl `.env` doesn't have |
+| Public auth / billing | Hand-rolled (NextAuth + Stripe directly), **not** a pre-built SaaS boilerplate | — | See §13 — grafting a boilerplate's own Prisma schema onto an already-designed data model is an undisclosed rewrite; deciding to hand-roll this in Phase 5, once there's an actual signup flow to build, removes the conflict entirely rather than papering over it |
 
 ## 5. Architecture
 
-**Pilot (Phases 1–3)**: one free-tier box (Oracle Always Free, 2 OCPU/12GB), Postgres, a cron-triggered script per cadence, existing OAuth credentials, `.env` secrets, log-file + Slack alerting, `pg_dump` backups. That's the whole stack. No queue, no token broker, no observability platform, no billing.
+**Pilot (Phases 1–3)**: a Hetzner box (~$15/mo, see §6), Postgres, a **resumable** cron-triggered driver (not a fire-and-forget script), Google service-account + API-key auth, `.env` secrets, log+Slack+heartbeat alerting, `pg_dump`-to-R2 backups, GitHub Actions CI. No queue, no token broker, no observability platform, no billing, no OAuth at all for Tier A.
 
-**External (Phase 5+)**: modular monolith, not microservices — 2026 guidance is consistent on this even at that stage. One shared Postgres, multi-tenant via `tenant_id` + row-level security. Elmo and Open Connector point at the same instance, separate schemas. Background job queue becomes mandatory once cron can't keep up. Kubernetes is a later-stage move past even that — premature until a specific bounded context proves it needs independent scaling. Incremental OAuth: base signup grants read-only scopes only, retainer upgrade triggers a second consent screen for write scopes, every grant logged.
+**External (Phase 5+)**: modular monolith, one shared Postgres with `tenant_id` + row-level security **enabled from day one** (cheap on a small schema; retrofitting RLS means auditing every query written without it — this is decided now, not deferred). Elmo and Open Connector on separate databases in the same cluster. Job queue replaces cron once durability/concurrency needs outgrow it. Kubernetes only past even that.
 
-**The upgrade path between the two is deliberate, not a rewrite**: `/packages/tasks` (one module per tracker task, per `BUILD_PLAN.md` §1) doesn't change shape when cron becomes BullMQ or `.env` becomes Infisical — only what invokes those modules changes.
+**The upgrade path is deliberate, but four specific claims from v2 needed fixing to actually be true** (found in review, §13):
+- Task modules are an **ordered array of named steps**, each independently retryable, not a single `fetch → normalize → write` function — this is what lets BullMQ's Flow Producer DAGs schedule them later without a rewrite, and it's also exactly what the pilot's resumable cron driver needs anyway.
+- Task modules take an explicit **`ctx` object** (`{ tenantId, credentials, db, logger, usage }`) — no `process.env` or module-level DB singleton reads inside `/packages/tasks`. Ambient state works today with one grant and one database; it breaks silently under per-tenant credentials.
+- **The web app never invokes a task module directly — it only reads tables.** Same-process temptation today, hard requirement once Phase 5 splits web and worker.
+- Scheduling lives in a `tenant_task_schedules` table, read by a dumb cron tick, not encoded in a crontab file — a crontab can't express per-tenant cadences or timezones, which Phase 5 needs.
 
-## 6. Risk register
+## 6. Hosting: Oracle Always Free demoted, Hetzner is the default
+
+v2 treated Oracle Always Free as the pilot's foundation. Two independent findings changed that:
+
+- **"Out of capacity" is a structural, worsening problem, not a rare glitch** — documented cases of automated retry scripts running 24/7 for 30+ days (100,000+ API calls) before landing an ARM instance; some forum reports of 3 months with zero success in busy regions. Real account-suspension-without-warning reports are also a recurring, documented pattern specific to Oracle.
+- **More importantly, it undermines the pilot's actual purpose.** Phase 1's whole deliverable is a reliability proof — "ran unattended for three weeks, nothing silently broke." Running that proof on a host that can vanish for reasons outside the code makes every failure ambiguous: is it our bug, or did the free host disappear? That ambiguity defeats the one thing the pilot exists to establish.
+
+**Decision: spend the ~$15/mo on a Hetzner box from Phase 0.** This is a named, deliberate exception to the $0 target, not a silent one — $45 across the whole pilot buys an unambiguous reliability signal, which is the phase's only real deliverable. Oracle Always Free can still be pursued opportunistically as a free background attempt (a decoupled retry script, never a dependency anything is scheduled against) — if it lands, great, it becomes a second environment or a cost-free replacement later; if it doesn't, nothing was blocked on it.
+
+## 7. Why v1 over-built this (kept, not deleted, per the memory system's own rule)
+
+v1 added OpenReplay (a whole dedicated VPS, 7-service stack, ongoing patch burden) after a fair question about Microsoft Clarity — but no tracker task actually required session-replay data. The miss: when the dependency became a problem, the response was "find a better tool," not "check whether this needs to exist at all." The same root cause almost recurred across Open Connector, BullMQ, GlitchTip/Prometheus, Infisical, and the SaaS boilerplate — all being built for a multi-tenant, publicly-signed-up product that doesn't exist yet. §4's pilot/external split is the fix, applied once to the whole stack.
+
+## 8. Risk register
 
 ### Blocking
-| Risk | Failure scenario | Mitigation / status |
+| Risk | Failure scenario | Status |
 |---|---|---|
-| No token-custody design (Phase 5+) | A breach hands an attacker live publish-access to every client's Google Business Profile, not just our data | Open Connector (self-hosted) + Infisical for general secrets, **when Phase 5 builds them**. Caveat carried forward: we've audited Open Connector's *license*, not its security architecture — verify the latter before storing a single real token in it |
-| Multi-tenant blast radius once writes exist (Phase 4+) | A queue bug attaches client A's approved draft to client B's OAuth token → wrong content posted to a real client's live profile | **Resolved in design** — bound single-use publish token + human-visible tenant-named confirm + server-side three-way tenant assertion before any write call, see §9. Not relevant until Phase 4, since pilot-phase Publish is always self-serve/manual |
+| No token-custody design (Phase 5+) | A breach hands an attacker live publish-access to every client's Google Business Profile | Open Connector + Infisical, when Phase 5 builds them. We've audited Open Connector's *license*, not its security architecture — verify the latter before storing a real token |
+| Multi-tenant blast radius once writes exist (Phase 4+) | A bug attaches client A's draft to client B's account | **Resolved in design** — bound token + tenant-named confirm + server-side three-way assertion, see §9. Not relevant until Phase 4 |
 
 ### High
 | Risk | Status |
 |---|---|
-| Oracle Always Free reliability | **accepted, monitored** — Oracle silently halved the ARM allocation in June 2026 with no announcement; regional capacity for the free ARM shape isn't guaranteed at signup. Fallback: ~$15/mo Hetzner box if provisioning fails or terms change again — this is the honest "free until it's the bottleneck" trigger, not a promise it stays free forever |
-| DataForSEO "Live" vs "Standard" queue cost trap | **mitigated at the code level, not just policy** — Standard queue is the default in `integrations/dataforseo.ts` (`BUILD_PLAN.md` §1), not a setting someone can forget. Real dollar impact at pilot/near-term scale is small (§10) |
-| Every dependency (GSC/GA4/GBP/PSI/DataForSEO/Elmo APIs) can change or sunset on someone else's timeline | accepted, ongoing — demonstrated directly: Google is sunsetting the Custom Search API entirely by Jan 1, 2027 |
-| OSS foundation is young | accepted, sized — Elmo 146★/14 forks; Open Connector ~800★/6 contributors; seo-monster/crawlseo are recent |
-| Google v. SerpApi litigation | **de-risked but not resolved** — July 20, 2026: most claims dismissed with prejudice; Google's Aug 10 amended complaint dropped Shopping/Maps, now hangs on two specific contested-copyright photos. Hearing Sept 29, 2026 — revisit after that date |
+| **Testing-mode OAuth refresh tokens expire every 7 days** | **Resolved by removal** — Tier A now uses a Google service account (no token, no expiry) instead of user OAuth. This would have silently killed the pilot on day 8, every time, and looked like a code bug. Caught in adversarial review before any code was written |
+| No overlap guard / unenforced idempotency on the cron runner | **Resolved in design** — `pg_try_advisory_lock` keyed on cadence prevents overlapping runs; `job_run_steps.idempotency_key` is a DB `UNIQUE` constraint (not just a column), derived deterministically from `(tenant_id, task_id, logical_period, step_name)` |
+| No dead-man's-switch — silence (box down, cron not firing) is indistinguishable from success | **Resolved in design** — free heartbeat ping (healthchecks.io/cronitor) on successful completion, alerting on absence, not just on thrown errors |
+| No results storage — nothing records actual task output beyond an unspecified pointer | **Resolved in design** — `metrics` (long-format numeric facts) and `findings` (first-seen/last-seen/resolved) tables, see `BUILD_PLAN.md` §2. This was flagged as genuine rework if skipped, not a later caller-swap |
+| GSC/GA4 data isn't final for 48–72 hours; naive daily fetch permanently corrupts trend history once revised numbers arrive | **Resolved in design** — `metrics` keyed on `(tenant_id, metric_key, dimensions, period_date)` with upsert-on-refetch, distinct from `observed_at`; each run re-fetches a trailing window, not just yesterday |
+| Rate limits (GSC, PSI ~1req/s, GA4) unmodeled against a sequential per-client loop | **Resolved in design** — a shared limiter + backoff lives in `/packages/integrations`, not reimplemented per task module |
+| Oracle Always Free reliability | **Downgraded to optional/speculative, no longer the pilot's dependency** — see §6. Hetzner (~$15/mo) is the named, deliberate default |
+| Backblaze B2's free-egress cap (3x stored data) could bite a restore-testing workflow | **Resolved by switching to Cloudflare R2** — zero egress fees unconditionally, same $0, same integration effort |
+| DataForSEO "Live" vs "Standard" queue cost trap | Mitigated at the code level — Standard queue is the default in `integrations/dataforseo.ts`. Real dollar impact at near-term scale is small (§10) |
+| Every dependency (GSC/GA4/GBP/PSI/DataForSEO/Elmo APIs) can change or sunset on someone else's timeline | Accepted, ongoing — Google is sunsetting the Custom Search API by Jan 1, 2027 |
+| OSS foundation is young (Elmo 146★, Open Connector ~800★) | Accepted, sized |
+| Google v. SerpApi litigation | De-risked, not resolved — hearing Sept 29, 2026 |
 
 ### Medium
 | Risk | Status |
 |---|---|
-| DataForSEO isn't Ahrefs/Semrush-grade — a client cross-check could surface a mismatch | **elevated by evidence** — independent verification is thinner than expected (real Reddit/HN discussion largely unfindable); a named G2 reviewer specifically flags search-volume data quality. Run a 2–4 week shadow comparison against one paid competitor before any DataForSEO number ships in a client-facing report |
-| AI-citation "reference rate" is inherently noisy (LLM outputs vary run-to-run, models update silently) | open — needs confidence-interval framing, not a bare percentage |
-| AI-drafted content shipping without the house AI-writing-quality bar | **resolved in design** — `ai_tell_lint` runs before any draft reaches Approve |
+| DataForSEO isn't Ahrefs/Semrush-grade | Open — run a 2–4 week shadow comparison before client-facing numbers |
+| AI-citation "reference rate" is inherently noisy | Open — needs confidence-interval framing |
+| AI-drafted content shipping without the house quality bar | Resolved in design — `ai_tell_lint` gate, now with a defined failure path: capped regeneration attempts, then `lint_failed` surfaced to a human with attempt count and lint output persisted |
+| `usage_ledger.cost_usd` precision — a naive `numeric(10,2)` would round fractional-cent DataForSEO costs to zero | New, resolved in design — use sufficient decimal precision, see `BUILD_PLAN.md` §2 |
+| Elmo's cost in `usage_ledger` would record our *estimate* of its cost, not its actual cost, unless verified | New, open — check in Phase 0 whether Elmo returns per-call cost data; if not, give it dedicated per-provider API keys so provider dashboards yield a clean number |
 
-## 7. Why v1 over-built this (kept, not deleted, per the memory system's own rule)
+## 9. Publish safety design (relevant from Phase 4 onward)
 
-v1 added OpenReplay (a whole dedicated VPS, 7-service stack, ongoing patch burden) after Johnny asked "did you consider Microsoft Clarity?" — a fair question that led to a real recommendation, but **no tracker task actually requires session-replay or heatmap data**. The miss: when the rate-limit dependency on Clarity became a problem, the response was "find a better tool," not "check whether this needs to exist at all." Same root cause almost recurred across the rest of the stack — Open Connector, BullMQ, GlitchTip/Prometheus, Infisical, and the SaaS boilerplate were all being built for a multi-tenant, publicly-signed-up product that doesn't exist yet, sized for a scale (100 clients, public strangers' Google accounts) the actual next milestone (a handful of the pilot agency's own clients, internally run) doesn't have. §4's pilot/external split is the fix — applied once, in writing, to the whole stack, not patched tool-by-tool as questioned.
+Three layers, deliberately small:
 
-## 8. Decisions log
+1. **Bound publish token.** At Approve, generate a signed token scoped to `(tenant_id, content_id, target_platform, target_account_id)`, short TTL, single-use, **stored hashed, not raw** — a DB read or backup leak shouldn't hand out a live publish credential.
+2. **Human-visible preview naming the tenant.** Confirms via *"Publish to [Client Name]'s Google Business Profile,"* not a generic confirm.
+3. **Server-side three-way tenant assertion**, immediately before the write call. Any mismatch aborts loud.
 
-- MVP scope = Tier A only, first, on the pilot stack from §4.
-- **Auth postponed to Phase 5** — pilot phase reuses the already-working Google Workspace OAuth (Testing mode); no Open Connector, no verification submission, no incremental-auth flow until there's a public signup to protect.
-- **Deploy cost target = $0/month** — Oracle Always Free for the pilot; upgrade to paid infrastructure only at a real, named bottleneck (Oracle capacity/terms, or actual client-count/concurrency growth), not preemptively.
-- Pilot-phase tooling is deliberately minimal, with named upgrade triggers rather than built ahead of need: cron → BullMQ when job overlap or client count makes sequential execution too slow; `.env` → Infisical when the team or environment count grows past ad-hoc management; log file+Slack → GlitchTip/Prometheus when there's real multi-service complexity to observe.
-- Cost model for Tier C (once Phase 3 arrives) = agency absorbs the metered cost (DataForSEO, LLM tokens, Elmo pass-through) — no BYOK, client experience is click-and-go.
-- Rank tracking ships via DataForSEO's SERP endpoint whenever Tier C is built (Phase 3) — legal risk (same DMCA theory as the live Google v. SerpApi suit) explicitly acknowledged and accepted, small-operator exposure judged acceptable.
-- PR outreach / guest posting scoped to suggest-and-draft only; execution stays human; cuttable.
-- Borrow OSS wherever license permits — full stack license-audited (§4); Infisical's `ee/` directory and Nango are the two pieces that need a paid license and are avoided, whenever they're actually built.
-
-## 9. Publish safety design (relevant from Phase 4 onward — pilot Publish is self-serve/manual)
-
-Three layers, deliberately small — a real safety net beneath a human click, not just the click itself:
-
-1. **Bound publish token.** At Approve, generate a signed token scoped to `(tenant_id, content_id, target_platform, target_account_id)`, short TTL, single-use. No publish job runs without one.
-2. **Human-visible preview naming the tenant.** The agency human sees the exact payload before it ships — and confirms via a button that says *"Publish to [Client Name]'s Google Business Profile"*, not a generic "Confirm."
-3. **Server-side three-way tenant assertion, immediately before the write call.** Re-fetch the token by the content's `tenant_id`, re-fetch the target account by the same `tenant_id`, assert all three match. Any mismatch aborts loud.
-
-Plus: single-use tokens, a per-tenant daily publish cap as a circuit breaker, an immutable audit log, and the **first real write-scope rollout runs against one low-risk, consenting client**, human-double-checked, before trusting it broadly.
+Plus: single-use tokens, a per-tenant daily publish cap, an immutable audit log (enforced at the DB level — no `UPDATE`/`DELETE` grant on that table, not just a naming convention), and the first real rollout runs against one low-risk, consenting client, human-double-checked.
 
 ## 10. Unit economics (first-pass model, pending production metering)
 
-**Pilot phase (1–3): $0/month fixed.** No paid infrastructure exists in this phase — see §4.
+**Pilot phase (1–3): ~$15/month** (Hetzner, per §6 — the one deliberate paid exception; everything else is $0).
 
 **Once Tier C exists (Phase 3+), variable cost per client per month:**
 | Source | Basis | Est. cost |
 |---|---|---|
-| DataForSEO (rank tracking + keyword/backlink gap) | ~200–300 SERP calls/month, Standard queue ($0.60/1k) | ~$0.15–0.20 |
-| — same, if ever misconfigured to Live queue | confirmed exactly 3.3x Standard | ~$0.45–0.60 |
-| LLM content drafting (Tier B, ~15 drafts/month) | Claude Sonnet 5, $3/$15 per M tokens | ~$0.55–0.60 |
-| AI-citation tracking (Elmo, multi-provider) | ~100–160 calls/month across providers | ~$5–8 (least precisely known figure — third-party rates) |
+| DataForSEO | ~200–300 SERP calls/month, Standard queue | ~$0.15–0.20 |
+| LLM content drafting | ~15 drafts/month, Sonnet 5 | ~$0.55–0.60 |
+| AI-citation tracking (Elmo) | ~100–160 multi-provider calls/month | ~$5–8 (verify against real per-call data, not estimated — see §8) |
 | **Total variable** | | **~$6–9/client/month** |
 
-**Once external infrastructure exists (Phase 5+), fixed cost returns**: main app host (~$18/mo) + object storage (~$10–20/mo) ≈ **$30–40/month total**, amortizing down as client count grows. This is the number that was previously inflated by OpenReplay's dedicated host (~$25–35/mo) — removed along with the tool.
+**Once external infrastructure exists (Phase 5+)**: ~$30–40/month fixed, amortizing down with client count. **Elmo's AI-citation tracking is the real cost driver**, 5–15x every other line item — the figure to validate first.
 
-**What this tells us**: the DataForSEO "cost trap" is real but small in absolute terms (~$30–45/month in aggregate even at 100 clients). **Elmo's AI-citation tracking is the actual cost driver**, 5–15x every other line item — and the figure to validate first once real metering exists.
+## 11. Decisions log
 
-## 11. Open items
+- MVP scope = Tier A only, first, on the pilot stack from §4.
+- **Tier A needs zero OAuth** — Google service accounts (GSC/GA4) + an API key (PSI) replace the Testing-mode OAuth grant that would have expired every 7 days. Auth (real, per-tenant OAuth) stays deferred to Phase 5, now for GBP write-access specifically, not for Tier A at all.
+- **Hosting = Hetzner (~$15/mo) from Phase 0**, a named exception to $0 — Oracle Always Free undermines the pilot's own reliability-proof purpose and is demoted to an opportunistic, non-blocking background attempt.
+- Backup target = Cloudflare R2, not Backblaze B2 (egress-fee structure is safer for restore-testing).
+- CI/CD from Phase 0 — GitHub Actions build+push, not building images on the pilot box directly.
+- Tier A bundler decision **closed**: build directly on `googleapis`/`@google-analytics/data` + Crawlee, not `seo-monster` (wrong runtime) or `crawlseo` (not embeddable, missing GA4).
+- **Drop the pre-built SaaS boilerplate**; hand-roll auth/Stripe in Phase 5 when there's an actual signup flow — avoids an undisclosed data-layer rewrite from grafting the boilerplate's own Prisma schema onto ours.
+- Task modules are step arrays with an explicit `ctx` object, not single ambient-state functions — makes the pilot→external migration claim actually true, not just stated.
+- Multi-tenant RLS enabled from day one, not deferred to Phase 5 — cheap now, expensive to retrofit.
+- Tasks write facts (`metrics`/`findings`); deliverables read facts and compose — not modeled identically.
+- Elmo gets its own database (not just schema) and its own per-provider API keys for accurate cost measurement.
+- Cost model for Tier C = agency absorbs the metered cost — no BYOK, client experience is click-and-go.
+- Rank tracking ships via DataForSEO whenever Tier C is built; litigation-adjacent risk explicitly accepted.
+- PR outreach / guest posting scoped to suggest-and-draft only.
+- Borrow OSS wherever license permits — full stack audited; Infisical's `ee/` and Nango avoided.
 
-1. GBP API scope tier (sensitive vs. restricted) — resolve by configuring the real scopes in Google Cloud Console directly, when Phase 5 needs it.
-2. Verify per-tenant OAuth (not a shared service account) is how Phase 5's GSC/GA4 integration gets built — the capacity math depends on this being true.
-3. Run a 2–4 week DataForSEO-vs-paid-competitor shadow comparison before any of its numbers reach a client-facing report (Phase 3).
-4. Revisit the Google v. SerpApi risk acceptance after the Sept 29, 2026 hearing.
-5. Verify Open Connector's actual token-isolation architecture (not just its license) before Phase 5 stores a real client token in it.
-6. Pick the Tier A bundler — `seo-monster` vs `crawlseo` — blocks the actual first thing to build.
-7. Validate the unit-economics model (§10) against real production metering once Tier C exists.
-8. Build and canary-test the publish safety design (§9) against one real client before Phase 4 enables it broadly.
-9. Write the concrete numeric upgrade triggers for cron→BullMQ and `.env`→Infisical (§4/§8) — "when it's too slow" isn't a trigger until it has a number attached.
+## 12. Open items
 
-## 12. Sequencing
+1. GBP API scope tier (sensitive vs. restricted) — resolve in Google Cloud Console when Phase 5 needs it.
+2. Run a 2–4 week DataForSEO shadow comparison before client-facing numbers ship (Phase 3).
+3. Revisit the Google v. SerpApi risk acceptance after the Sept 29, 2026 hearing.
+4. Verify Open Connector's token-isolation architecture before Phase 5 stores a real token.
+5. Validate the unit-economics model against real metering once Tier C exists — especially Elmo's actual per-call cost.
+6. Build and canary-test the publish safety design before Phase 4 enables it broadly.
+7. Verify in Phase 0 whether Elmo returns per-call provider cost data; if not, provision it with dedicated per-provider keys.
+8. Decide a client-offboarding / data-deletion / retention policy before real client data accumulates — easier now than after `publish_audit_log`'s immutability collides with a deletion request later.
+9. Attempt Oracle Always Free opportunistically (decoupled retry script) — non-blocking, per §6.
 
-Build and run this against **our own existing clients first**, on the pilot stack from §4 — no public signup, no stranger's Google account, no billing flow, no paid infrastructure. Blast radius stays contained to accounts we already operate, and neither the OAuth-verification clock nor any infrastructure spend starts until there's an actual reason. Prove reliability and the content-quality gate, get real per-client cost numbers from Phase 3's usage ledger, *then* externalize — and only then does Phase 5's heavier stack (§4) get built.
+## 13. What the adversarial review changed (full detail in `BUILD_PLAN.md` §2, §4)
+
+Two independent reviews (a general-purpose pre-build audit, and `ecc:architect`) plus two closing research threads (Tier A bundler; Oracle/backup reliability) ran against this plan before Phase 0 started. Headline findings are folded into §4–§11 above; the full data-model rework (new `tenant_properties`, `runs`, `tenant_task_schedules`, `metrics`, `findings` tables, and the reasoning for each) lives in `BUILD_PLAN.md` §2 since it's implementation detail. The single most important outcome: **a plan-breaking bug (7-day OAuth expiry) was caught before any code existed**, for the cost of an adversarial review pass rather than a broken pilot discovered on day 8. This is the reason "solid plan first" was worth the time it took.
+
+## 14. Sequencing
+
+Build and run this against **our own existing clients first**, on the pilot stack from §4 — no public signup, no stranger's Google account, no billing flow. Blast radius stays contained to accounts we already operate. Prove reliability and the content-quality gate, get real per-client cost numbers from Phase 3's usage ledger, *then* externalize — and only then does Phase 5's heavier stack get built.
