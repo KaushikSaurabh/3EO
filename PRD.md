@@ -67,7 +67,7 @@ Tier C PR/guest-posting tasks are scoped down to *suggest + draft content*, not 
 |---|---|---|
 | Our Google OAuth app is unverified (Testing mode, 100-user cap) | Client #47 hits "app not verified" or the hard user cap at signup — the whole pitch dies on the first click | **Not actually blocking** — verification for sensitive scopes (GSC/GA4/GBP, almost certainly our tier) runs 3–10 business days if the submission is clean. Start now, in parallel with build: verify domain in Search Console, draft the Google-specific privacy policy — both free, both doable today |
 | No token-custody design | A breach hands an attacker live publish-access to every client's Google Business Profile, not just our data | Open Connector (self-hosted) + Infisical for general secrets — no custom KMS build needed. **Caveat**: we audited Open Connector's *license*, not its security architecture — Nango's per-tenant isolation and never-leaves-our-infra encryption key were explicit, verified product claims; Open Connector's equivalent hasn't been directly confirmed. Verify before storing a single real token in it |
-| Multi-tenant blast radius once writes exist | A queue bug attaches client A's approved draft to client B's OAuth token → wrong content posted to a real client's live profile | **Still open, unresolved across two research rounds** — no dry-run/staging gate designed before any publish action goes live. This is the one Blocking item that hasn't moved |
+| Multi-tenant blast radius once writes exist | A queue bug attaches client A's approved draft to client B's OAuth token → wrong content posted to a real client's live profile | **Resolved in design** — bound single-use publish token + human-visible tenant-named confirm + server-side three-way tenant assertion before any write call, see §9. Still needs building and a canary rollout on one client before trusting it broadly |
 
 ### High
 | Risk | Status |
@@ -107,12 +107,47 @@ Tier C PR/guest-posting tasks are scoped down to *suggest + draft content*, not 
 4. Run a 2–4 week DataForSEO-vs-paid-competitor shadow comparison before any of its numbers reach a client-facing report.
 5. Pilot OpenReplay on one dedicated VPS with a handful of client sites; measure real per-session storage growth (no official figure exists) before committing a storage budget; set an explicit retention window immediately rather than trusting defaults.
 6. Revisit the Google v. SerpApi risk acceptance after the Sept 29, 2026 hearing.
-7. Design the dry-run/staging gate for publish actions — the one Blocking risk still genuinely unresolved.
-8. Verify Open Connector's actual token-isolation architecture (not just its license) before storing real client tokens in it.
-9. Model real unit economics: expected DataForSEO + LLM + Elmo + OpenReplay-hosting cost per client per month, before scheduling development around "agency absorbs it."
-10. Extend Klaro's consent-gating to cover GA4 (Consent Mode v2), not just OpenReplay.
-11. Pick the Tier A bundler — `seo-monster` vs `crawlseo` — this blocks the actual first thing to build.
+7. Verify Open Connector's actual token-isolation architecture (not just its license) before storing real client tokens in it.
+8. Extend Klaro's consent-gating to cover GA4 (Consent Mode v2), not just OpenReplay.
+9. Pick the Tier A bundler — `seo-monster` vs `crawlseo` — this blocks the actual first thing to build.
+10. Validate the unit-economics model (§10) against real production metering, especially Elmo's multi-provider cost (least precisely known figure) and DataForSEO's Labs endpoints (not priced here, only its SERP endpoint was).
+11. Build and canary-test the publish safety design (§9) against one real client before enabling it broadly.
 
-## 9. Sequencing
+## 9. Publish safety design (closes the last Blocking risk)
+
+Three layers, deliberately small — not overbuilt, but a real safety net beneath a human click, not just a human click:
+
+1. **Bound publish token.** At Approve, generate a signed token scoped to `(tenant_id, content_id, target_platform, target_account_id)`, short TTL, single-use. No publish job runs without one.
+2. **Human-visible preview naming the tenant.** The agency human sees the exact payload before it ships — and confirms via a button that says *"Publish to [Client Name]'s Google Business Profile"*, not a generic "Confirm." The client's name in the confirm action is the human sanity check.
+3. **Server-side three-way tenant assertion, immediately before the write call.** The job independently re-fetches the OAuth token by the content's `tenant_id`, re-fetches the target account ID from our own DB by the same `tenant_id`, and asserts token-tenant == content-tenant == account-tenant. Any mismatch aborts loud — this is the technical net under the human step, so a UI bug or a rushed click still can't cross a tenant boundary silently.
+
+Plus: the token is single-use (blocks a retried job from double-posting), a per-tenant daily publish cap acts as a circuit breaker if something misfires repeatedly, every attempt (blocked or successful) is logged immutably, and the **first real write-scope rollout runs against one low-risk, consenting client**, human-double-checked alongside the automation, before trusting it broadly.
+
+## 10. Unit economics (first-pass model, pending production metering)
+
+Built from published rate cards (DataForSEO's own pricing page, Anthropic's current API pricing, Hetzner's current cloud pricing) — not yet validated against real measured usage. Directional, not final.
+
+**Fixed infrastructure** (amortizes across all clients):
+| Item | Est. monthly cost |
+|---|---|
+| Main app host (Docker Compose, ~8 vCPU/16GB) | ~$18 |
+| OpenReplay dedicated host (its 7-service stack, 16GB+) | ~$25–35 |
+| Object storage (backups + session recordings) | ~$10–20 |
+| **Total fixed** | **~$55–75/month** |
+
+**Variable, per client per month:**
+| Source | Basis | Est. cost |
+|---|---|---|
+| DataForSEO (Tier C: rank tracking + keyword/backlink gap) | ~200–300 SERP calls/month at Standard queue ($0.60/1k) | **~$0.15–0.20** |
+| — same, if misconfigured to Live queue (the flagged cost trap) | same volume at $2.00/1k (confirmed exactly 3.3x Standard) | ~$0.45–0.60 |
+| LLM content drafting (Tier B, ~15 drafts/month) | Claude Sonnet 5, $3/$15 per M tokens, ~5k in / 1.5k out per draft | **~$0.55–0.60** |
+| AI-citation tracking (Elmo, multi-provider prompt checks) | ~100–160 calls/month across ChatGPT/Perplexity/Gemini/Copilot at comparable per-call rates | **~$5–8** (least precisely known — third-party rates, not ours) |
+| **Total variable** | | **~$6–9/client/month** |
+
+**All-in, at scale**: ~$14.50/client/month at 10 clients (fixed cost dominates), dropping to **~$7.75–10/client/month at 100 clients** as fixed infrastructure amortizes.
+
+**What this actually tells us**: the earlier "DataForSEO cost trap" concern, while directionally correct (Live-queue is confirmed exactly 3.3x Standard), is smaller in absolute terms than it sounded — at these volumes it's a $0.30–0.45/client/month difference, roughly $30–45/month in aggregate at 100 clients, not the "hundreds of dollars" impression the qualitative framing left. **The real cost driver is Elmo's AI-citation tracking**, not DataForSEO — its multi-provider LLM calls are 5–15x every other line item combined. If pricing this to clients anywhere near typical agency-retainer rates, margin looks healthy — but confirm with real metering before trusting it, especially the Elmo figure and DataForSEO's Labs (keyword/backlink) endpoints, which weren't priced as precisely as the SERP endpoint here.
+
+## 11. Sequencing
 
 Build and run this against WE-Viral's **own existing clients first** — no public signup, no stranger's Google account, no billing flow. Blast radius stays contained to accounts we already operate, and the OAuth-verification clock isn't even running yet since there's no public consent screen. Prove reliability and the content-quality gate, get real per-client cost numbers, *then* externalize. Start Google verification prep now regardless — its lead time is fixed no matter when we build the rest.

@@ -299,7 +299,9 @@ footer {
         <li><a href="#risk">6. Risk register</a></li>
         <li><a href="#decisions">7. Decisions log</a></li>
         <li><a href="#open">8. Open items</a></li>
-        <li><a href="#sequencing">9. Sequencing</a></li>
+        <li><a href="#safety">9. Publish safety design</a></li>
+        <li><a href="#economics">10. Unit economics</a></li>
+        <li><a href="#sequencing">11. Sequencing</a></li>
       </ol>
     </nav>
   </div>
@@ -429,7 +431,7 @@ footer {
       <div class="risk-card block">
         <div class="risk-title">Multi-tenant blast radius once writes exist</div>
         <div class="risk-scenario">A queue bug attaches client A's approved draft to client B's OAuth token — wrong content posted to a real client's live profile.</div>
-        <div class="risk-status"><span class="status-pill open">Still open</span>Unresolved across two full research rounds — no dry-run/staging gate designed before any publish action goes live. The one Blocking item that hasn't moved.</div>
+        <div class="risk-status"><span class="status-pill resolved">Resolved in design</span>Bound single-use publish token + human-visible tenant-named confirm + server-side three-way tenant assertion before any write call — see §9. Still needs building and a canary rollout on one client.</div>
       </div>
     </div>
 
@@ -538,16 +540,75 @@ footer {
       <li>Run a 2–4 week DataForSEO-vs-paid-competitor shadow comparison before any number reaches a client-facing report.</li>
       <li>Pilot OpenReplay on one dedicated VPS with a handful of client sites; measure real per-session storage growth (no official figure exists) before committing a storage budget.</li>
       <li>Revisit the Google v. SerpApi risk acceptance after the Sept 29, 2026 hearing.</li>
-      <li>Design the dry-run/staging gate for publish actions — the one Blocking risk still genuinely unresolved.</li>
       <li>Verify Open Connector's actual token-isolation architecture, not just its license, before storing real client tokens.</li>
-      <li>Model real unit economics — DataForSEO + LLM + Elmo + OpenReplay-hosting cost per client per month — before scheduling development around "agency absorbs it."</li>
       <li>Extend Klaro's consent-gating to cover GA4 (Consent Mode v2), not just OpenReplay.</li>
       <li>Pick the Tier A bundler — <code>seo-monster</code> vs <code>crawlseo</code> — this blocks the actual first thing to build.</li>
+      <li>Validate the unit-economics model (§10) against real production metering, especially Elmo's cost and DataForSEO's Labs endpoints.</li>
+      <li>Build and canary-test the publish safety design (§9) against one real client before enabling it broadly.</li>
     </ol>
   </section>
 
+  <section id="safety">
+    <p class="sec-eyebrow">09 — Guardrail</p>
+    <h2>Publish safety design</h2>
+    <p>Closes the last Blocking risk. Three deliberately small layers — not overbuilt, but a real safety net beneath a human click, not just the click itself.</p>
+    <div class="pipeline" style="flex-direction:column;">
+      <div class="pipe-step" style="border-right:none;border-bottom:1px solid var(--line);">
+        <span class="n">1 · TOKEN</span>
+        <h4>Bound publish token</h4>
+        <p>Generated at Approve, scoped to <code>(tenant_id, content_id, target_platform, target_account_id)</code>, short TTL, single-use. No publish job runs without one.</p>
+      </div>
+      <div class="pipe-step human" style="border-bottom:1px solid var(--line);">
+        <span class="n">2 · HUMAN</span>
+        <h4>Preview naming the tenant</h4>
+        <p>The agency human sees the exact payload and confirms via a button reading <em>"Publish to [Client Name]'s Google Business Profile"</em> — not a generic "Confirm." The client's name in the action is the sanity check.</p>
+      </div>
+      <div class="pipe-step" style="border-right:none;">
+        <span class="n">3 · ASSERT</span>
+        <h4>Server-side three-way match</h4>
+        <p>Immediately before the write call: re-fetch the token by <code>tenant_id</code>, re-fetch the target account by the same <code>tenant_id</code>, assert all three tenants match. Any mismatch aborts loud — the technical net under the human step.</p>
+      </div>
+    </div>
+    <p style="font-size:0.92rem;color:var(--muted)">Plus: the token is single-use (blocks a retried job from double-posting), a per-tenant daily publish cap acts as a circuit breaker, every attempt is logged immutably, and the first real write-scope rollout runs against one low-risk, consenting client, human-double-checked, before trusting it broadly.</p>
+  </section>
+
+  <section id="economics">
+    <p class="sec-eyebrow">10 — Model</p>
+    <h2>Unit economics</h2>
+    <p>First-pass model from published rate cards (DataForSEO, Anthropic, Hetzner) — not yet validated against real measured usage. Directional, not final.</p>
+    <h3>Fixed infrastructure (amortizes across all clients)</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Item</th><th>Est. monthly cost</th></tr></thead>
+        <tbody>
+          <tr><td>Main app host (~8 vCPU/16GB)</td><td>~$18</td></tr>
+          <tr><td>OpenReplay dedicated host (16GB+)</td><td>~$25–35</td></tr>
+          <tr><td>Object storage (backups + recordings)</td><td>~$10–20</td></tr>
+          <tr><td><strong>Total fixed</strong></td><td><strong>~$55–75/month</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>Variable, per client per month</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Source</th><th>Basis</th><th>Est. cost</th></tr></thead>
+        <tbody>
+          <tr><td>DataForSEO (rank + keyword/backlink gap)</td><td>~200–300 SERP calls/mo, Standard queue</td><td>~$0.15–0.20</td></tr>
+          <tr><td>— same, misconfigured to Live queue</td><td>same volume, confirmed exactly 3.3x Standard</td><td>~$0.45–0.60</td></tr>
+          <tr><td>LLM content drafting (~15 drafts/mo)</td><td>Sonnet 5, ~5k in / 1.5k out per draft</td><td>~$0.55–0.60</td></tr>
+          <tr><td>AI-citation tracking (Elmo)</td><td>~100–160 calls/mo, multi-provider</td><td>~$5–8</td></tr>
+          <tr><td><strong>Total variable</strong></td><td></td><td><strong>~$6–9/client/month</strong></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout">
+      <span class="callout-label">Reading it</span>
+      <p>All-in: ~$14.50/client/month at 10 clients, dropping to ~$7.75–10/client/month at 100 as fixed cost amortizes. The earlier DataForSEO "cost trap" concern is directionally correct (Live is confirmed exactly 3.3x Standard) but smaller in absolute terms than it sounded — roughly $30–45/month in aggregate at 100 clients, not hundreds. <strong>The real cost driver is Elmo's AI-citation tracking</strong>, 5–15x every other line item combined — and the least precisely known figure here, since it runs on third-party providers' rates, not ours.</p>
+    </div>
+  </section>
+
   <section id="sequencing">
-    <p class="sec-eyebrow">09 — Path</p>
+    <p class="sec-eyebrow">11 — Path</p>
     <h2>Sequencing</h2>
     <div class="callout">
       <span class="callout-label">Recommendation</span>
