@@ -15,7 +15,7 @@ What survived: a real, sellable pipeline that automates as much as free/OSS tool
 ```
 Analyze (fully automatic)  →  Draft (fully automatic)  →  Approve (human, one click)  →  Publish
      GSC / GA4 / PSI /          LLM writes the                 client approves         ┌─ self-serve: client
-     Clarity / crawler /        content or                     the draft               │  publishes it themselves
+     OpenReplay / crawler /     content or                     the draft               │  publishes it themselves
      DataForSEO / Elmo          recommendation                                          └─ retainer: agency human
                                                                                             publishes via elevated
                                                                                             write-scope OAuth
@@ -66,8 +66,8 @@ Tier C PR/guest-posting tasks are scoped down to *suggest + draft content*, not 
 | Risk | Failure scenario | Mitigation / status |
 |---|---|---|
 | Our Google OAuth app is unverified (Testing mode, 100-user cap) | Client #47 hits "app not verified" or the hard user cap at signup — the whole pitch dies on the first click | **Not actually blocking** — verification for sensitive scopes (GSC/GA4/GBP, almost certainly our tier) runs 3–10 business days if the submission is clean. Start now, in parallel with build: verify domain in Search Console, draft the Google-specific privacy policy — both free, both doable today |
-| No token-custody design | A breach hands an attacker live publish-access to every client's Google Business Profile, not just our data | Solved by Nango or Open Connector (self-hosted, per-tenant isolation, encryption key never leaves our infra) + Infisical for general secrets — no custom KMS build needed |
-| Multi-tenant blast radius once writes exist | A queue bug attaches client A's approved draft to client B's OAuth token → wrong content posted to a real client's live profile | Partially mitigated by Nango's built-in per-tenant isolation. **Still open**: no dry-run/staging gate designed before any publish action goes live |
+| No token-custody design | A breach hands an attacker live publish-access to every client's Google Business Profile, not just our data | Open Connector (self-hosted) + Infisical for general secrets — no custom KMS build needed. **Caveat**: we audited Open Connector's *license*, not its security architecture — Nango's per-tenant isolation and never-leaves-our-infra encryption key were explicit, verified product claims; Open Connector's equivalent hasn't been directly confirmed. Verify before storing a single real token in it |
+| Multi-tenant blast radius once writes exist | A queue bug attaches client A's approved draft to client B's OAuth token → wrong content posted to a real client's live profile | **Still open, unresolved across two research rounds** — no dry-run/staging gate designed before any publish action goes live. This is the one Blocking item that hasn't moved |
 
 ### High
 | Risk | Status |
@@ -80,6 +80,7 @@ Tier C PR/guest-posting tasks are scoped down to *suggest + draft content*, not 
 | Every dependency (GSC/GA4/GBP/PSI/DataForSEO/Elmo APIs) can change or sunset on someone else's timeline | accepted, ongoing — demonstrated directly: Google is sunsetting the Custom Search API entirely by Jan 1, 2027 |
 | OSS foundation is young | accepted, sized — Elmo 146★/14 forks; Open Connector ~800★/6 contributors; seo-monster/crawlseo are recent |
 | Google v. SerpApi litigation | **de-risked but not resolved** — July 20, 2026: most claims dismissed with prejudice; Google's Aug 10 amended complaint dropped Shopping/Maps, now hangs on two specific contested-copyright photos. Hearing Sept 29, 2026 — revisit after that date |
+| GA4 also needs Google Consent Mode v2 signals for EEA/UK/Switzerland traffic — only OpenReplay's consent-gating was designed | **new, open** — GA4 is Tier A, day-one, every client; this is earlier and more universal than the OpenReplay gap it was found alongside. Klaro (already adopted for OpenReplay) supports Consent Mode v2 signal shapes natively — extending it to also gate GA4 is likely small, but hasn't been designed or confirmed |
 
 ### Medium
 | Risk | Status |
@@ -92,7 +93,7 @@ Tier C PR/guest-posting tasks are scoped down to *suggest + draft content*, not 
 
 - MVP scope = Tier A only, first.
 - Cost model = agency absorbs Tier C's metered cost (DataForSEO, LLM tokens, Elmo pass-through) — no BYOK, client experience is click-and-go.
-- Rank tracking ships in v1 via DataForSEO's SERP endpoint. Legal risk (same DMCA theory as the live Google v. SerpApi suit) explicitly acknowledged and accepted — small-operator exposure judged acceptable.
+- Rank tracking ships via DataForSEO's SERP endpoint **whenever Tier C is built** — this is a Tier C task, not part of the Tier-A MVP; "ships in v1" in earlier notes meant "included once we get there," not "in the first release." Legal risk (same DMCA theory as the live Google v. SerpApi suit) explicitly acknowledged and accepted — small-operator exposure judged acceptable.
 - PR outreach / guest posting scoped to suggest-and-draft only; execution stays human; cuttable from v1.
 - OAuth friction accepted as essential, not a blocker.
 - Borrow OSS wherever license permits — confirmed clear for MIT/Apache pieces. Full stack license-audited: Open Connector, Elmo, seo-monster, crawlseo, open-seo-crawler, BullMQ, GlitchTip, WAL-G, Klaro, OpenReplay's core, the SaaS boilerplate, and Infisical's core are all clean; Infisical's `ee/` directory and Nango are the two pieces that need a paid license and are avoided.
@@ -106,6 +107,11 @@ Tier C PR/guest-posting tasks are scoped down to *suggest + draft content*, not 
 4. Run a 2–4 week DataForSEO-vs-paid-competitor shadow comparison before any of its numbers reach a client-facing report.
 5. Pilot OpenReplay on one dedicated VPS with a handful of client sites; measure real per-session storage growth (no official figure exists) before committing a storage budget; set an explicit retention window immediately rather than trusting defaults.
 6. Revisit the Google v. SerpApi risk acceptance after the Sept 29, 2026 hearing.
+7. Design the dry-run/staging gate for publish actions — the one Blocking risk still genuinely unresolved.
+8. Verify Open Connector's actual token-isolation architecture (not just its license) before storing real client tokens in it.
+9. Model real unit economics: expected DataForSEO + LLM + Elmo + OpenReplay-hosting cost per client per month, before scheduling development around "agency absorbs it."
+10. Extend Klaro's consent-gating to cover GA4 (Consent Mode v2), not just OpenReplay.
+11. Pick the Tier A bundler — `seo-monster` vs `crawlseo` — this blocks the actual first thing to build.
 
 ## 9. Sequencing
 

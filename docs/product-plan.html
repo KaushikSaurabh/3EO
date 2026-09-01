@@ -319,7 +319,7 @@ footer {
       <div class="pipe-step">
         <span class="n">01 · AUTO</span>
         <h4>Analyze</h4>
-        <p>GSC, GA4, PSI, Clarity, crawler, DataForSEO, Elmo — pulled on schedule, no human in the loop.</p>
+        <p>GSC, GA4, PSI, OpenReplay, crawler, DataForSEO, Elmo — pulled on schedule, no human in the loop.</p>
       </div>
       <div class="pipe-arrow">→</div>
       <div class="pipe-step">
@@ -423,13 +423,13 @@ footer {
       <div class="risk-card block">
         <div class="risk-title">No token-custody design</div>
         <div class="risk-scenario">A breach hands an attacker live publish access to every client's Google Business Profile, not just our data.</div>
-        <div class="risk-status"><span class="status-pill mitigated">Mitigated</span>Nango or Open Connector (self-hosted, per-tenant isolation, encryption key never leaves our infra) + Infisical for general secrets — no custom KMS build needed.</div>
+        <div class="risk-status"><span class="status-pill mitigated">Mitigated, with a caveat</span>Open Connector (self-hosted) + Infisical for general secrets — no custom KMS build needed. We audited Open Connector's <em>license</em>, not its security architecture — Nango's per-tenant isolation and never-leaves-our-infra key were verified product claims; Open Connector's equivalent hasn't been confirmed. Verify before storing a real token.</div>
       </div>
 
       <div class="risk-card block">
         <div class="risk-title">Multi-tenant blast radius once writes exist</div>
         <div class="risk-scenario">A queue bug attaches client A's approved draft to client B's OAuth token — wrong content posted to a real client's live profile.</div>
-        <div class="risk-status"><span class="status-pill open">Open</span>Nango's per-tenant isolation helps, but no dry-run/staging gate is designed yet before any publish action goes live.</div>
+        <div class="risk-status"><span class="status-pill open">Still open</span>Unresolved across two full research rounds — no dry-run/staging gate designed before any publish action goes live. The one Blocking item that hasn't moved.</div>
       </div>
     </div>
 
@@ -483,6 +483,12 @@ footer {
         <div class="risk-scenario">Our accepted rank-tracking risk (DataForSEO's SERP endpoint) shares the same legal theory as this live case.</div>
         <div class="risk-status"><span class="status-pill accepted">De-risked, not resolved</span>July 20, 2026: most claims dismissed with prejudice. Google's Aug 10 amended complaint dropped Shopping/Maps, now hangs on two contested-copyright photos. Hearing Sept 29, 2026 — revisit after.</div>
       </div>
+
+      <div class="risk-card high">
+        <div class="risk-title">GA4 also needs Consent Mode v2 — only OpenReplay's gating was designed</div>
+        <div class="risk-scenario">GA4 is Tier A, day-one, every client — this gap is earlier and more universal than the OpenReplay one it was found alongside.</div>
+        <div class="risk-status"><span class="status-pill open">Open</span>Klaro (already adopted) supports Consent Mode v2 natively — extending it to GA4 is likely small, but undesigned.</div>
+      </div>
     </div>
 
     <div class="risk-group">
@@ -514,7 +520,7 @@ footer {
     <ul class="decision-list">
       <li>MVP scope = Tier A only, first.</li>
       <li>Cost model = agency absorbs Tier C's metered cost — no BYOK, client experience is click-and-go.</li>
-      <li>Rank tracking ships in v1 via DataForSEO's SERP endpoint; the shared litigation-adjacent risk is explicitly accepted.</li>
+      <li>Rank tracking (Tier C, via DataForSEO's SERP endpoint) ships whenever Tier C is built — not part of the Tier-A MVP; the shared litigation-adjacent risk is explicitly accepted.</li>
       <li>PR outreach / guest posting scoped to suggest-and-draft only; execution stays human; cuttable from v1.</li>
       <li>OAuth friction accepted as essential, not a blocker.</li>
       <li>Borrow OSS wherever the license permits — full stack license-audited (Open Connector, Elmo, seo-monster, crawlseo, open-seo-crawler, BullMQ, GlitchTip, WAL-G, Klaro, OpenReplay core, the SaaS boilerplate, Infisical core all clean). Nango and Infisical's <code>ee/</code> directory are the two pieces that need a paid license and are avoided.</li>
@@ -532,6 +538,11 @@ footer {
       <li>Run a 2–4 week DataForSEO-vs-paid-competitor shadow comparison before any number reaches a client-facing report.</li>
       <li>Pilot OpenReplay on one dedicated VPS with a handful of client sites; measure real per-session storage growth (no official figure exists) before committing a storage budget.</li>
       <li>Revisit the Google v. SerpApi risk acceptance after the Sept 29, 2026 hearing.</li>
+      <li>Design the dry-run/staging gate for publish actions — the one Blocking risk still genuinely unresolved.</li>
+      <li>Verify Open Connector's actual token-isolation architecture, not just its license, before storing real client tokens.</li>
+      <li>Model real unit economics — DataForSEO + LLM + Elmo + OpenReplay-hosting cost per client per month — before scheduling development around "agency absorbs it."</li>
+      <li>Extend Klaro's consent-gating to cover GA4 (Consent Mode v2), not just OpenReplay.</li>
+      <li>Pick the Tier A bundler — <code>seo-monster</code> vs <code>crawlseo</code> — this blocks the actual first thing to build.</li>
     </ol>
   </section>
 
