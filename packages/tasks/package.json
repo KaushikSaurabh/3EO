@@ -6,6 +6,7 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "dependencies": {
-    "@3eo/db": "*"
+    "@3eo/db": "*",
+    "linkedom": "^0.18.13"
   }
 }

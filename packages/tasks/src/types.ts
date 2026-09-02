@@ -11,6 +11,10 @@ export interface Logger {
   error(msg: string, meta?: Record<string, unknown>): void;
 }
 
+export interface HtmlFetcher {
+  fetchHtml(url: string): Promise<string>;
+}
+
 export interface PsiMetrics {
   performanceScore: number | null; // 0-100
   lcp: number | null; // ms
@@ -81,6 +85,7 @@ export interface StepContext {
     gsc?: GscClient;
     ga4?: Ga4Client;
     psi?: PsiClient;
+    htmlFetcher?: HtmlFetcher;
   };
 }
 
