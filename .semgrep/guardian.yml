@@ -1,0 +1,5 @@
+serial: 1
+anonymous_user_id: a9d68a72-72a5-41d8-93bc-e8844ae16063
+semgrep:
+    auth_method: oauth
+expiry: 2026-09-03T08:23:11.7691357+05:30

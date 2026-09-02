@@ -1,5 +1,5 @@
 import EmbeddedPostgres from "embedded-postgres";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import pg from "pg";
@@ -8,10 +8,6 @@ import type { Kysely } from "kysely";
 import type { Database } from "./types.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const MIGRATION_SQL = readFileSync(
-  path.join(__dirname, "..", "migrations", "0001_init.sql"),
-  "utf-8"
-);
 
 export interface TestDb {
   db: Kysely<Database>;
@@ -49,7 +45,14 @@ export async function startTestDb(port = 25432): Promise<TestDb> {
   const superPool = new pg.Pool({ connectionString: superConnStr });
 
   try {
-    await superPool.query(MIGRATION_SQL);
+    const migrationsDir = path.join(__dirname, "..", "migrations");
+    const migrationFiles = readdirSync(migrationsDir)
+      .filter((f) => f.endsWith(".sql"))
+      .sort();
+    for (const file of migrationFiles) {
+      const sqlContent = readFileSync(path.join(migrationsDir, file), "utf-8");
+      await superPool.query(sqlContent);
+    }
     await superPool.query(`
       DO $$
       BEGIN
