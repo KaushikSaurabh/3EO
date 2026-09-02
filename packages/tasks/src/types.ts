@@ -37,12 +37,27 @@ export interface PsiClient {
   ): Promise<PsiResult>;
 }
 
+export interface GscSitemapInfo {
+  path: string;
+  lastSubmitted?: string;
+  isPending?: boolean;
+  isMetamorphic?: boolean;
+  type?: string;
+  lastDownloaded?: string;
+  warnings?: string;
+  errors?: string;
+}
+
 export interface GscClient {
   fetchSearchAnalytics(
     siteUrl: string,
     range: { startDate: string; endDate: string }
   ): Promise<GscSearchAnalyticsRow[]>;
   inspectUrl(siteUrl: string, inspectionUrl: string): Promise<GscUrlInspectionResult>;
+  getSitemap?(
+    siteUrl: string,
+    feedpath: string
+  ): Promise<GscSitemapInfo | null>;
 }
 
 export interface GscSearchAnalyticsRow {
