@@ -11,6 +11,10 @@ export interface Logger {
   error(msg: string, meta?: Record<string, unknown>): void;
 }
 
+export interface HtmlFetcher {
+  fetchHtml(url: string): Promise<string>;
+}
+
 /**
  * Everything a step needs, injected — never read from process.env or a
  * module-level singleton inside /packages/tasks. Ambient state works with
@@ -26,6 +30,7 @@ export interface StepContext {
   usage: UsageRecorder;
   clients: {
     gsc?: GscClient;
+    htmlFetcher?: HtmlFetcher;
   };
 }
 
