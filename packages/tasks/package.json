@@ -4,5 +4,8 @@
   "private": true,
   "type": "module",
   "main": "src/idempotency.ts",
-  "types": "src/idempotency.ts"
+  "types": "src/idempotency.ts",
+  "dependencies": {
+    "@3eo/db": "*"
+  }
 }
