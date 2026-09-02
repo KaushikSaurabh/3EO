@@ -79,8 +79,24 @@ export interface StepContext {
   usage: UsageRecorder;
   clients: {
     gsc?: GscClient;
+    ga4?: Ga4Client;
     psi?: PsiClient;
   };
+}
+
+export interface Ga4Client {
+  fetchAnalytics(
+    propertyId: string,
+    range: { startDate: string; endDate: string }
+  ): Promise<Ga4ReportRow[]>;
+}
+
+export interface Ga4ReportRow {
+  date: string; // ISO date, e.g. "2026-08-30" or "YYYYMMDD"
+  sessions: number;
+  activeUsers: number;
+  conversions: number;
+  engagementRate: number;
 }
 
 /**
