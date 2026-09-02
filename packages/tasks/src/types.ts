@@ -15,6 +15,13 @@ export interface HtmlFetcher {
   fetchHtml(url: string): Promise<string>;
 }
 
+export interface PsiClient {
+  runPagespeed(
+    url: string,
+    options?: { strategy?: "desktop" | "mobile"; category?: string[] }
+  ): Promise<unknown>;
+}
+
 /**
  * Everything a step needs, injected — never read from process.env or a
  * module-level singleton inside /packages/tasks. Ambient state works with
@@ -30,7 +37,9 @@ export interface StepContext {
   usage: UsageRecorder;
   clients: {
     gsc?: GscClient;
+    psi?: PsiClient;
     htmlFetcher?: HtmlFetcher;
+    [key: string]: unknown;
   };
 }
 
