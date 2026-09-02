@@ -156,7 +156,7 @@ describe("aiCrawlerAuditTask step 2 (write-findings)", () => {
         finding_type: "crawler_access_blocked",
         severity: "error",
         entity_url: "https://example.com/robots.txt",
-        detail: { blockedBots: ["ClaudeBot"] },
+        detail: JSON.stringify({ blockedBots: ["ClaudeBot"] }),
       },
       {
         tenant_id: "t1",
@@ -165,7 +165,7 @@ describe("aiCrawlerAuditTask step 2 (write-findings)", () => {
         finding_type: "empty_csr_shell",
         severity: "error",
         entity_url: "https://example.com/",
-        detail: { message: "Homepage appears to be an empty client-side rendered shell" },
+        detail: JSON.stringify({ message: "Homepage appears to be an empty client-side rendered shell" }),
       },
     ]);
     expect(res).toEqual({ findingsCount: 2 });

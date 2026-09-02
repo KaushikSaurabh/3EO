@@ -73,7 +73,7 @@ export const ga4AnalysisTask: TaskModule = {
         }
         await ctx.db
           .insertInto("metrics")
-          .values(metricsRows.map((r) => ({ ...r, value: String(r.value) })))
+          .values(metricsRows.map((r) => ({ ...r, value: String(r.value), dimensions: JSON.stringify(r.dimensions) })))
           .onConflict((oc) =>
             oc
               .columns(["tenant_id", "metric_key", "dimensions_hash", "period_date"])

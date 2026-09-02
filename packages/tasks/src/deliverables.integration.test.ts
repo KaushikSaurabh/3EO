@@ -9,8 +9,10 @@ describe("Deliverable Modules Integration Test against real Postgres", () => {
   let testDb: TestDb;
 
   beforeAll(async () => {
-    testDb = await startTestDb(25434);
-  }, 120_000);
+    testDb = await startTestDb(25436);
+  }, 180_000); // ponytail: concurrent embedded-postgres startup can starve one instance's
+  // shared_buffers probe under contention (Windows); bump again or serialize
+  // just the beforeAll init step if this still flakes at 180s.
 
   afterAll(async () => {
     await testDb.teardown();
@@ -56,7 +58,7 @@ describe("Deliverable Modules Integration Test against real Postgres", () => {
             task_id: "gsc-health",
             run_id: run.id,
             metric_key: "gsc_clicks",
-            dimensions: {},
+            dimensions: JSON.stringify({}),
             dimensions_hash: "none",
             value: "500",
             period_date: "2026-08-05",
@@ -66,7 +68,7 @@ describe("Deliverable Modules Integration Test against real Postgres", () => {
             task_id: "gsc-health",
             run_id: run.id,
             metric_key: "gsc_clicks",
-            dimensions: {},
+            dimensions: JSON.stringify({}),
             dimensions_hash: "none",
             value: "700",
             period_date: "2026-08-20",
@@ -76,7 +78,7 @@ describe("Deliverable Modules Integration Test against real Postgres", () => {
             task_id: "gsc-health",
             run_id: run.id,
             metric_key: "gsc_position",
-            dimensions: {},
+            dimensions: JSON.stringify({}),
             dimensions_hash: "none",
             value: "8.5",
             period_date: "2026-08-15",
@@ -87,7 +89,7 @@ describe("Deliverable Modules Integration Test against real Postgres", () => {
             task_id: "gsc-health",
             run_id: run.id,
             metric_key: "gsc_clicks",
-            dimensions: {},
+            dimensions: JSON.stringify({}),
             dimensions_hash: "none",
             value: "800",
             period_date: "2026-07-15",
@@ -97,7 +99,7 @@ describe("Deliverable Modules Integration Test against real Postgres", () => {
             task_id: "gsc-health",
             run_id: run.id,
             metric_key: "gsc_position",
-            dimensions: {},
+            dimensions: JSON.stringify({}),
             dimensions_hash: "none",
             value: "12.0",
             period_date: "2026-07-20",
@@ -118,7 +120,7 @@ describe("Deliverable Modules Integration Test against real Postgres", () => {
             finding_type: "orphan_page",
             severity: "HIGH",
             entity_url: "https://example.com/orphan",
-            detail: { reason: "Not in sitemap" },
+            detail: JSON.stringify({ reason: "Not in sitemap" }),
             first_seen_at: new Date("2026-08-05T10:00:00Z"),
             last_seen_at: new Date("2026-08-05T10:00:00Z"),
           },
@@ -129,7 +131,7 @@ describe("Deliverable Modules Integration Test against real Postgres", () => {
             finding_type: "invalid_schema_type",
             severity: "CRITICAL",
             entity_url: "https://example.com/blog/1",
-            detail: { error: "Unknown type" },
+            detail: JSON.stringify({ error: "Unknown type" }),
             first_seen_at: new Date("2026-08-10T12:00:00Z"),
             last_seen_at: new Date("2026-08-10T12:00:00Z"),
           },

@@ -119,7 +119,7 @@ describe("sitemapReviewTask step 2 (write-findings)", () => {
         finding_type: "sitemap_parse_error",
         severity: "error",
         entity_url: "https://example.com/sitemap.xml",
-        detail: { error: "Root element invalid" },
+        detail: JSON.stringify({ error: "Root element invalid" }),
       },
       {
         tenant_id: "t1",
@@ -128,7 +128,7 @@ describe("sitemapReviewTask step 2 (write-findings)", () => {
         finding_type: "sitemap_not_submitted",
         severity: "warning",
         entity_url: "https://example.com/sitemap.xml",
-        detail: { message: "Sitemap is not submitted or known to Google Search Console" },
+        detail: JSON.stringify({ message: "Sitemap is not submitted or known to Google Search Console" }),
       },
     ]);
     expect(res).toEqual({ findingsCount: 2 });

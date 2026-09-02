@@ -24,7 +24,7 @@ export function toFindingsRows(
       finding_type: issue.findingType,
       severity: issue.severity,
       entity_url: page.url,
-      detail: issue.detail,
+      detail: JSON.stringify(issue.detail),
       first_seen_at: new Date(),
       last_seen_at: new Date(),
     }))

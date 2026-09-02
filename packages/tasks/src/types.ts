@@ -41,7 +41,7 @@ export interface GscSitemapInfo {
   path: string;
   lastSubmitted?: string;
   isPending?: boolean;
-  isMetamorphic?: boolean;
+  isSitemapsIndex?: boolean;
   type?: string;
   lastDownloaded?: string;
   warnings?: string;

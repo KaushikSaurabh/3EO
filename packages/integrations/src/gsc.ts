@@ -58,7 +58,7 @@ export function createGscClient(
           path: res.data.path ?? feedpath,
           lastSubmitted: res.data.lastSubmitted ?? undefined,
           isPending: res.data.isPending ?? undefined,
-          isMetamorphic: res.data.isMetamorphic ?? undefined,
+          isSitemapsIndex: res.data.isSitemapsIndex ?? undefined,
           type: res.data.type ?? undefined,
           lastDownloaded: res.data.lastDownloaded ?? undefined,
           warnings: res.data.warnings ? String(res.data.warnings) : undefined,

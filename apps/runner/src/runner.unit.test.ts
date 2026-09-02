@@ -10,7 +10,9 @@ describe("runTick unit / workflow tests", () => {
 
   beforeAll(async () => {
     testDb = await startTestDb(25434);
-  }, 120_000);
+  }, 180_000); // ponytail: concurrent embedded-postgres startup can starve one instance's
+  // shared_buffers probe under contention (Windows); bump again or serialize
+  // just the beforeAll init step if this still flakes at 180s.
 
   afterAll(async () => {
     await testDb.teardown();

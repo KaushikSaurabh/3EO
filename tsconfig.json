@@ -1,8 +1,17 @@
 {
   "files": [],
   "references": [
-    { "path": "./packages/tasks" },
-    { "path": "./packages/db" },
-    { "path": "./packages/integrations" }
+    {
+      "path": "./packages/tasks"
+    },
+    {
+      "path": "./packages/db"
+    },
+    {
+      "path": "./packages/integrations"
+    },
+    {
+      "path": "./apps/runner"
+    }
   ]
 }

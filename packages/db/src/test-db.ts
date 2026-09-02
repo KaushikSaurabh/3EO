@@ -1,5 +1,5 @@
 import EmbeddedPostgres from "embedded-postgres";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, promises as fsPromises } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import pg from "pg";
@@ -34,7 +34,9 @@ export async function startTestDb(port = 25432): Promise<TestDb> {
     user: "postgres",
     password: "postgres",
     port,
-    persistent: false,
+    // ponytail: not persistent:false - its cleanup (fs.rm, no retry) races Windows'
+    // file-handle release after the process exits. We remove the dir ourselves below.
+    persistent: true,
   });
 
   await pgInstance.initialise();
@@ -82,6 +84,9 @@ export async function startTestDb(port = 25432): Promise<TestDb> {
     teardown: async () => {
       await db.destroy();
       await pgInstance.stop();
+      // Node's fs.rm has built-in retry for the Windows EBUSY/ENOTEMPTY race
+      // that embedded-postgres's own (unprotected) cleanup lacks.
+      await fsPromises.rm(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
     },
   };
 }

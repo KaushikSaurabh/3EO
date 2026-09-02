@@ -178,7 +178,7 @@ export const sitemapReviewTask: TaskModule = {
           return { findingsCount: 0 };
         }
 
-        await ctx.db.insertInto("findings").values(findingsToInsert).execute();
+        await ctx.db.insertInto("findings").values(findingsToInsert.map((f) => ({ ...f, detail: JSON.stringify(f.detail) }))).execute();
 
         ctx.logger.info("sitemap-review: recorded findings", {
           count: findingsToInsert.length,

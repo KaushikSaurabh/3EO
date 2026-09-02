@@ -220,7 +220,7 @@ export const aiCrawlerAuditTask: TaskModule = {
           return { findingsCount: 0 };
         }
 
-        await ctx.db.insertInto("findings").values(findingsToInsert).execute();
+        await ctx.db.insertInto("findings").values(findingsToInsert.map((f) => ({ ...f, detail: JSON.stringify(f.detail) }))).execute();
 
         ctx.logger.info("ai-crawler-audit: recorded findings", {
           count: findingsToInsert.length,
