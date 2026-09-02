@@ -48,6 +48,7 @@ export interface Database {
     status: Generated<"pending" | "running" | "succeeded" | "failed">;
     attempts: Generated<number>;
     last_error: string | null;
+    result: ColumnType<unknown, string | Record<string, unknown> | unknown | null, string | Record<string, unknown> | unknown | null>;
     created_at: Generated<Date>;
     updated_at: Generated<Date>;
   };

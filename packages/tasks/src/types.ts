@@ -11,6 +11,32 @@ export interface Logger {
   error(msg: string, meta?: Record<string, unknown>): void;
 }
 
+export interface HtmlFetcher {
+  fetchHtml(url: string): Promise<string>;
+}
+
+export interface PsiMetrics {
+  performanceScore: number | null; // 0-100
+  lcp: number | null; // ms
+  cls: number | null; // score
+  inp: number | null; // ms
+  fid: number | null; // ms
+  source: "field" | "lab";
+}
+
+export interface PsiResult {
+  strategy: "mobile" | "desktop";
+  url: string;
+  metrics: PsiMetrics;
+}
+
+export interface PsiClient {
+  runPageSpeed(
+    url: string,
+    strategy?: "mobile" | "desktop"
+  ): Promise<PsiResult>;
+}
+
 export interface GscSitemapInfo {
   path: string;
   lastSubmitted?: string;
@@ -27,6 +53,7 @@ export interface GscClient {
     siteUrl: string,
     range: { startDate: string; endDate: string }
   ): Promise<GscSearchAnalyticsRow[]>;
+  inspectUrl(siteUrl: string, inspectionUrl: string): Promise<GscUrlInspectionResult>;
   getSitemap?(
     siteUrl: string,
     feedpath: string
@@ -39,6 +66,21 @@ export interface GscSearchAnalyticsRow {
   impressions: number;
   ctr: number;
   position: number;
+}
+
+export interface GscUrlInspectionResult {
+  inspectionUrl: string;
+  verdict?: string; // e.g. "PASS", "FAIL", "NEUTRAL", "PARTIAL"
+  coverageState?: string; // e.g. "URL_IS_ON_GOOGLE", "BLOCKED_BY_ROBOTS_TXT", "NOT_FOUND_404", "EXCLUDED_BY_NOINDEX"
+  indexingState?: string;
+  robotsTxtState?: string;
+  pageFetchState?: string;
+  userCanonical?: string;
+  googleCanonical?: string;
+  lastCrawlTime?: string;
+  mobileUsabilityVerdict?: string;
+  mobileUsabilityIssues?: Array<{ issueType?: string; severity?: string; message?: string }>;
+  richResultsVerdict?: string;
 }
 
 /**
@@ -56,7 +98,25 @@ export interface StepContext {
   usage: UsageRecorder;
   clients: {
     gsc?: GscClient;
+    ga4?: Ga4Client;
+    psi?: PsiClient;
+    htmlFetcher?: HtmlFetcher;
   };
+}
+
+export interface Ga4Client {
+  fetchAnalytics(
+    propertyId: string,
+    range: { startDate: string; endDate: string }
+  ): Promise<Ga4ReportRow[]>;
+}
+
+export interface Ga4ReportRow {
+  date: string; // ISO date, e.g. "2026-08-30" or "YYYYMMDD"
+  sessions: number;
+  activeUsers: number;
+  conversions: number;
+  engagementRate: number;
 }
 
 /**
@@ -65,7 +125,7 @@ export interface StepContext {
  * BullMQ Flow Producer schedule steps as independent, individually
  * retryable DAG nodes without rewriting the module (BUILD_PLAN.md §1).
  */
-export interface Step<TIn = unknown, TOut = unknown> {
+export interface Step<TIn = any, TOut = any> {
   name: string;
   run: (ctx: StepContext, input: TIn) => Promise<TOut>;
 }

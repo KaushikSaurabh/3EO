@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseSitemapXml } from "./sitemap.js";
+import { parseSitemapXml } from "./parser.js";
 
 describe("parseSitemapXml", () => {
   it("parses valid standard sitemap XML with multiple URLs", () => {

@@ -1,4 +1,4 @@
-import { parseSitemapXml } from "@3eo/integrations";
+import { parseSitemapXml } from "./parser.js";
 import type { StepContext, TaskModule, GscSitemapInfo } from "../types.js";
 
 export interface SitemapReviewInput {
