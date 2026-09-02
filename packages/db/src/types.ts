@@ -76,6 +76,16 @@ export interface Database {
     last_seen_at: Generated<Date>;
     resolved_at: Date | null;
   };
+  artifacts: {
+    id: Generated<string>;
+    tenant_id: string;
+    run_id: string;
+    kind: string;
+    period_start: ColumnType<string, string, string>;
+    period_end: ColumnType<string, string, string>;
+    storage_ref: string;
+    generated_at: Generated<Date>;
+  };
   usage_ledger: {
     id: Generated<number>;
     tenant_id: string;

@@ -5,7 +5,7 @@ import { startTestDb, type TestDb } from "./test-db.js";
 import { withTenant } from "./client.js";
 
 // Real Postgres via embedded-postgres — first run downloads binaries.
-describe("0001_init.sql against a real Postgres", () => {
+describe("Database schema & migrations against a real Postgres", () => {
   let testDb: TestDb;
 
   beforeAll(async () => {
@@ -16,7 +16,7 @@ describe("0001_init.sql against a real Postgres", () => {
     await testDb.teardown();
   });
 
-  it("creates every Phase-1 table", async () => {
+  it("creates every Phase-1 table including artifacts", async () => {
     const rows = await sql<{ table_name: string }>`
       select table_name from information_schema.tables
       where table_schema = 'public'
@@ -24,6 +24,7 @@ describe("0001_init.sql against a real Postgres", () => {
     const names = rows.rows.map((r) => r.table_name).sort();
     expect(names).toEqual(
       [
+        "artifacts",
         "findings",
         "job_run_steps",
         "metrics",
@@ -37,6 +38,16 @@ describe("0001_init.sql against a real Postgres", () => {
     );
   });
 
+  it("seeds monthly-report and audit-report tasks", async () => {
+    const tasks = await testDb.db
+      .selectFrom("tasks")
+      .where("task_id", "in", ["monthly-report", "audit-report"])
+      .selectAll()
+      .execute();
+    expect(tasks).toHaveLength(2);
+    expect(tasks.map((t) => t.task_id).sort()).toEqual(["audit-report", "monthly-report"]);
+  });
+
   it("enforces the idempotency UNIQUE constraint — a second insert with the same key is rejected, not duplicated", async () => {
     const tenant = await testDb.db
       .insertInto("tenants")
@@ -46,10 +57,6 @@ describe("0001_init.sql against a real Postgres", () => {
 
     await testDb.db
       .insertInto("tasks")
-      // gsc-health fetches search-analytics (clicks/impressions/ctr/position) —
-      // that's TSK-018 "Monitor GSC metrics", not TSK-002 "GSC technical health
-      // audit" (coverage/crawl-errors/broken-links, a different GSC data source
-      // and a still-unbuilt task module).
       .values({ task_id: "gsc-health", tracker_id: "TSK-018", tier: "A", pillar: "SEO" })
       .onConflict((oc) => oc.column("task_id").doNothing())
       .execute();
