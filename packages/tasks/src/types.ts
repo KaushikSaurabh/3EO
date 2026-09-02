@@ -11,22 +11,26 @@ export interface Logger {
   error(msg: string, meta?: Record<string, unknown>): void;
 }
 
-/**
- * Everything a step needs, injected — never read from process.env or a
- * module-level singleton inside /packages/tasks. Ambient state works with
- * one grant and one database (the pilot); it breaks silently the moment
- * credentials become per-tenant (BUILD_PLAN.md §1). Because every field
- * here is passed in, a step is testable with a fully fake ctx — no live
- * DB or live API credentials required.
- */
-export interface StepContext {
-  tenantId: string;
-  db: Kysely<Database>;
-  logger: Logger;
-  usage: UsageRecorder;
-  clients: {
-    gsc?: GscClient;
-  };
+export interface PsiMetrics {
+  performanceScore: number | null; // 0-100
+  lcp: number | null; // ms
+  cls: number | null; // score
+  inp: number | null; // ms
+  fid: number | null; // ms
+  source: "field" | "lab";
+}
+
+export interface PsiResult {
+  strategy: "mobile" | "desktop";
+  url: string;
+  metrics: PsiMetrics;
+}
+
+export interface PsiClient {
+  runPageSpeed(
+    url: string,
+    strategy?: "mobile" | "desktop"
+  ): Promise<PsiResult>;
 }
 
 export interface GscClient {
@@ -42,6 +46,25 @@ export interface GscSearchAnalyticsRow {
   impressions: number;
   ctr: number;
   position: number;
+}
+
+/**
+ * Everything a step needs, injected — never read from process.env or a
+ * module-level singleton inside /packages/tasks. Ambient state works with
+ * one grant and one database (the pilot); it breaks silently the moment
+ * credentials become per-tenant (BUILD_PLAN.md §1). Because every field
+ * here is passed in, a step is testable with a fully fake ctx — no live
+ * DB or live API credentials required.
+ */
+export interface StepContext {
+  tenantId: string;
+  db: Kysely<Database>;
+  logger: Logger;
+  usage: UsageRecorder;
+  clients: {
+    gsc?: GscClient;
+    psi?: PsiClient;
+  };
 }
 
 /**
