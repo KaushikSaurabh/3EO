@@ -1,6 +1,6 @@
 import { google } from "googleapis";
 import { RateLimiter } from "./rate-limiter.js";
-import type { GscClient, GscSearchAnalyticsRow } from "@3eo/tasks";
+import type { GscClient, GscSearchAnalyticsRow, GscUrlInspectionResult } from "@3eo/tasks";
 
 /**
  * Real Google Search Console client, authenticated via a service account
@@ -39,6 +39,39 @@ export function createGscClient(
         ctr: r.ctr ?? 0,
         position: r.position ?? 0,
       }));
+    },
+
+    async inspectUrl(siteUrl: string, inspectionUrl: string): Promise<GscUrlInspectionResult> {
+      await limiter.acquire();
+      const res = await searchconsole.urlInspection.index.inspect({
+        requestBody: {
+          siteUrl,
+          inspectionUrl,
+        },
+      });
+      const result = res.data.inspectionResult;
+      const indexStatus = result?.indexStatusResult;
+      const mobileUsability = result?.mobileUsabilityResult;
+      const richResults = result?.richResultsResult;
+
+      return {
+        inspectionUrl,
+        verdict: indexStatus?.verdict ?? undefined,
+        coverageState: indexStatus?.coverageState ?? undefined,
+        indexingState: indexStatus?.indexingState ?? undefined,
+        robotsTxtState: indexStatus?.robotsTxtState ?? undefined,
+        pageFetchState: indexStatus?.pageFetchState ?? undefined,
+        userCanonical: indexStatus?.userCanonical ?? undefined,
+        googleCanonical: indexStatus?.googleCanonical ?? undefined,
+        lastCrawlTime: indexStatus?.lastCrawlTime ?? undefined,
+        mobileUsabilityVerdict: mobileUsability?.verdict ?? undefined,
+        mobileUsabilityIssues: mobileUsability?.issues?.map((i) => ({
+          issueType: i.issueType ?? undefined,
+          severity: i.severity ?? undefined,
+          message: i.message ?? undefined,
+        })),
+        richResultsVerdict: richResults?.verdict ?? undefined,
+      };
     },
   };
 }

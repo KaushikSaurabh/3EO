@@ -11,6 +11,59 @@ export interface Logger {
   error(msg: string, meta?: Record<string, unknown>): void;
 }
 
+export interface PsiMetrics {
+  performanceScore: number | null; // 0-100
+  lcp: number | null; // ms
+  cls: number | null; // score
+  inp: number | null; // ms
+  fid: number | null; // ms
+  source: "field" | "lab";
+}
+
+export interface PsiResult {
+  strategy: "mobile" | "desktop";
+  url: string;
+  metrics: PsiMetrics;
+}
+
+export interface PsiClient {
+  runPageSpeed(
+    url: string,
+    strategy?: "mobile" | "desktop"
+  ): Promise<PsiResult>;
+}
+
+export interface GscClient {
+  fetchSearchAnalytics(
+    siteUrl: string,
+    range: { startDate: string; endDate: string }
+  ): Promise<GscSearchAnalyticsRow[]>;
+  inspectUrl(siteUrl: string, inspectionUrl: string): Promise<GscUrlInspectionResult>;
+}
+
+export interface GscSearchAnalyticsRow {
+  date: string; // ISO date, e.g. "2026-08-30"
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  position: number;
+}
+
+export interface GscUrlInspectionResult {
+  inspectionUrl: string;
+  verdict?: string; // e.g. "PASS", "FAIL", "NEUTRAL", "PARTIAL"
+  coverageState?: string; // e.g. "URL_IS_ON_GOOGLE", "BLOCKED_BY_ROBOTS_TXT", "NOT_FOUND_404", "EXCLUDED_BY_NOINDEX"
+  indexingState?: string;
+  robotsTxtState?: string;
+  pageFetchState?: string;
+  userCanonical?: string;
+  googleCanonical?: string;
+  lastCrawlTime?: string;
+  mobileUsabilityVerdict?: string;
+  mobileUsabilityIssues?: Array<{ issueType?: string; severity?: string; message?: string }>;
+  richResultsVerdict?: string;
+}
+
 /**
  * Everything a step needs, injected — never read from process.env or a
  * module-level singleton inside /packages/tasks. Ambient state works with
@@ -31,21 +84,6 @@ export interface StepContext {
   };
 }
 
-export interface GscClient {
-  fetchSearchAnalytics(
-    siteUrl: string,
-    range: { startDate: string; endDate: string }
-  ): Promise<GscSearchAnalyticsRow[]>;
-}
-
-export interface GscSearchAnalyticsRow {
-  date: string; // ISO date, e.g. "2026-08-30"
-  clicks: number;
-  impressions: number;
-  ctr: number;
-  position: number;
-}
-
 export interface Ga4Client {
   fetchAnalytics(
     propertyId: string,
@@ -61,32 +99,13 @@ export interface Ga4ReportRow {
   engagementRate: number;
 }
 
-export interface PsiClient {
-  fetchPagespeed(
-    url: string,
-    strategy: "mobile" | "desktop"
-  ): Promise<PsiResult>;
-}
-
-export interface PsiResult {
-  url: string;
-  strategy: "mobile" | "desktop";
-  performanceScore: number;
-  lcpMs: number;
-  cls: number;
-  inpMs: number;
-  fcpMs: number;
-  ttfbMs: number;
-  observedAt: Date;
-}
-
 /**
  * A named step in a task module. Steps run in array order and each one's
  * result is passed as `input` to the next — this is what lets Phase 5's
  * BullMQ Flow Producer schedule steps as independent, individually
  * retryable DAG nodes without rewriting the module (BUILD_PLAN.md §1).
  */
-export interface Step<TIn = unknown, TOut = unknown> {
+export interface Step<TIn = any, TOut = any> {
   name: string;
   run: (ctx: StepContext, input: TIn) => Promise<TOut>;
 }
