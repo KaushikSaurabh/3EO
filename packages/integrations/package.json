@@ -6,7 +6,8 @@
   "main": "src/rate-limiter.ts",
   "types": "src/rate-limiter.ts",
   "dependencies": {
-    "googleapis": "^144.0.0",
-    "@3eo/tasks": "*"
+    "@3eo/tasks": "*",
+    "@google-analytics/data": "^7.0.0",
+    "googleapis": "^144.0.0"
   }
 }

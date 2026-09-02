@@ -1,0 +1,215 @@
+import type { StepContext, TaskModule, GscUrlInspectionResult } from "../types.js";
+import { withTenant } from "@3eo/db";
+
+export interface GscTechnicalHealthStepInput {
+  siteUrl: string;
+  runId: string;
+  urlsToInspect: string[];
+}
+
+export interface FindingRow {
+  tenant_id: string;
+  task_id: string;
+  run_id: string;
+  finding_type: string;
+  severity: string;
+  entity_url: string;
+  detail: Record<string, unknown>;
+}
+
+/**
+ * Pure function that turns raw GSC URL inspection results into candidate `findings` rows.
+ * Healthy URLs (PASS verdict and URL_IS_ON_GOOGLE) yield no findings.
+ */
+export function toFindingsRows(
+  results: GscUrlInspectionResult[],
+  ctx: { tenantId: string; taskId: string; runId: string }
+): FindingRow[] {
+  const findings: FindingRow[] = [];
+
+  for (const res of results) {
+    const isHealthy =
+      res.verdict === "PASS" &&
+      res.coverageState === "URL_IS_ON_GOOGLE" &&
+      (!res.userCanonical || !res.googleCanonical || res.userCanonical === res.googleCanonical) &&
+      res.mobileUsabilityVerdict !== "FAIL";
+
+    if (isHealthy) {
+      continue;
+    }
+
+    // 1. Coverage / Index Status Issue
+    if ((res.coverageState && res.coverageState !== "URL_IS_ON_GOOGLE") || res.verdict === "FAIL" || res.verdict === "NEUTRAL") {
+      let findingType = "coverage_issue";
+      let severity = "warning";
+
+      const cs = res.coverageState ?? "";
+      if (cs.includes("BLOCKED") || cs.includes("404") || cs.includes("5XX") || cs.includes("SERVER_ERROR") || cs.includes("SOFT_404")) {
+        findingType = "crawl_error";
+      } else if (cs.includes("NOINDEX") || cs.includes("CANONICAL") || cs.includes("INDEX")) {
+        findingType = "indexing_issue";
+      }
+
+      if (cs.includes("5XX") || cs.includes("404") || cs.includes("BLOCKED") || res.verdict === "FAIL") {
+        severity = "error";
+      }
+
+      findings.push({
+        tenant_id: ctx.tenantId,
+        task_id: ctx.taskId,
+        run_id: ctx.runId,
+        finding_type: findingType,
+        severity,
+        entity_url: res.inspectionUrl,
+        detail: {
+          coverageState: res.coverageState,
+          verdict: res.verdict,
+          indexingState: res.indexingState,
+          robotsTxtState: res.robotsTxtState,
+          pageFetchState: res.pageFetchState,
+          googleCanonical: res.googleCanonical,
+          userCanonical: res.userCanonical,
+        },
+      });
+    }
+
+    // 2. Canonical Mismatch Issue
+    if (res.userCanonical && res.googleCanonical && res.userCanonical !== res.googleCanonical) {
+      findings.push({
+        tenant_id: ctx.tenantId,
+        task_id: ctx.taskId,
+        run_id: ctx.runId,
+        finding_type: "indexing_issue",
+        severity: "warning",
+        entity_url: res.inspectionUrl,
+        detail: {
+          issue: "canonical_mismatch",
+          userCanonical: res.userCanonical,
+          googleCanonical: res.googleCanonical,
+        },
+      });
+    }
+
+    // 3. Mobile Usability Issue
+    if (res.mobileUsabilityVerdict === "FAIL" || (res.mobileUsabilityIssues && res.mobileUsabilityIssues.length > 0)) {
+      findings.push({
+        tenant_id: ctx.tenantId,
+        task_id: ctx.taskId,
+        run_id: ctx.runId,
+        finding_type: "coverage_issue",
+        severity: res.mobileUsabilityVerdict === "FAIL" ? "error" : "warning",
+        entity_url: res.inspectionUrl,
+        detail: {
+          mobileUsabilityVerdict: res.mobileUsabilityVerdict,
+          issues: res.mobileUsabilityIssues,
+        },
+      });
+    }
+  }
+
+  return findings;
+}
+
+export const gscTechnicalHealthTask: TaskModule = {
+  taskId: "gsc-technical-health",
+  steps: [
+    {
+      name: "fetch",
+      run: async (ctx: StepContext, input: GscTechnicalHealthStepInput) => {
+        if (!ctx.clients.gsc) {
+          throw new Error("gsc-technical-health: gsc client is not configured on ctx.clients.gsc");
+        }
+
+        const results: GscUrlInspectionResult[] = [];
+        for (const url of input.urlsToInspect) {
+          const res = await ctx.clients.gsc.inspectUrl(input.siteUrl, url);
+          results.push(res);
+        }
+
+        ctx.logger.info("gsc-technical-health: inspected URLs", {
+          siteUrl: input.siteUrl,
+          count: results.length,
+        });
+
+        return { results, runId: input.runId };
+      },
+    },
+    {
+      name: "write",
+      run: async (ctx: StepContext, input: { results: GscUrlInspectionResult[]; runId: string }) => {
+        const findingsRows = toFindingsRows(input.results, {
+          tenantId: ctx.tenantId,
+          taskId: "gsc-technical-health",
+          runId: input.runId,
+        });
+
+        if (findingsRows.length === 0) {
+          ctx.logger.info("gsc-technical-health: no findings to write");
+          return { processed: 0, updated: 0, inserted: 0 };
+        }
+
+        let updatedCount = 0;
+        let insertedCount = 0;
+
+        // Note: SELECT-then-upsert inside withTenant()'s transaction for Phase 1.
+        // A partial unique index `(tenant_id, task_id, finding_type, entity_url) WHERE resolved_at IS NULL`
+        // can make this atomic once concurrent runners exist in Phase 5.
+        await withTenant(ctx.db, ctx.tenantId, async (trx) => {
+          for (const finding of findingsRows) {
+            const existing = await trx
+              .selectFrom("findings")
+              .select("id")
+              .where("tenant_id", "=", ctx.tenantId)
+              .where("task_id", "=", "gsc-technical-health")
+              .where("finding_type", "=", finding.finding_type)
+              .where("entity_url", "=", finding.entity_url)
+              .where("resolved_at", "is", null)
+              .executeTakeFirst();
+
+            if (existing) {
+              await trx
+                .updateTable("findings")
+                .set({
+                  last_seen_at: new Date(),
+                  detail: JSON.stringify(finding.detail),
+                  run_id: finding.run_id,
+                  severity: finding.severity,
+                })
+                .where("id", "=", existing.id)
+                .execute();
+              updatedCount++;
+            } else {
+              await trx
+                .insertInto("findings")
+                .values({
+                  tenant_id: finding.tenant_id,
+                  task_id: finding.task_id,
+                  run_id: finding.run_id,
+                  finding_type: finding.finding_type,
+                  severity: finding.severity,
+                  entity_url: finding.entity_url,
+                  detail: JSON.stringify(finding.detail),
+                  first_seen_at: new Date(),
+                  last_seen_at: new Date(),
+                })
+                .execute();
+              insertedCount++;
+            }
+          }
+        });
+
+        ctx.logger.info("gsc-technical-health: findings written", {
+          processed: findingsRows.length,
+          updated: updatedCount,
+          inserted: insertedCount,
+        });
+
+        return {
+          processed: findingsRows.length,
+          updated: updatedCount,
+          inserted: insertedCount,
+        };
+      },
+    },
+  ],
+};
