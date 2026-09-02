@@ -42,14 +42,15 @@ for the full plausibility/tiering/tooling reasoning — don't re-derive it.
   (rate-limiter, GSC client), `packages/tasks/src/gsc-health` (task module).
   21 unit/logic tests pass for real (`npx vitest run`, excluding the DB
   integration suite).
-- **`packages/db/src/schema.integration.test.ts` is written but unverified**
-  in this environment — it needs a real Postgres, provided via
-  `embedded-postgres` (no Docker, no sudo required), but the shell that built
-  this ran elevated (Administrator), and Postgres refuses to start under an
-  admin token by design. Run `npx vitest run packages/db/src/schema.integration.test.ts`
-  from a normal (non-administrator) shell to get real RED/GREEN evidence on
-  RLS isolation, the idempotency `UNIQUE` constraint, and
-  `pg_try_advisory_lock` behavior before trusting that file.
+- **`packages/db/src/schema.integration.test.ts` is verified — all 4 tests
+  pass for real** against a real Postgres via `embedded-postgres` (no Docker,
+  no sudo). Confirmed: the migration creates every Phase-1 table, the
+  idempotency `UNIQUE` constraint genuinely rejects a duplicate insert
+  (`duplicate key value violates unique constraint
+  "job_run_steps_idempotency_key_key"`), RLS actually isolates tenants, and
+  `pg_try_advisory_lock` genuinely blocks a second concurrent holder. (Run it
+  from a normal, non-administrator shell — an elevated shell makes Postgres
+  refuse to start, same restriction as refusing to run as root on Linux.)
 - Remaining slices (GA4, PSI, sitemap+schema, crawler, remaining Tier A tasks,
   monthly report compile) are not started — see `BUILD_PLAN.md` §4 for the
   order and reasoning behind it.
