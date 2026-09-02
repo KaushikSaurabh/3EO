@@ -1,5 +1,5 @@
 import EmbeddedPostgres from "embedded-postgres";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import pg from "pg";
@@ -8,7 +8,6 @@ import type { Kysely } from "kysely";
 import type { Database } from "./types.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const MIGRATIONS_DIR = path.join(__dirname, "..", "migrations");
 
 export interface TestDb {
   db: Kysely<Database>;
@@ -18,8 +17,15 @@ export interface TestDb {
 
 /**
  * Spins up a real, throwaway PostgreSQL instance — via `embedded-postgres`
- * (real Postgres binaries, no Docker, no sudo) — applies all SQL migrations, and
+ * (real Postgres binaries, no Docker, no sudo) — applies 0001_init.sql, and
  * connects test queries through a non-superuser `app_user` role.
+ *
+ * That last part matters: RLS policies are bypassed for table owners and
+ * superusers unless FORCE ROW LEVEL SECURITY is set. Testing RLS while
+ * connected as the migration's own superuser would make the test pass for
+ * the wrong reason — the policy would never actually run. Connecting as a
+ * real least-privilege role is the honest way to verify it, and it's also
+ * how the app should connect in production regardless.
  */
 export async function startTestDb(port = 25432): Promise<TestDb> {
   const dataDir = path.join(__dirname, "..", `.tmp-pg-${port}`);
@@ -39,15 +45,14 @@ export async function startTestDb(port = 25432): Promise<TestDb> {
   const superPool = new pg.Pool({ connectionString: superConnStr });
 
   try {
-    const migrationFiles = readdirSync(MIGRATIONS_DIR)
-      .filter((file) => file.endsWith(".sql"))
+    const migrationsDir = path.join(__dirname, "..", "migrations");
+    const migrationFiles = readdirSync(migrationsDir)
+      .filter((f) => f.endsWith(".sql"))
       .sort();
-
     for (const file of migrationFiles) {
-      const sqlContent = readFileSync(path.join(MIGRATIONS_DIR, file), "utf-8");
+      const sqlContent = readFileSync(path.join(migrationsDir, file), "utf-8");
       await superPool.query(sqlContent);
     }
-
     await superPool.query(`
       DO $$
       BEGIN
