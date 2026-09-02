@@ -27,6 +27,7 @@ export interface StepContext {
   clients: {
     gsc?: GscClient;
     ga4?: Ga4Client;
+    psi?: PsiClient;
   };
 }
 
@@ -58,6 +59,25 @@ export interface Ga4ReportRow {
   activeUsers: number;
   conversions: number;
   engagementRate: number;
+}
+
+export interface PsiClient {
+  fetchPagespeed(
+    url: string,
+    strategy: "mobile" | "desktop"
+  ): Promise<PsiResult>;
+}
+
+export interface PsiResult {
+  url: string;
+  strategy: "mobile" | "desktop";
+  performanceScore: number;
+  lcpMs: number;
+  cls: number;
+  inpMs: number;
+  fcpMs: number;
+  ttfbMs: number;
+  observedAt: Date;
 }
 
 /**
