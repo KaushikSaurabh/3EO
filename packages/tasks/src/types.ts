@@ -38,6 +38,7 @@ export interface GscClient {
     siteUrl: string,
     range: { startDate: string; endDate: string }
   ): Promise<GscSearchAnalyticsRow[]>;
+  inspectUrl(siteUrl: string, inspectionUrl: string): Promise<GscUrlInspectionResult>;
 }
 
 export interface GscSearchAnalyticsRow {
@@ -46,6 +47,21 @@ export interface GscSearchAnalyticsRow {
   impressions: number;
   ctr: number;
   position: number;
+}
+
+export interface GscUrlInspectionResult {
+  inspectionUrl: string;
+  verdict?: string; // e.g. "PASS", "FAIL", "NEUTRAL", "PARTIAL"
+  coverageState?: string; // e.g. "URL_IS_ON_GOOGLE", "BLOCKED_BY_ROBOTS_TXT", "NOT_FOUND_404", "EXCLUDED_BY_NOINDEX"
+  indexingState?: string;
+  robotsTxtState?: string;
+  pageFetchState?: string;
+  userCanonical?: string;
+  googleCanonical?: string;
+  lastCrawlTime?: string;
+  mobileUsabilityVerdict?: string;
+  mobileUsabilityIssues?: Array<{ issueType?: string; severity?: string; message?: string }>;
+  richResultsVerdict?: string;
 }
 
 /**
@@ -73,7 +89,7 @@ export interface StepContext {
  * BullMQ Flow Producer schedule steps as independent, individually
  * retryable DAG nodes without rewriting the module (BUILD_PLAN.md §1).
  */
-export interface Step<TIn = unknown, TOut = unknown> {
+export interface Step<TIn = any, TOut = any> {
   name: string;
   run: (ctx: StepContext, input: TIn) => Promise<TOut>;
 }
