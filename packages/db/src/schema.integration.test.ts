@@ -46,7 +46,11 @@ describe("0001_init.sql against a real Postgres", () => {
 
     await testDb.db
       .insertInto("tasks")
-      .values({ task_id: "gsc-health", tracker_id: "TSK-002", tier: "A", pillar: "SEO" })
+      // gsc-health fetches search-analytics (clicks/impressions/ctr/position) —
+      // that's TSK-018 "Monitor GSC metrics", not TSK-002 "GSC technical health
+      // audit" (coverage/crawl-errors/broken-links, a different GSC data source
+      // and a still-unbuilt task module).
+      .values({ task_id: "gsc-health", tracker_id: "TSK-018", tier: "A", pillar: "SEO" })
       .onConflict((oc) => oc.column("task_id").doNothing())
       .execute();
 
