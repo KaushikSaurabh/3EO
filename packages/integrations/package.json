@@ -3,10 +3,11 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "main": "src/rate-limiter.ts",
-  "types": "src/rate-limiter.ts",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
   "dependencies": {
-    "googleapis": "^144.0.0",
-    "@3eo/tasks": "*"
+    "@3eo/tasks": "*",
+    "fast-xml-parser": "^5.11.1",
+    "googleapis": "^144.0.0"
   }
 }

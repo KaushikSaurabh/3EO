@@ -11,6 +11,36 @@ export interface Logger {
   error(msg: string, meta?: Record<string, unknown>): void;
 }
 
+export interface GscSitemapInfo {
+  path: string;
+  lastSubmitted?: string;
+  isPending?: boolean;
+  isMetamorphic?: boolean;
+  type?: string;
+  lastDownloaded?: string;
+  warnings?: string;
+  errors?: string;
+}
+
+export interface GscClient {
+  fetchSearchAnalytics(
+    siteUrl: string,
+    range: { startDate: string; endDate: string }
+  ): Promise<GscSearchAnalyticsRow[]>;
+  getSitemap?(
+    siteUrl: string,
+    feedpath: string
+  ): Promise<GscSitemapInfo | null>;
+}
+
+export interface GscSearchAnalyticsRow {
+  date: string; // ISO date, e.g. "2026-08-30"
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  position: number;
+}
+
 /**
  * Everything a step needs, injected — never read from process.env or a
  * module-level singleton inside /packages/tasks. Ambient state works with
@@ -27,21 +57,6 @@ export interface StepContext {
   clients: {
     gsc?: GscClient;
   };
-}
-
-export interface GscClient {
-  fetchSearchAnalytics(
-    siteUrl: string,
-    range: { startDate: string; endDate: string }
-  ): Promise<GscSearchAnalyticsRow[]>;
-}
-
-export interface GscSearchAnalyticsRow {
-  date: string; // ISO date, e.g. "2026-08-30"
-  clicks: number;
-  impressions: number;
-  ctr: number;
-  position: number;
 }
 
 /**
