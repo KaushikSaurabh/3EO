@@ -10,6 +10,7 @@ import {
   schemaValidationTask,
   sitemapReviewTask,
   imageAltAuditTask,
+  internalLinkingAuditTask,
 } from "@3eo/tasks";
 
 export interface TaskRegistryEntry {
@@ -217,6 +218,29 @@ export function createDefaultRegistry(): TaskRegistry {
         if (!prop) {
           throw new Error(
             `image-alt-audit: tenant ${tenantId} has no GSC site_url property configured`
+          );
+        }
+
+        return {
+          siteUrl: prop.property_id,
+          runId,
+        };
+      },
+    },
+    "internal-linking-audit": {
+      module: internalLinkingAuditTask,
+      prepareInput: async (trx, tenantId, runId) => {
+        const prop = await trx
+          .selectFrom("tenant_properties")
+          .selectAll()
+          .where("tenant_id", "=", tenantId)
+          .where("provider", "=", "gsc")
+          .where("property_type", "=", "site_url")
+          .executeTakeFirst();
+
+        if (!prop) {
+          throw new Error(
+            `internal-linking-audit: tenant ${tenantId} has no GSC site_url property configured`
           );
         }
 

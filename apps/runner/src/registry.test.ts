@@ -15,7 +15,7 @@ describe("createDefaultRegistry", () => {
     const whereTenant = vi.fn().mockReturnValue({ where: whereProvider });
     const selectAll = vi.fn().mockReturnValue({ where: whereTenant });
     const selectFrom = vi.fn().mockReturnValue({ selectAll });
-    
+
     return {
       selectFrom,
       // For exposing what was passed to where
@@ -25,7 +25,7 @@ describe("createDefaultRegistry", () => {
     } as unknown as Kysely<Database>;
   };
 
-  it("registers all 7 Tier A tasks", () => {
+  it("registers all 9 Tier A tasks", () => {
     const keys = Object.keys(registry);
     expect(keys).toEqual([
       "gsc-health",
@@ -35,6 +35,8 @@ describe("createDefaultRegistry", () => {
       "psi-cwv",
       "schema-validation",
       "sitemap-review",
+      "image-alt-audit",
+      "internal-linking-audit",
     ]);
   });
 
@@ -148,6 +150,22 @@ describe("createDefaultRegistry", () => {
     it("throws clear error when property is missing", async () => {
       const trx = createMockTrx(null);
       await expect(registry["sitemap-review"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
+        /tenant test-tenant-id has no GSC site_url property configured/
+      );
+    });
+  });
+
+  describe("internal-linking-audit", () => {
+    it("builds correct input when property exists", async () => {
+      const trx = createMockTrx({ property_id: "https://example.com/" });
+      const input = await registry["internal-linking-audit"]!.prepareInput(trx, tenantId, runId) as any;
+      expect(input.siteUrl).toBe("https://example.com/");
+      expect(input.runId).toBe(runId);
+    });
+
+    it("throws clear error when property is missing", async () => {
+      const trx = createMockTrx(null);
+      await expect(registry["internal-linking-audit"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
         /tenant test-tenant-id has no GSC site_url property configured/
       );
     });
