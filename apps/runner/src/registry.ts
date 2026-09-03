@@ -1,7 +1,7 @@
 import type { Kysely } from "kysely";
 import type { Database } from "@3eo/db";
 import type { TaskModule } from "@3eo/tasks";
-import { gscHealthTask } from "@3eo/tasks";
+import { gscHealthTask, imageAltAuditTask } from "@3eo/tasks";
 
 export interface TaskRegistryEntry {
   module: TaskModule;
@@ -44,6 +44,29 @@ export function createDefaultRegistry(): TaskRegistry {
           siteUrl: prop.property_id,
           runId,
           periodDates: dates,
+        };
+      },
+    },
+    "image-alt-audit": {
+      module: imageAltAuditTask,
+      prepareInput: async (trx, tenantId, runId) => {
+        const prop = await trx
+          .selectFrom("tenant_properties")
+          .selectAll()
+          .where("tenant_id", "=", tenantId)
+          .where("provider", "=", "gsc")
+          .where("property_type", "=", "site_url")
+          .executeTakeFirst();
+
+        if (!prop) {
+          throw new Error(
+            `image-alt-audit: tenant ${tenantId} has no GSC site_url property configured`
+          );
+        }
+
+        return {
+          siteUrl: prop.property_id,
+          runId,
         };
       },
     },
