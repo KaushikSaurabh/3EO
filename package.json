@@ -11,6 +11,7 @@
     "db:dev": "node --import tsx/esm packages/db/src/bin/dev-db.ts",
     "test": "vitest run",
     "test:watch": "vitest",
+    "status:dev": "tsx apps/status/src/index.ts",
     "runner:loop": "npm --workspace=@3eo/runner run start:loop"
   },
   "devDependencies": {

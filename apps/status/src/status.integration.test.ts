@@ -1,0 +1,155 @@
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { sql } from "kysely";
+import { startTestDb, type TestDb } from "../../../packages/db/src/test-db.js";
+import { withTenant } from "@3eo/db";
+import { fetchStatusData } from "./data.js";
+import { renderStatusHtml } from "./render.js";
+import { createStatusServer } from "./index.js";
+
+describe("Status app integration tests", () => {
+  let testDb: TestDb;
+
+  beforeAll(async () => {
+    // Port 25439 as instructed to avoid port collision
+    testDb = await startTestDb(25439);
+  }, 180_000);
+
+  afterAll(async () => {
+    await testDb.teardown();
+  });
+
+  it("fetches seeded runs, steps, findings, and metrics and renders them in HTML", async () => {
+    // 1. Seed tenant and task
+    const tenant = await testDb.db
+      .insertInto("tenants")
+      .values({ name: "Status Test Tenant" })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    await testDb.db
+      .insertInto("tasks")
+      .values({ task_id: "gsc-health", tracker_id: "TSK-018", tier: "A", pillar: "SEO" })
+      .onConflict((oc) => oc.column("task_id").doNothing())
+      .execute();
+
+    // 2. Seed run
+    const run = await withTenant(testDb.db, tenant.id, (trx) =>
+      trx
+        .insertInto("runs")
+        .values({
+          tenant_id: tenant.id,
+          cadence: "daily",
+          trigger_source: "cron",
+          status: "failed",
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow()
+    );
+
+    // 3. Seed step with last_error
+    const step = await withTenant(testDb.db, tenant.id, (trx) =>
+      trx
+        .insertInto("job_run_steps")
+        .values({
+          tenant_id: tenant.id,
+          run_id: run.id,
+          task_id: "gsc-health",
+          step_name: "fetch_gsc_data",
+          status: "failed",
+          attempts: 3,
+          last_error: "GSC API rate limit exceeded",
+          idempotency_key: "test-status-step-key-1",
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow()
+    );
+
+    // 4. Seed finding
+    const finding = await withTenant(testDb.db, tenant.id, (trx) =>
+      trx
+        .insertInto("findings")
+        .values({
+          tenant_id: tenant.id,
+          task_id: "gsc-health",
+          run_id: run.id,
+          finding_type: "coverage_error",
+          severity: "high",
+          entity_url: "https://example.com/broken-page",
+          detail: JSON.stringify({ error: "404 Not Found" }),
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow()
+    );
+
+    // 5. Seed metric
+    const metric = await withTenant(testDb.db, tenant.id, (trx) =>
+      trx
+        .insertInto("metrics")
+        .values({
+          tenant_id: tenant.id,
+          task_id: "gsc-health",
+          run_id: run.id,
+          metric_key: "gsc.clicks",
+          dimensions_hash: "test-dimensions-hash",
+          value: "142",
+          period_date: "2026-09-01",
+          dimensions: JSON.stringify({ country: "USA" }),
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow()
+    );
+
+    // Fetch status data directly using query module
+    const data = await fetchStatusData(testDb.db, 50);
+
+    expect(data.runs.some((r) => r.id === run.id)).toBe(true);
+    expect(data.steps.some((s) => s.id === step.id)).toBe(true);
+    expect(data.findings.some((f) => f.id === finding.id)).toBe(true);
+    expect(data.metrics.some((m) => String(m.id) === String(metric.id))).toBe(true);
+
+    // Render HTML and assert exact values appear in the output
+    const html = renderStatusHtml(data);
+
+    expect(html).toContain(run.id);
+    expect(html).toContain(tenant.id);
+    expect(html).toContain("gsc-health");
+    expect(html).toContain("fetch_gsc_data");
+    expect(html).toContain("GSC API rate limit exceeded");
+    expect(html).toContain("coverage_error");
+    expect(html).toContain("https://example.com/broken-page");
+    expect(html).toContain("gsc.clicks");
+    expect(html).toContain("142");
+    expect(html).toContain("2026-09-01");
+  });
+
+  it("handles HTTP GET / and GET /healthz routes correctly", async () => {
+    const server = createStatusServer(testDb.db);
+
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    const port = typeof address === "object" && address !== null ? address.port : 0;
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    try {
+      // Test GET /healthz
+      const healthRes = await fetch(`${baseUrl}/healthz`);
+      expect(healthRes.status).toBe(200);
+      const healthBody = await healthRes.text();
+      expect(healthBody).toBe("OK");
+
+      // Test GET /
+      const mainRes = await fetch(`${baseUrl}/`);
+      expect(mainRes.status).toBe(200);
+      expect(mainRes.headers.get("content-type")).toContain("text/html");
+      const mainBody = await mainRes.text();
+      expect(mainBody).toContain("Internal System Status");
+      expect(mainBody).toContain("Recent Runs");
+
+      // Test 404 for unknown route
+      const notFoundRes = await fetch(`${baseUrl}/unknown`);
+      expect(notFoundRes.status).toBe(404);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+});
