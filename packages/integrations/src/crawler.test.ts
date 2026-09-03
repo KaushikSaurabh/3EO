@@ -164,6 +164,49 @@ describe("createCrawlerClient integration unit tests", () => {
     ]);
   });
 
+  test("blocks malicious redirects on robots.txt and falls back safely", async () => {
+    const mockResponses: Record<string, { status: number; headers?: Record<string, string>; body?: string }> = {
+      "https://example.com/robots.txt": {
+        status: 302,
+        headers: { Location: "http://169.254.169.254/latest/meta-data/" },
+      },
+      "https://example.com/": {
+        status: 200,
+        body: `<html><body><a href="/about">About</a></body></html>`,
+      },
+      "https://example.com/about": {
+        status: 200,
+        body: `<html><body>About</body></html>`,
+      },
+    };
+
+    const fakeResolver = async (host: string) => {
+      if (host === "example.com") return ["93.184.216.34"];
+      return ["169.254.169.254"];
+    };
+
+    const mockFetch = vi.fn(async (url: string | URL | Request) => {
+      const resp = mockResponses[url.toString()];
+      if (resp) {
+        return new Response(resp.body ?? "", {
+          status: resp.status,
+          headers: resp.headers,
+        });
+      }
+      return new Response("Not Found", { status: 404 });
+    });
+
+    const client = createCrawlerClient(new RateLimiter(10, 10), mockFetch as unknown as typeof fetch, fakeResolver);
+    const result = await client.crawl("https://example.com/");
+
+    // The malicious robots.txt redirect is blocked safely, falling back to no robots rules without making requests to the metadata IP
+    expect(result.totalCrawled).toBe(2);
+    expect(result.pages.map((p) => p.url)).toEqual([
+      "https://example.com/",
+      "https://example.com/about",
+    ]);
+  });
+
   test("prevents SSRF attacks and handles redirect hop re-validation", async () => {
     const mockResponses: Record<string, { status: number; headers?: Record<string, string>; body?: string }> = {
       "https://example.com/robots.txt": { status: 200, body: "" },

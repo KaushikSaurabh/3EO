@@ -57,6 +57,18 @@ export function isPrivateIp(ip: string): boolean {
 /**
  * Resolves a hostname or IP address via DNS and verifies that no resolved address
  * belongs to private or reserved IP space.
+ *
+ * NOTE / SECURITY LIMITATION (TOCTOU / DNS-rebinding):
+ * `validateDnsAndIp` resolves and checks a hostname before calling `fetchFn()`, but
+ * `fetchFn()` performs its own subsequent DNS lookup. An adversarial DNS server could
+ * serve a safe public IP during `validateDnsAndIp` and switch to a private internal IP
+ * (e.g., 127.0.0.1 or 169.254.169.254) for the actual HTTP connection.
+ *
+ * This is acceptable for Phase 1-3 pilot scale because the crawler only fetches
+ * admin-configured client sites. Before Phase 5 exposes crawling to untrusted or
+ * tenant-supplied URLs, this must be mitigated by pinning the validated IP address
+ * for the actual socket connection (e.g., passing a custom `dns.lookup` override or
+ * dispatcher agent to the fetch layer).
  */
 export async function validateDnsAndIp(
   hostname: string,
@@ -95,6 +107,78 @@ export function isSameOrigin(candidateUrl: string, expectedOrigin: string): bool
   }
 }
 
+/**
+ * Safely fetches a URL using manual redirect handling and per-hop validation:
+ * - Same-origin enforcement against expectedOrigin
+ * - DNS & SSRF private IP validation
+ * - Rate limiter acquire before each request hop
+ * - Max redirect cap (default 5)
+ */
+export async function fetchWithSsrfValidation(
+  initialUrl: string,
+  expectedOrigin: string,
+  userAgent: string,
+  limiter: RateLimiter,
+  fetchFn: typeof fetch,
+  dnsResolver?: (host: string) => Promise<string[]>,
+  maxRedirects = 5
+): Promise<{ response: Response | null; finalUrl: string }> {
+  let currentUrl = initialUrl;
+  let redirectHops = 0;
+
+  while (true) {
+    // 1. Same-origin check
+    if (!isSameOrigin(currentUrl, expectedOrigin)) {
+      return { response: null, finalUrl: currentUrl };
+    }
+
+    // 2. DNS & SSRF private IP verification
+    const parsed = new URL(currentUrl);
+    const isSafeHost = await validateDnsAndIp(parsed.hostname, dnsResolver);
+    if (!isSafeHost) {
+      return { response: null, finalUrl: currentUrl };
+    }
+
+    // 3. Rate limiter acquire before fetch
+    await limiter.acquire();
+
+    let res: Response;
+    try {
+      res = await fetchFn(currentUrl, {
+        headers: { "User-Agent": userAgent },
+        redirect: "manual",
+      });
+    } catch {
+      return { response: null, finalUrl: currentUrl };
+    }
+
+    // Check if response is a redirect (301, 302, 303, 307, 308)
+    if ([301, 302, 303, 307, 308].includes(res.status)) {
+      const location = res.headers.get("location");
+      if (!location) {
+        return { response: res, finalUrl: currentUrl };
+      }
+
+      let nextUrl: URL;
+      try {
+        nextUrl = new URL(location, currentUrl);
+      } catch {
+        return { response: null, finalUrl: currentUrl };
+      }
+
+      redirectHops++;
+      if (redirectHops > maxRedirects) {
+        return { response: null, finalUrl: currentUrl };
+      }
+
+      currentUrl = nextUrl.toString();
+      continue;
+    }
+
+    return { response: res, finalUrl: currentUrl };
+  }
+}
+
 export function createCrawlerClient(
   limiter: RateLimiter = new RateLimiter(1, 1),
   fetchFn: typeof fetch = globalThis.fetch,
@@ -122,15 +206,22 @@ export function createCrawlerClient(
         throw new Error(`SSRF security check failed for startUrl hostname: ${parsedStart.hostname}`);
       }
 
-      // Step 2: Fetch robots.txt with rate-limiting and same-origin + SSRF check
+      // Step 2: Fetch robots.txt with rate-limiting and same-origin + SSRF redirect validation
       let robotsTxtBlockedCount = 0;
       let robots: any = null;
       const robotsUrl = `${expectedOrigin}/robots.txt`;
 
       try {
-        await limiter.acquire();
-        const robotsRes = await fetchFn(robotsUrl, { headers: { "User-Agent": userAgent } });
-        if (robotsRes.ok) {
+        const { response: robotsRes } = await fetchWithSsrfValidation(
+          robotsUrl,
+          expectedOrigin,
+          userAgent,
+          limiter,
+          fetchFn,
+          dnsResolver
+        );
+
+        if (robotsRes && robotsRes.ok) {
           const robotsBody = await robotsRes.text();
           const parserFn = typeof robotsParser === "function" ? robotsParser : (robotsParser as any).default;
           robots = parserFn(robotsUrl, robotsBody);
@@ -157,83 +248,17 @@ export function createCrawlerClient(
           continue;
         }
 
-        // 2. Same-origin check
-        if (!isSameOrigin(item.url, expectedOrigin)) {
-          continue;
-        }
+        // 2. Fetch page with rate-limiting and same-origin + SSRF redirect validation
+        const { response, finalUrl } = await fetchWithSsrfValidation(
+          item.url,
+          expectedOrigin,
+          userAgent,
+          limiter,
+          fetchFn,
+          dnsResolver
+        );
 
-        // 3. DNS & SSRF private IP verification
-        const itemParsed = new URL(item.url);
-        const isSafeHost = await validateDnsAndIp(itemParsed.hostname, dnsResolver);
-        if (!isSafeHost) {
-          continue;
-        }
-
-        // 4. Manual fetch with manual redirect handling for per-hop redirect re-validation
-        let currentUrl = item.url;
-        let redirectHops = 0;
-        const maxRedirects = 5;
-        let response: Response | null = null;
-        let fetchFailed = false;
-
-        while (true) {
-          await limiter.acquire();
-
-          let res: Response;
-          try {
-            res = await fetchFn(currentUrl, {
-              headers: { "User-Agent": userAgent },
-              redirect: "manual",
-            });
-          } catch {
-            fetchFailed = true;
-            break;
-          }
-
-          // Check if response is redirect (301, 302, 303, 307, 308)
-          if ([301, 302, 303, 307, 308].includes(res.status)) {
-            const location = res.headers.get("location");
-            if (!location) {
-              response = res;
-              break;
-            }
-
-            let nextUrl: URL;
-            try {
-              nextUrl = new URL(location, currentUrl);
-            } catch {
-              fetchFailed = true;
-              break;
-            }
-
-            // Per-hop redirect re-validation: MUST be same origin
-            if (!isSameOrigin(nextUrl.toString(), expectedOrigin)) {
-              fetchFailed = true;
-              break;
-            }
-
-            // Per-hop redirect re-validation: MUST pass DNS & SSRF private IP check
-            const isNextHostSafe = await validateDnsAndIp(nextUrl.hostname, dnsResolver);
-            if (!isNextHostSafe) {
-              fetchFailed = true;
-              break;
-            }
-
-            redirectHops++;
-            if (redirectHops > maxRedirects) {
-              fetchFailed = true;
-              break;
-            }
-
-            currentUrl = nextUrl.toString();
-            continue;
-          }
-
-          response = res;
-          break;
-        }
-
-        if (fetchFailed || !response) {
+        if (!response) {
           pages.push({
             url: item.url,
             statusCode: 0,
@@ -244,7 +269,7 @@ export function createCrawlerClient(
         }
 
         // Mark the final target URL as visited after following redirects
-        visitedUrls.add(currentUrl);
+        visitedUrls.add(finalUrl);
 
         const statusCode = response.status;
         const internalLinksSet = new Set<string>();
@@ -266,7 +291,7 @@ export function createCrawlerClient(
               const href = $(el).attr("href");
               if (!href) return;
               try {
-                const resolved = new URL(href, currentUrl);
+                const resolved = new URL(href, finalUrl);
                 resolved.hash = "";
                 if (isSameOrigin(resolved.toString(), expectedOrigin)) {
                   internalLinksSet.add(resolved.toString());
@@ -304,7 +329,7 @@ export function createCrawlerClient(
         }
 
         pages.push({
-          url: currentUrl,
+          url: finalUrl,
           statusCode,
           internalLinks: Array.from(internalLinksSet),
           images,
