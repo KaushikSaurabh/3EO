@@ -1,0 +1,102 @@
+import { createDb, withTenant } from "./client.js";
+import { sql } from "kysely";
+
+export async function runSeed(connectionString: string, demoSiteUrl: string) {
+  const db = createDb(connectionString);
+
+  try {
+    // 1. Ensure Demo Tenant exists
+    const existingTenant = await db
+      .selectFrom("tenants")
+      .select("id")
+      .where("name", "=", "Demo Tenant")
+      .executeTakeFirst();
+
+    let tenantId: string;
+    if (existingTenant) {
+      tenantId = existingTenant.id;
+    } else {
+      const newTenant = await db
+        .insertInto("tenants")
+        .values({ name: "Demo Tenant" })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      tenantId = newTenant.id;
+    }
+
+    await withTenant(db, tenantId, async (trx) => {
+      // 2. Ensure tenant properties exist
+      // GSC site_url
+      await trx
+        .insertInto("tenant_properties")
+        .values({
+          tenant_id: tenantId,
+          provider: "gsc",
+          property_type: "site_url",
+          property_id: demoSiteUrl,
+        })
+        .onConflict((oc) =>
+          oc.columns(["tenant_id", "provider", "property_type", "property_id"]).doNothing()
+        )
+        .execute();
+
+      // GA4 property_id (needed by ga4-analysis task)
+      await trx
+        .insertInto("tenant_properties")
+        .values({
+          tenant_id: tenantId,
+          provider: "ga4",
+          property_type: "property_id",
+          property_id: "demo_ga4_property",
+        })
+        .onConflict((oc) =>
+          oc.columns(["tenant_id", "provider", "property_type", "property_id"]).doNothing()
+        )
+        .execute();
+
+      // 3. Ensure all 9 tasks exist in tasks table
+      const allTasks = [
+        { task_id: "gsc-health", tracker_id: "TSK-000", tier: "A", pillar: "SEO" },
+        { task_id: "gsc-technical-health", tracker_id: "TSK-002", tier: "A", pillar: "SEO" },
+        { task_id: "ai-crawler-audit", tracker_id: "TSK-001", tier: "A", pillar: "AEO" },
+        { task_id: "ga4-analysis", tracker_id: "TSK-019", tier: "A", pillar: "SEO" },
+        { task_id: "psi-cwv", tracker_id: "TSK-021", tier: "A", pillar: "SEO" },
+        { task_id: "schema-validation", tracker_id: "TSK-004", tier: "A", pillar: "AEO" },
+        { task_id: "sitemap-review", tracker_id: "TSK-009", tier: "A", pillar: "SEO" },
+        { task_id: "image-alt-audit", tracker_id: "TSK-010", tier: "A", pillar: "AEO" },
+        { task_id: "internal-linking-audit", tracker_id: "TSK-011", tier: "A", pillar: "SEO" },
+      ];
+
+      for (const task of allTasks) {
+        await trx
+          .insertInto("tasks")
+          .values(task)
+          .onConflict((oc) => oc.column("task_id").doNothing())
+          .execute();
+      }
+
+      // 4. Upsert tenant_task_schedules
+      const now = new Date(Date.now() - 5000); // 5 seconds in the past
+
+      for (const task of allTasks) {
+        await trx
+          .insertInto("tenant_task_schedules")
+          .values({
+            tenant_id: tenantId,
+            task_id: task.task_id,
+            cadence: "daily",
+            timezone: "UTC",
+            next_run_at: now,
+          })
+          .onConflict((oc) =>
+            oc.columns(["tenant_id", "task_id"]).doUpdateSet({
+              next_run_at: now,
+            })
+          )
+          .execute();
+      }
+    });
+  } finally {
+    await db.destroy();
+  }
+}
