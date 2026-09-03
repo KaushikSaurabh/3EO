@@ -8,11 +8,13 @@
   ],
   "scripts": {
     "build": "tsc -b",
+    "db:dev": "node --import tsx/esm packages/db/src/bin/dev-db.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "runner:loop": "npm --workspace=@3eo/runner run start:loop"
   },
   "devDependencies": {
+    "tsx": "^4.23.13",
     "typescript": "^5.7.0",
     "vitest": "^4.1.11"
   }
