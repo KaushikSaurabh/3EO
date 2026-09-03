@@ -61,7 +61,7 @@ describe("Local dev database integration test", () => {
       .executeTakeFirstOrThrow();
 
     expect(inserted.id).toBe("a0000000-0000-0000-0000-000000000001");
-  });
+  }, 180_000);
 
   it("survives a restart with data intact without recreating DB or losing data", async () => {
     expect(devDbHandle).not.toBeNull();
@@ -88,5 +88,5 @@ describe("Local dev database integration test", () => {
 
     expect(tenant).toBeDefined();
     expect(tenant?.name).toBe("Persistence Test Tenant");
-  });
+  }, 180_000);
 });

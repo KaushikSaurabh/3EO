@@ -24,7 +24,13 @@ function formatPeriodDate(d: Date | string | null): string {
   if (!d) return "-";
   if (typeof d === "string") return escapeHtml(d);
   if (d instanceof Date) {
-    return escapeHtml(d.toISOString().slice(0, 10));
+    // pg parses DATE columns as a local-midnight Date object; toISOString() converts to
+    // UTC first, which shifts the calendar date backward on any host east of UTC (e.g.
+    // IST). Read back the same local y/m/d fields pg used to construct it instead.
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return escapeHtml(`${y}-${m}-${day}`);
   }
   return escapeHtml(String(d));
 }
