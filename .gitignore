@@ -14,3 +14,8 @@ coverage/
 .dev-pg*/
 .tmp-dev-pg-*/
 .semgrep/
+
+# credentials
+*-sa.json
+*-service-account.json
+credentials.json

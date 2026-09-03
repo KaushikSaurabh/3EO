@@ -1,5 +1,6 @@
 import { createDb } from "@3eo/db";
 import { runTick } from "./runner.js";
+import { buildClients } from "./clients.js";
 
 export * from "./runner.js";
 export * from "./registry.js";
@@ -19,12 +20,15 @@ async function main() {
   const db = createDb(databaseUrl);
 
   try {
+    const clients = buildClients();
+
     const res = await runTick({
       db,
       config: {
         slackWebhookUrl: process.env.SLACK_WEBHOOK_URL,
         heartbeatUrl: process.env.HEARTBEAT_URL,
       },
+      clients,
     });
 
     console.log(
