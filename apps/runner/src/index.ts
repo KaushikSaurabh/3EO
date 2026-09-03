@@ -7,6 +7,7 @@ export * from "./logical-period.js";
 export * from "./next-run.js";
 export * from "./advisory-lock.js";
 export * from "./notifications.js";
+export * from "./loop.js";
 
 async function main() {
   const databaseUrl = process.env.DATABASE_URL;
