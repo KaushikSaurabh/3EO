@@ -9,7 +9,8 @@
   "scripts": {
     "build": "tsc -b",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "runner:loop": "npm --workspace=@3eo/runner run start:loop"
   },
   "devDependencies": {
     "typescript": "^5.7.0",
