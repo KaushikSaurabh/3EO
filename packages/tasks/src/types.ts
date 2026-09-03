@@ -91,6 +91,34 @@ export interface GscUrlInspectionResult {
  * here is passed in, a step is testable with a fully fake ctx — no live
  * DB or live API credentials required.
  */
+export interface CrawlingPageResult {
+  url: string;
+  statusCode: number;
+  internalLinks: string[];
+  images: Array<{
+    src: string;
+    alt: string | null;
+    status: "present" | "missing" | "empty";
+  }>;
+}
+
+export interface CrawlResult {
+  startUrl: string;
+  pages: CrawlingPageResult[];
+  totalCrawled: number;
+  robotsTxtBlockedCount?: number;
+}
+
+export interface CrawlOptions {
+  maxPages?: number;
+  maxDepth?: number;
+  userAgent?: string;
+}
+
+export interface CrawlerClient {
+  crawl(startUrl: string, options?: CrawlOptions): Promise<CrawlResult>;
+}
+
 export interface StepContext {
   tenantId: string;
   db: Kysely<Database>;
@@ -100,6 +128,7 @@ export interface StepContext {
     gsc?: GscClient;
     ga4?: Ga4Client;
     psi?: PsiClient;
+    crawler?: CrawlerClient;
     htmlFetcher?: HtmlFetcher;
   };
 }

@@ -8,7 +8,9 @@
   "dependencies": {
     "@3eo/tasks": "*",
     "@google-analytics/data": "^7.0.0",
+    "cheerio": "^1.2.0",
     "googleapis": "^178.0.0",
+    "robots-parser": "^3.0.1",
     "vitest": "4.1.11"
   }
 }
