@@ -25,7 +25,7 @@ describe("createDefaultRegistry", () => {
     } as unknown as Kysely<Database>;
   };
 
-  it("registers all 9 Tier A tasks", () => {
+  it("registers all 11 tasks", () => {
     const keys = Object.keys(registry);
     expect(keys).toEqual([
       "gsc-health",
@@ -37,6 +37,8 @@ describe("createDefaultRegistry", () => {
       "sitemap-review",
       "image-alt-audit",
       "internal-linking-audit",
+      "monthly-report",
+      "audit-report",
     ]);
   });
 
@@ -168,6 +170,28 @@ describe("createDefaultRegistry", () => {
       await expect(registry["internal-linking-audit"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
         /tenant test-tenant-id has no GSC site_url property configured/
       );
+    });
+  });
+
+  describe("monthly-report", () => {
+    it("builds correct input without needing property configuration", async () => {
+      const trx = createMockTrx(null);
+      const input = await registry["monthly-report"]!.prepareInput(trx, tenantId, runId) as any;
+      expect(input.runId).toBe(runId);
+      expect(input.periodStart).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(input.periodEnd).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(new Date(input.periodStart).getTime()).toBeLessThanOrEqual(new Date(input.periodEnd).getTime());
+    });
+  });
+
+  describe("audit-report", () => {
+    it("builds correct input without needing property configuration", async () => {
+      const trx = createMockTrx(null);
+      const input = await registry["audit-report"]!.prepareInput(trx, tenantId, runId) as any;
+      expect(input.runId).toBe(runId);
+      expect(input.periodStart).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(input.periodEnd).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(new Date(input.periodStart).getTime()).toBeLessThanOrEqual(new Date(input.periodEnd).getTime());
     });
   });
 });
