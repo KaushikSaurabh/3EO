@@ -6,17 +6,48 @@ export default defineConfig({
     // vitest discovers and runs both copies of every suite (double test count, and
     // DB-backed suites collide on the same hardcoded embedded-postgres port/dir).
     exclude: ["**/node_modules/**", "**/dist/**"],
-    // ponytail: 6 suites now spin up their own embedded-postgres instance (schema,
-    // deliverables, runner.unit, runner.integration, status, dev-db). Unbounded worker
-    // parallelism starts them all at once and starves one instance shared_buffers probe
-    // under contention (Windows), seen as a 180s beforeAll/hook timeout. fileParallelism:
-    // false was tried once and made it worse (forces ALL suites serial, not just DB ones).
-    // Capping worker count bounds contention without killing parallelism; raise if this
-    // repo grows enough Postgres-backed suites to still contend at this ceiling.
-    poolOptions: {
-      threads: {
-        maxThreads: 4,
+    // ponytail: capping worker concurrency globally (maxThreads) bounded but didn't
+    // eliminate embedded-postgres contention - 3 of 6 DB-backed suites still hit the
+    // 180s beforeAll timeout in one run even with maxThreads: 4, since nothing stops
+    // 4+ of the ~6 Postgres-backed suites from landing in the same worker batch
+    // together. Splitting into projects serializes ONLY the suites that actually spin
+    // up embedded-postgres (the real bottleneck) relative to each other, while the
+    // ~25 fast unit suites keep full default parallelism - unlike fileParallelism:
+    // false, which was tried once, forced EVERYTHING serial, and made total runtime
+    // worse (121s -> 489s). Raise the integration project's suite count expectation
+    // if this repo adds more embedded-postgres suites and contention returns even
+    // serialized (shouldn't happen - serial means one Postgres instance at a time).
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "integration",
+          include: [
+            "**/*.integration.test.ts",
+            // ponytail: misnamed - runner.unit.test.ts also starts a real embedded
+            // Postgres despite its filename, and needs the same serialization.
+            "**/runner.unit.test.ts",
+          ],
+          exclude: ["**/node_modules/**", "**/dist/**"],
+          poolOptions: {
+            threads: {
+              singleThread: true,
+            },
+          },
+        },
       },
-    },
+      {
+        extends: true,
+        test: {
+          name: "unit",
+          exclude: [
+            "**/node_modules/**",
+            "**/dist/**",
+            "**/*.integration.test.ts",
+            "**/runner.unit.test.ts",
+          ],
+        },
+      },
+    ],
   },
 });
