@@ -7,3 +7,4 @@ export { ga4AnalysisTask } from "./ga4-analysis/index.js";
 export { psiCwvTask } from "./psi-cwv/index.js";
 export { schemaValidationTask } from "./schema-validation/index.js";
 export { sitemapReviewTask } from "./sitemap-review/index.js";
+export { imageAltAuditTask, type ImageAltAuditStepInput } from "./image-alt-audit/index.js";

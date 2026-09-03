@@ -9,6 +9,7 @@ import {
   psiCwvTask,
   schemaValidationTask,
   sitemapReviewTask,
+  imageAltAuditTask,
 } from "@3eo/tasks";
 
 export interface TaskRegistryEntry {
@@ -193,6 +194,29 @@ export function createDefaultRegistry(): TaskRegistry {
         if (!prop) {
           throw new Error(
             `sitemap-review: tenant ${tenantId} has no GSC site_url property configured`
+          );
+        }
+
+        return {
+          siteUrl: prop.property_id,
+          runId,
+        };
+      },
+    },
+    "image-alt-audit": {
+      module: imageAltAuditTask,
+      prepareInput: async (trx, tenantId, runId) => {
+        const prop = await trx
+          .selectFrom("tenant_properties")
+          .selectAll()
+          .where("tenant_id", "=", tenantId)
+          .where("provider", "=", "gsc")
+          .where("property_type", "=", "site_url")
+          .executeTakeFirst();
+
+        if (!prop) {
+          throw new Error(
+            `image-alt-audit: tenant ${tenantId} has no GSC site_url property configured`
           );
         }
 
