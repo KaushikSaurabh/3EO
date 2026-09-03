@@ -7,16 +7,20 @@ export default defineConfig({
     // DB-backed suites collide on the same hardcoded embedded-postgres port/dir).
     exclude: ["**/node_modules/**", "**/dist/**"],
     // ponytail: capping worker concurrency globally (maxThreads) bounded but didn't
-    // eliminate embedded-postgres contention - 3 of 6 DB-backed suites still hit the
-    // 180s beforeAll timeout in one run even with maxThreads: 4, since nothing stops
-    // 4+ of the ~6 Postgres-backed suites from landing in the same worker batch
-    // together. Splitting into projects serializes ONLY the suites that actually spin
-    // up embedded-postgres (the real bottleneck) relative to each other, while the
-    // ~25 fast unit suites keep full default parallelism - unlike fileParallelism:
-    // false, which was tried once, forced EVERYTHING serial, and made total runtime
-    // worse (121s -> 489s). Raise the integration project's suite count expectation
-    // if this repo adds more embedded-postgres suites and contention returns even
-    // serialized (shouldn't happen - serial means one Postgres instance at a time).
+    // eliminate embedded-postgres contention. The first attempt at fixing that via
+    // projects used poolOptions.threads.singleThread: true, which was the WRONG
+    // setting - it reduces the worker/thread count to one, but vitest still processes
+    // multiple test files concurrently within that single thread via normal async
+    // interleaving, so beforeAll hooks across files were still racing to start
+    // Postgres at the same time (made it worse - 4/6 timeouts instead of 3/6). The
+    // setting that actually forces test FILES to run one at a time is
+    // fileParallelism: false - the same one reverted once already for being applied
+    // GLOBALLY (forced every suite serial, runtime 121s -> 489s). The fix to that
+    // mistake isn't avoiding fileParallelism: false, it's scoping it correctly: only
+    // inside the "integration" project below, so the ~6 embedded-postgres suites run
+    // strictly one after another (one real Postgres instance at a time, no
+    // contention possible) while the ~25 fast unit suites in the "unit" project keep
+    // full default parallelism.
     projects: [
       {
         extends: true,
@@ -29,11 +33,7 @@ export default defineConfig({
             "**/runner.unit.test.ts",
           ],
           exclude: ["**/node_modules/**", "**/dist/**"],
-          poolOptions: {
-            threads: {
-              singleThread: true,
-            },
-          },
+          fileParallelism: false,
         },
       },
       {
