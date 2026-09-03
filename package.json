@@ -9,7 +9,8 @@
   "scripts": {
     "build": "tsc -b",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "status:dev": "tsx apps/status/src/index.ts"
   },
   "devDependencies": {
     "typescript": "^5.7.0",
