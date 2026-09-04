@@ -7,8 +7,8 @@ describe("seed database", () => {
   let testDb: TestDb;
 
   beforeAll(async () => {
-    testDb = await startTestDb(25440);
-  });
+    testDb = await startTestDb(25441);
+  }, 180_000);
 
   afterAll(async () => {
     if (testDb) {
