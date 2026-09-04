@@ -11,6 +11,8 @@ import {
   sitemapReviewTask,
   imageAltAuditTask,
   internalLinkingAuditTask,
+  monthlyReportTask,
+  auditReportTask,
 } from "@3eo/tasks";
 
 export interface TaskRegistryEntry {
@@ -247,6 +249,38 @@ export function createDefaultRegistry(): TaskRegistry {
         return {
           siteUrl: prop.property_id,
           runId,
+        };
+      },
+    },
+    "monthly-report": {
+      module: monthlyReportTask,
+      prepareInput: async (trx, tenantId, runId) => {
+        const now = new Date();
+        const year = now.getUTCFullYear();
+        const month = now.getUTCMonth();
+        const prevMonthFirstDay = new Date(Date.UTC(year, month - 1, 1));
+        const prevMonthLastDay = new Date(Date.UTC(year, month, 0));
+
+        return {
+          runId,
+          periodStart: prevMonthFirstDay.toISOString().slice(0, 10),
+          periodEnd: prevMonthLastDay.toISOString().slice(0, 10),
+        };
+      },
+    },
+    "audit-report": {
+      module: auditReportTask,
+      prepareInput: async (trx, tenantId, runId) => {
+        const now = new Date();
+        const year = now.getUTCFullYear();
+        const month = now.getUTCMonth();
+        const prevMonthFirstDay = new Date(Date.UTC(year, month - 1, 1));
+        const prevMonthLastDay = new Date(Date.UTC(year, month, 0));
+
+        return {
+          runId,
+          periodStart: prevMonthFirstDay.toISOString().slice(0, 10),
+          periodEnd: prevMonthLastDay.toISOString().slice(0, 10),
         };
       },
     },

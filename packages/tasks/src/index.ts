@@ -9,3 +9,5 @@ export { schemaValidationTask } from "./schema-validation/index.js";
 export { sitemapReviewTask } from "./sitemap-review/index.js";
 export { imageAltAuditTask, type ImageAltAuditStepInput } from "./image-alt-audit/index.js";
 export { internalLinkingAuditTask, type InternalLinkingAuditStepInput } from "./internal-linking-audit/index.js";
+export { monthlyReportTask, type MonthlyReportInput } from "./monthly-report/index.js";
+export { auditReportTask, type AuditReportInput } from "./audit-report/index.js";
