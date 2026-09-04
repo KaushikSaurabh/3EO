@@ -37,23 +37,29 @@ for the full plausibility/tiering/tooling reasoning — don't re-derive it.
 
 ## State of the repo right now
 
-- **Slice 1 (GSC health) is partially built directly in this session**:
-  `packages/db` (schema + Kysely client), `packages/integrations`
-  (rate-limiter, GSC client), `packages/tasks/src/gsc-health` (task module).
-  21 unit/logic tests pass for real (`npx vitest run`, excluding the DB
-  integration suite).
-- **`packages/db/src/schema.integration.test.ts` is verified — all 4 tests
-  pass for real** against a real Postgres via `embedded-postgres` (no Docker,
-  no sudo). Confirmed: the migration creates every Phase-1 table, the
-  idempotency `UNIQUE` constraint genuinely rejects a duplicate insert
-  (`duplicate key value violates unique constraint
-  "job_run_steps_idempotency_key_key"`), RLS actually isolates tenants, and
-  `pg_try_advisory_lock` genuinely blocks a second concurrent holder. (Run it
-  from a normal, non-administrator shell — an elevated shell makes Postgres
-  refuse to start, same restriction as refusing to run as root on Linux.)
-- Remaining slices (GA4, PSI, sitemap+schema, crawler, remaining Tier A tasks,
-  monthly report compile) are not started — see `BUILD_PLAN.md` §4 for the
-  order and reasoning behind it.
+- **All 10 Tier A task modules plus the DEL-005 audit-report compiler are
+  built, unit-tested, and registered** in
+  `apps/runner/src/registry.ts` — that file is the living source of truth for
+  what's built and wired; don't trust this paragraph's own list once it ages,
+  check the registry directly.
+- **The local-dev pieces are also built**: a persistent local dev DB
+  (`packages/db/src/dev-db.ts`), a self-rescheduling runner loop
+  (`apps/runner/src/loop.ts`), a status page (`apps/status`), real
+  GSC/GA4/PSI/crawler client wiring with graceful degradation when
+  credentials are absent (`apps/runner/src/clients.ts`), and an idempotent
+  demo-data seed script (`packages/db/src/seed.ts`, `npm run db:seed`).
+- **Full test suite passes clean**: `npm test` runs a `pretest` hook
+  (`scripts/kill-stray-test-pg.mjs`) that kills any stray process still
+  bound to a known embedded-postgres test port before vitest starts — a
+  prior hung run can otherwise leave `postgres.exe` squatting on a port and
+  make the next run's `beforeAll` hang the full timeout. If you add a new
+  `*.integration.test.ts` (or any suite calling `startTestDb()`), add its
+  port to `TEST_PORTS` in that script.
+- **What's not done, and why it isn't code work**: Phase 1 per
+  `BUILD_PLAN.md` §5 means "ran unattended against a real client for three
+  consecutive weeks" — not "the modules exist." That needs real GSC/GA4
+  service-account credentials and a PSI key (not provisioned in this
+  environment yet) and calendar time, not another PR.
 
 ## Don't re-litigate these (already decided, with reasoning in PRD.md)
 
