@@ -1,5 +1,6 @@
 import { createDb } from "@3eo/db";
 import { runTick, defaultLogger, type RunTickResult } from "./runner.js";
+import { buildClients } from "./clients.js";
 import type { Logger } from "@3eo/tasks";
 
 export const DEFAULT_INTERVAL_MS = 300_000; // 5 minutes
@@ -141,6 +142,8 @@ export async function main() {
 
   console.log(`[RUNNER LOOP STARTED] Checking for due tasks every ${intervalMs}ms...`);
 
+  const clients = buildClients(process.env, defaultLogger);
+
   const loopInstance = startRunnerLoop({
     runTickFn: async () => {
       return runTick({
@@ -149,6 +152,7 @@ export async function main() {
           slackWebhookUrl: process.env.SLACK_WEBHOOK_URL,
           heartbeatUrl: process.env.HEARTBEAT_URL,
         },
+        clients,
       });
     },
     intervalMs,

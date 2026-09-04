@@ -1,0 +1,97 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { buildClients } from "./clients.js";
+import fs from "node:fs";
+
+vi.mock("node:fs", () => ({
+  default: {
+    existsSync: vi.fn(),
+    readFileSync: vi.fn(),
+  }
+}));
+
+describe("buildClients", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("constructs crawler unconditionally when nothing is configured", () => {
+    const clients = buildClients({});
+
+    expect(clients.crawler).toBeDefined();
+    expect(clients.gsc).toBeUndefined();
+    expect(clients.ga4).toBeUndefined();
+    expect(clients.psi).toBeUndefined();
+  });
+
+  it("constructs psi client when PSI_API_KEY is present", () => {
+    const clients = buildClients({
+      PSI_API_KEY: "test-api-key"
+    });
+
+    expect(clients.crawler).toBeDefined();
+    expect(clients.gsc).toBeUndefined();
+    expect(clients.ga4).toBeUndefined();
+    expect(clients.psi).toBeDefined();
+  });
+
+  it("constructs gsc and ga4 when valid GOOGLE_SERVICE_ACCOUNT_JSON_PATH is provided", () => {
+    vi.mocked(fs.existsSync).mockReturnValue(true);
+    vi.mocked(fs.readFileSync).mockReturnValue(JSON.stringify({
+      client_email: "test@example.com",
+      private_key: "my-private-key"
+    }));
+
+    const clients = buildClients({
+      GOOGLE_SERVICE_ACCOUNT_JSON_PATH: "/valid/path.json"
+    });
+
+    expect(clients.crawler).toBeDefined();
+    expect(clients.gsc).toBeDefined();
+    expect(clients.ga4).toBeDefined();
+    expect(clients.psi).toBeUndefined();
+  });
+
+  it("gracefully falls back if GOOGLE_SERVICE_ACCOUNT_JSON_PATH points to non-existent file", () => {
+    vi.mocked(fs.existsSync).mockReturnValue(false);
+
+    const clients = buildClients({
+      GOOGLE_SERVICE_ACCOUNT_JSON_PATH: "/invalid/path.json"
+    });
+
+    expect(clients.crawler).toBeDefined();
+    expect(clients.gsc).toBeUndefined();
+    expect(clients.ga4).toBeUndefined();
+  });
+
+  it("gracefully falls back if GOOGLE_SERVICE_ACCOUNT_JSON_PATH file is malformed", () => {
+    vi.mocked(fs.existsSync).mockReturnValue(true);
+    vi.mocked(fs.readFileSync).mockReturnValue("{ not valid json }");
+
+    const clients = buildClients({
+      GOOGLE_SERVICE_ACCOUNT_JSON_PATH: "/malformed/path.json"
+    });
+
+    expect(clients.crawler).toBeDefined();
+    expect(clients.gsc).toBeUndefined();
+    expect(clients.ga4).toBeUndefined();
+  });
+
+  it("gracefully falls back if GOOGLE_SERVICE_ACCOUNT_JSON_PATH is missing fields", () => {
+    vi.mocked(fs.existsSync).mockReturnValue(true);
+    vi.mocked(fs.readFileSync).mockReturnValue(JSON.stringify({
+      client_email: "test@example.com",
+    }));
+
+    const clients = buildClients({
+      GOOGLE_SERVICE_ACCOUNT_JSON_PATH: "/missing-fields/path.json"
+    });
+
+    expect(clients.crawler).toBeDefined();
+    expect(clients.gsc).toBeUndefined();
+    expect(clients.ga4).toBeUndefined();
+  });
+});
