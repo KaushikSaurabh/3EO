@@ -142,6 +142,96 @@ describe("psiCwvTask.steps[0] (fetch)", () => {
     expect(res.periodDate).toBe("2026-09-02");
   });
 
+  it("uses crux data if available and keeps psi performance score", async () => {
+    const runPageSpeed = vi.fn().mockImplementation(async (url, strategy) => ({
+      strategy,
+      url,
+      metrics: {
+        performanceScore: 90,
+        lcp: 3000,
+        cls: 0.2,
+        inp: 300,
+        fid: null,
+        source: "lab",
+      },
+    }));
+
+    const queryRecord = vi.fn().mockResolvedValue({
+      performanceScore: null,
+      lcp: 1500,
+      cls: 0.02,
+      inp: 80,
+      fid: 12,
+      source: "field",
+    });
+
+    const ctx = {
+      tenantId: "t1",
+      db: {} as never,
+      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      usage: { record: vi.fn() },
+      clients: { psi: { runPageSpeed }, crux: { queryRecord } },
+    };
+
+    const res = await psiCwvTask.steps[0]!.run(ctx as never, {
+      url: "https://example.com",
+      runId: "run-1",
+      periodDate: "2026-09-02",
+    });
+
+    expect(queryRecord).toHaveBeenCalledTimes(1);
+    expect(queryRecord).toHaveBeenCalledWith("https://example.com");
+
+    expect(res.results).toHaveLength(2);
+
+    // Performance score comes from PSI lab data
+    expect(res.results[0].metrics.performanceScore).toBe(90);
+    // Other metrics come from Crux
+    expect(res.results[0].metrics.lcp).toBe(1500);
+    expect(res.results[0].metrics.cls).toBe(0.02);
+    expect(res.results[0].metrics.inp).toBe(80);
+    expect(res.results[0].metrics.fid).toBe(12);
+    expect(res.results[0].metrics.source).toBe("field");
+  });
+
+  it("falls back to psi data if crux is configured but returns null (no field data)", async () => {
+    const runPageSpeed = vi.fn().mockImplementation(async (url, strategy) => ({
+      strategy,
+      url,
+      metrics: {
+        performanceScore: 90,
+        lcp: 3000,
+        cls: 0.2,
+        inp: 300,
+        fid: null,
+        source: "lab",
+      },
+    }));
+
+    const queryRecord = vi.fn().mockResolvedValue(null);
+
+    const ctx = {
+      tenantId: "t1",
+      db: {} as never,
+      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      usage: { record: vi.fn() },
+      clients: { psi: { runPageSpeed }, crux: { queryRecord } },
+    };
+
+    const res = await psiCwvTask.steps[0]!.run(ctx as never, {
+      url: "https://example.com",
+      runId: "run-1",
+      periodDate: "2026-09-02",
+    });
+
+    expect(queryRecord).toHaveBeenCalledTimes(1);
+
+    // Metrics fall back to PSI lab data
+    expect(res.results[0].metrics.performanceScore).toBe(90);
+    expect(res.results[0].metrics.lcp).toBe(3000);
+    expect(res.results[0].metrics.source).toBe("lab");
+  });
+
   it("throws clear error if psi client is not configured", async () => {
     const ctx = {
       tenantId: "t1",

@@ -84,9 +84,37 @@ export const psiCwvTask: TaskModule = {
         const periodDate = input.periodDate ?? new Date().toISOString().split("T")[0]!;
 
         const results: PsiResult[] = [];
+
+        let cruxFieldMetrics: PsiResult["metrics"] | null = null;
+
+        if (ctx.clients.crux) {
+          try {
+            ctx.logger.info("psi-cwv: fetching CrUX field data", { url: input.url });
+            const cruxRes = await ctx.clients.crux.queryRecord(input.url);
+            if (cruxRes) {
+              cruxFieldMetrics = cruxRes;
+            } else {
+              ctx.logger.info("psi-cwv: no CrUX field data for URL", { url: input.url });
+            }
+          } catch (err) {
+            ctx.logger.warn("psi-cwv: CrUX fetch failed, falling back to PSI field data", {
+              error: err instanceof Error ? err.message : String(err)
+            });
+          }
+        }
+
         for (const strategy of strategies) {
           ctx.logger.info("psi-cwv: fetching PSI scores", { url: input.url, strategy });
           const res = await ctx.clients.psi.runPageSpeed(input.url, strategy);
+
+          if (cruxFieldMetrics) {
+            // merge crux fields but keep PSI's performance score (lab)
+            res.metrics = {
+              ...cruxFieldMetrics,
+              performanceScore: res.metrics.performanceScore,
+            };
+          }
+
           results.push(res);
         }
 

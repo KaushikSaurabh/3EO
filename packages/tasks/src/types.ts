@@ -37,6 +37,13 @@ export interface PsiClient {
   ): Promise<PsiResult>;
 }
 
+export interface CruxClient {
+  queryRecord(
+    url: string,
+    formFactor?: "PHONE" | "DESKTOP" | "TABLET"
+  ): Promise<PsiMetrics | null>;
+}
+
 export interface GscSitemapInfo {
   path: string;
   lastSubmitted?: string;
@@ -128,6 +135,7 @@ export interface StepContext {
     gsc?: GscClient;
     ga4?: Ga4Client;
     psi?: PsiClient;
+    crux?: CruxClient;
     crawler?: CrawlerClient;
     htmlFetcher?: HtmlFetcher;
   };
