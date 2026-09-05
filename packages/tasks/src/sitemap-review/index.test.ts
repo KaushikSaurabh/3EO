@@ -38,12 +38,13 @@ describe("sitemapReviewTask step 1 (fetch-and-check-sitemap)", () => {
     };
 
     const res = await sitemapReviewTask.steps[0]!.run(ctx as never, {
-      siteUrl: "https://example.com/",
+      siteUrl: "sc-domain:example.com",
+      baseUrl: "https://example.com/",
       runId: "run-1",
     });
 
     expect(res).toEqual({
-      siteUrl: "https://example.com/",
+      siteUrl: "sc-domain:example.com",
       runId: "run-1",
       sitemapUrl: "https://example.com/sitemap.xml",
       fetchOk: true,
@@ -56,7 +57,33 @@ describe("sitemapReviewTask step 1 (fetch-and-check-sitemap)", () => {
         lastSubmitted: "2026-09-01",
       },
     });
-    expect(getSitemap).toHaveBeenCalledWith("https://example.com/", "https://example.com/sitemap.xml");
+    // The GSC identifier must reach getSitemap UNMODIFIED - no trailing
+    // slash added, since a domain property's identifier isn't a real URL.
+    expect(getSitemap).toHaveBeenCalledWith("sc-domain:example.com", "https://example.com/sitemap.xml");
+  });
+
+  it("does not trailing-slash-normalize a GSC domain-property identifier", async () => {
+    (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: true,
+      text: () => Promise.resolve(`<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>`),
+    });
+    const getSitemap = vi.fn().mockResolvedValue(null);
+    const ctx = {
+      tenantId: "t1",
+      db: {} as never,
+      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      usage: { record: vi.fn() },
+      clients: { gsc: { fetchSearchAnalytics: vi.fn(), getSitemap } },
+    };
+
+    const res = await sitemapReviewTask.steps[0]!.run(ctx as never, {
+      siteUrl: "sc-domain:example.com",
+      baseUrl: "https://example.com",
+      runId: "run-1",
+    });
+
+    expect(res.siteUrl).toBe("sc-domain:example.com");
+    expect(getSitemap.mock.calls[0]![0]).toBe("sc-domain:example.com");
   });
 
   it("handles fetch failure gracefully", async () => {
@@ -76,6 +103,7 @@ describe("sitemapReviewTask step 1 (fetch-and-check-sitemap)", () => {
 
     const res = await sitemapReviewTask.steps[0]!.run(ctx as never, {
       siteUrl: "https://example.com",
+      baseUrl: "https://example.com",
       runId: "run-1",
     });
 

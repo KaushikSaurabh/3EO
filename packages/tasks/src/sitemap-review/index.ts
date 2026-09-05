@@ -2,7 +2,21 @@ import { parseSitemapXml } from "./parser.js";
 import type { StepContext, TaskModule, GscSitemapInfo } from "../types.js";
 
 export interface SitemapReviewInput {
+  /**
+   * GSC-format site identifier (e.g. "sc-domain:example.com" for a domain
+   * property, or a URL-prefix property URL) - passed to the GSC sitemaps
+   * API AS-IS, never trailing-slash-normalized or otherwise modified. A
+   * domain property's identifier is not a URL and a trailing slash makes
+   * Google's own API reject it ("is not a valid Search Console site URL").
+   */
   siteUrl: string;
+  /**
+   * Real, fetchable base URL (e.g. "https://example.com") - used to
+   * construct the actual sitemap.xml URL for both the direct HTTP fetch
+   * and as the GSC API's feedpath (which wants the real sitemap URL, not
+   * the GSC site identifier).
+   */
+  baseUrl: string;
   runId: string;
   sitemapUrl?: string;
 }
@@ -23,8 +37,11 @@ export const sitemapReviewTask: TaskModule = {
     {
       name: "fetch-and-check-sitemap",
       run: async (ctx: StepContext, input: SitemapReviewInput) => {
-        const siteUrl = input.siteUrl.endsWith("/") ? input.siteUrl : `${input.siteUrl}/`;
-        const sitemapUrl = input.sitemapUrl || `${siteUrl}sitemap.xml`;
+        // siteUrl (the GSC identifier) is passed through UNMODIFIED - do not
+        // trailing-slash-normalize it, that's only correct for a real URL.
+        const siteUrl = input.siteUrl;
+        const normalizedBaseUrl = input.baseUrl.endsWith("/") ? input.baseUrl : `${input.baseUrl}/`;
+        const sitemapUrl = input.sitemapUrl || `${normalizedBaseUrl}sitemap.xml`;
 
         let fetchOk = false;
         let parseOk = false;

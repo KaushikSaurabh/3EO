@@ -26,6 +26,46 @@ export interface TaskRegistryEntry {
 
 export type TaskRegistry = Record<string, TaskRegistryEntry>;
 
+/**
+ * A tenant's GSC site_url property (e.g. "sc-domain:example.com" for a
+ * domain property) is the correct identifier for GSC API calls, but it is
+ * NOT a fetchable URL - domain properties in particular have no http(s)://
+ * form at all. Anything that actually crawls/fetches the site (the
+ * crawler, PSI, schema validation, the real sitemap.xml file) needs a
+ * SEPARATE real base URL instead. Conflating the two was a real bug: every
+ * one of those tasks failed against a real domain property on their first
+ * live run (invalid protocol / invalid PSI URL / GSC rejecting a URL that
+ * isn't its own site identifier).
+ */
+async function getProperty(
+  trx: Kysely<Database>,
+  tenantId: string,
+  provider: string,
+  propertyType: string
+): Promise<{ property_id: string } | undefined> {
+  return trx
+    .selectFrom("tenant_properties")
+    .selectAll()
+    .where("tenant_id", "=", tenantId)
+    .where("provider", "=", provider)
+    .where("property_type", "=", propertyType)
+    .executeTakeFirst();
+}
+
+async function requireBaseUrl(
+  trx: Kysely<Database>,
+  tenantId: string,
+  taskId: string
+): Promise<string> {
+  const prop = await getProperty(trx, tenantId, "site", "base_url");
+  if (!prop) {
+    throw new Error(
+      `${taskId}: tenant ${tenantId} has no site base_url property configured`
+    );
+  }
+  return prop.property_id;
+}
+
 export function createDefaultRegistry(): TaskRegistry {
   return {
     "gsc-health": {
@@ -62,46 +102,30 @@ export function createDefaultRegistry(): TaskRegistry {
     "gsc-technical-health": {
       module: gscTechnicalHealthTask,
       prepareInput: async (trx, tenantId, runId) => {
-        const prop = await trx
-          .selectFrom("tenant_properties")
-          .selectAll()
-          .where("tenant_id", "=", tenantId)
-          .where("provider", "=", "gsc")
-          .where("property_type", "=", "site_url")
-          .executeTakeFirst();
-
+        const prop = await getProperty(trx, tenantId, "gsc", "site_url");
         if (!prop) {
           throw new Error(
             `gsc-technical-health: tenant ${tenantId} has no GSC site_url property configured`
           );
         }
+        // siteUrl stays the GSC identifier (correct for the API call itself),
+        // but the page being inspected must be a real URL, not the site
+        // identifier - "sc-domain:example.com" is not an inspectable page.
+        const baseUrl = await requireBaseUrl(trx, tenantId, "gsc-technical-health");
 
         return {
           siteUrl: prop.property_id,
           runId,
-          urlsToInspect: [prop.property_id],
+          urlsToInspect: [baseUrl],
         };
       },
     },
     "ai-crawler-audit": {
       module: aiCrawlerAuditTask,
       prepareInput: async (trx, tenantId, runId) => {
-        const prop = await trx
-          .selectFrom("tenant_properties")
-          .selectAll()
-          .where("tenant_id", "=", tenantId)
-          .where("provider", "=", "gsc")
-          .where("property_type", "=", "site_url")
-          .executeTakeFirst();
-
-        if (!prop) {
-          throw new Error(
-            `ai-crawler-audit: tenant ${tenantId} has no GSC site_url property configured`
-          );
-        }
-
+        const baseUrl = await requireBaseUrl(trx, tenantId, "ai-crawler-audit");
         return {
-          siteUrl: prop.property_id,
+          siteUrl: baseUrl,
           runId,
         };
       },
@@ -140,22 +164,9 @@ export function createDefaultRegistry(): TaskRegistry {
     "psi-cwv": {
       module: psiCwvTask,
       prepareInput: async (trx, tenantId, runId) => {
-        const prop = await trx
-          .selectFrom("tenant_properties")
-          .selectAll()
-          .where("tenant_id", "=", tenantId)
-          .where("provider", "=", "gsc")
-          .where("property_type", "=", "site_url")
-          .executeTakeFirst();
-
-        if (!prop) {
-          throw new Error(
-            `psi-cwv: tenant ${tenantId} has no GSC site_url property configured`
-          );
-        }
-
+        const baseUrl = await requireBaseUrl(trx, tenantId, "psi-cwv");
         return {
-          url: prop.property_id,
+          url: baseUrl,
           runId,
         };
       },
@@ -163,22 +174,9 @@ export function createDefaultRegistry(): TaskRegistry {
     "schema-validation": {
       module: schemaValidationTask,
       prepareInput: async (trx, tenantId, runId) => {
-        const prop = await trx
-          .selectFrom("tenant_properties")
-          .selectAll()
-          .where("tenant_id", "=", tenantId)
-          .where("provider", "=", "gsc")
-          .where("property_type", "=", "site_url")
-          .executeTakeFirst();
-
-        if (!prop) {
-          throw new Error(
-            `schema-validation: tenant ${tenantId} has no GSC site_url property configured`
-          );
-        }
-
+        const baseUrl = await requireBaseUrl(trx, tenantId, "schema-validation");
         return {
-          urls: [prop.property_id],
+          urls: [baseUrl],
           runId,
         };
       },
@@ -186,22 +184,17 @@ export function createDefaultRegistry(): TaskRegistry {
     "sitemap-review": {
       module: sitemapReviewTask,
       prepareInput: async (trx, tenantId, runId) => {
-        const prop = await trx
-          .selectFrom("tenant_properties")
-          .selectAll()
-          .where("tenant_id", "=", tenantId)
-          .where("provider", "=", "gsc")
-          .where("property_type", "=", "site_url")
-          .executeTakeFirst();
-
+        const prop = await getProperty(trx, tenantId, "gsc", "site_url");
         if (!prop) {
           throw new Error(
             `sitemap-review: tenant ${tenantId} has no GSC site_url property configured`
           );
         }
+        const baseUrl = await requireBaseUrl(trx, tenantId, "sitemap-review");
 
         return {
           siteUrl: prop.property_id,
+          baseUrl,
           runId,
         };
       },
@@ -209,22 +202,9 @@ export function createDefaultRegistry(): TaskRegistry {
     "image-alt-audit": {
       module: imageAltAuditTask,
       prepareInput: async (trx, tenantId, runId) => {
-        const prop = await trx
-          .selectFrom("tenant_properties")
-          .selectAll()
-          .where("tenant_id", "=", tenantId)
-          .where("provider", "=", "gsc")
-          .where("property_type", "=", "site_url")
-          .executeTakeFirst();
-
-        if (!prop) {
-          throw new Error(
-            `image-alt-audit: tenant ${tenantId} has no GSC site_url property configured`
-          );
-        }
-
+        const baseUrl = await requireBaseUrl(trx, tenantId, "image-alt-audit");
         return {
-          siteUrl: prop.property_id,
+          siteUrl: baseUrl,
           runId,
         };
       },
@@ -232,22 +212,9 @@ export function createDefaultRegistry(): TaskRegistry {
     "internal-linking-audit": {
       module: internalLinkingAuditTask,
       prepareInput: async (trx, tenantId, runId) => {
-        const prop = await trx
-          .selectFrom("tenant_properties")
-          .selectAll()
-          .where("tenant_id", "=", tenantId)
-          .where("provider", "=", "gsc")
-          .where("property_type", "=", "site_url")
-          .executeTakeFirst();
-
-        if (!prop) {
-          throw new Error(
-            `internal-linking-audit: tenant ${tenantId} has no GSC site_url property configured`
-          );
-        }
-
+        const baseUrl = await requireBaseUrl(trx, tenantId, "internal-linking-audit");
         return {
-          siteUrl: prop.property_id,
+          siteUrl: baseUrl,
           runId,
         };
       },

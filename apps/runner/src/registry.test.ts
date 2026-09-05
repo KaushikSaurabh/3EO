@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import { createDefaultRegistry } from "./registry.js";
 import type { Kysely } from "kysely";
 import type { Database } from "@3eo/db";
@@ -8,21 +8,29 @@ describe("createDefaultRegistry", () => {
   const runId = "test-run-id";
   const tenantId = "test-tenant-id";
 
-  const createMockTrx = (mockProperty: { property_id: string } | null) => {
-    const executeTakeFirst = vi.fn().mockResolvedValue(mockProperty);
-    const whereType = vi.fn().mockReturnValue({ executeTakeFirst });
-    const whereProvider = vi.fn().mockReturnValue({ where: whereType });
-    const whereTenant = vi.fn().mockReturnValue({ where: whereProvider });
-    const selectAll = vi.fn().mockReturnValue({ where: whereTenant });
-    const selectFrom = vi.fn().mockReturnValue({ selectAll });
+  /**
+   * Keyed by "provider:property_type" (e.g. "gsc:site_url", "site:base_url")
+   * so a single mock trx can serve prepareInput implementations that query
+   * MORE THAN ONE property - several tasks now need both the GSC identifier
+   * and the real base URL, which are deliberately different values.
+   */
+  const createMockTrx = (
+    properties: Record<string, { property_id: string } | null>
+  ) => {
+    const selectFrom = () => ({
+      selectAll: () => ({
+        where: (_c1: string, _o1: string, _tenantVal: string) => ({
+          where: (_c2: string, _o2: string, providerVal: string) => ({
+            where: (_c3: string, _o3: string, typeVal: string) => ({
+              executeTakeFirst: () =>
+                Promise.resolve(properties[`${providerVal}:${typeVal}`] ?? null),
+            }),
+          }),
+        }),
+      }),
+    });
 
-    return {
-      selectFrom,
-      // For exposing what was passed to where
-      _whereType: whereType,
-      _whereProvider: whereProvider,
-      _whereTenant: whereTenant,
-    } as unknown as Kysely<Database>;
+    return { selectFrom } as unknown as Kysely<Database>;
   };
 
   it("registers all 11 tasks", () => {
@@ -44,15 +52,15 @@ describe("createDefaultRegistry", () => {
 
   describe("gsc-health", () => {
     it("builds correct input when property exists", async () => {
-      const trx = createMockTrx({ property_id: "https://example.com" });
+      const trx = createMockTrx({ "gsc:site_url": { property_id: "sc-domain:example.com" } });
       const input = await registry["gsc-health"]!.prepareInput(trx, tenantId, runId) as any;
-      expect(input.siteUrl).toBe("https://example.com");
+      expect(input.siteUrl).toBe("sc-domain:example.com");
       expect(input.runId).toBe(runId);
       expect(input.periodDates).toHaveLength(5);
     });
 
     it("throws clear error when property is missing", async () => {
-      const trx = createMockTrx(null);
+      const trx = createMockTrx({});
       await expect(registry["gsc-health"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
         /tenant test-tenant-id has no GSC site_url property configured/
       );
@@ -60,41 +68,51 @@ describe("createDefaultRegistry", () => {
   });
 
   describe("gsc-technical-health", () => {
-    it("builds correct input when property exists", async () => {
-      const trx = createMockTrx({ property_id: "https://example.com" });
+    it("builds correct input when both properties exist - siteUrl stays the GSC identifier, urlsToInspect uses the real base URL", async () => {
+      const trx = createMockTrx({
+        "gsc:site_url": { property_id: "sc-domain:example.com" },
+        "site:base_url": { property_id: "https://example.com" },
+      });
       const input = await registry["gsc-technical-health"]!.prepareInput(trx, tenantId, runId) as any;
-      expect(input.siteUrl).toBe("https://example.com");
+      expect(input.siteUrl).toBe("sc-domain:example.com");
       expect(input.runId).toBe(runId);
       expect(input.urlsToInspect).toEqual(["https://example.com"]);
     });
 
-    it("throws clear error when property is missing", async () => {
-      const trx = createMockTrx(null);
+    it("throws clear error when GSC property is missing", async () => {
+      const trx = createMockTrx({ "site:base_url": { property_id: "https://example.com" } });
       await expect(registry["gsc-technical-health"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
         /tenant test-tenant-id has no GSC site_url property configured/
+      );
+    });
+
+    it("throws clear error when base_url property is missing", async () => {
+      const trx = createMockTrx({ "gsc:site_url": { property_id: "sc-domain:example.com" } });
+      await expect(registry["gsc-technical-health"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
+        /tenant test-tenant-id has no site base_url property configured/
       );
     });
   });
 
   describe("ai-crawler-audit", () => {
-    it("builds correct input when property exists", async () => {
-      const trx = createMockTrx({ property_id: "https://example.com" });
+    it("builds correct input from the real base URL, not the GSC identifier", async () => {
+      const trx = createMockTrx({ "site:base_url": { property_id: "https://example.com" } });
       const input = await registry["ai-crawler-audit"]!.prepareInput(trx, tenantId, runId) as any;
       expect(input.siteUrl).toBe("https://example.com");
       expect(input.runId).toBe(runId);
     });
 
-    it("throws clear error when property is missing", async () => {
-      const trx = createMockTrx(null);
+    it("throws clear error when base_url property is missing", async () => {
+      const trx = createMockTrx({});
       await expect(registry["ai-crawler-audit"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
-        /tenant test-tenant-id has no GSC site_url property configured/
+        /tenant test-tenant-id has no site base_url property configured/
       );
     });
   });
 
   describe("ga4-analysis", () => {
     it("builds correct input when property exists", async () => {
-      const trx = createMockTrx({ property_id: "123456" });
+      const trx = createMockTrx({ "ga4:property_id": { property_id: "123456" } });
       const input = await registry["ga4-analysis"]!.prepareInput(trx, tenantId, runId) as any;
       expect(input.propertyId).toBe("123456");
       expect(input.runId).toBe(runId);
@@ -102,7 +120,7 @@ describe("createDefaultRegistry", () => {
     });
 
     it("throws clear error when property is missing", async () => {
-      const trx = createMockTrx(null);
+      const trx = createMockTrx({});
       await expect(registry["ga4-analysis"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
         /tenant test-tenant-id has no GA4 property_id property configured/
       );
@@ -110,72 +128,99 @@ describe("createDefaultRegistry", () => {
   });
 
   describe("psi-cwv", () => {
-    it("builds correct input when property exists", async () => {
-      const trx = createMockTrx({ property_id: "https://example.com" });
+    it("builds correct input from the real base URL, not the GSC identifier", async () => {
+      const trx = createMockTrx({ "site:base_url": { property_id: "https://example.com" } });
       const input = await registry["psi-cwv"]!.prepareInput(trx, tenantId, runId) as any;
       expect(input.url).toBe("https://example.com");
       expect(input.runId).toBe(runId);
     });
 
-    it("throws clear error when property is missing", async () => {
-      const trx = createMockTrx(null);
+    it("throws clear error when base_url property is missing", async () => {
+      const trx = createMockTrx({});
       await expect(registry["psi-cwv"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
-        /tenant test-tenant-id has no GSC site_url property configured/
+        /tenant test-tenant-id has no site base_url property configured/
       );
     });
   });
 
   describe("schema-validation", () => {
-    it("builds correct input when property exists", async () => {
-      const trx = createMockTrx({ property_id: "https://example.com" });
+    it("builds correct input from the real base URL, not the GSC identifier", async () => {
+      const trx = createMockTrx({ "site:base_url": { property_id: "https://example.com" } });
       const input = await registry["schema-validation"]!.prepareInput(trx, tenantId, runId) as any;
       expect(input.urls).toEqual(["https://example.com"]);
       expect(input.runId).toBe(runId);
     });
 
-    it("throws clear error when property is missing", async () => {
-      const trx = createMockTrx(null);
+    it("throws clear error when base_url property is missing", async () => {
+      const trx = createMockTrx({});
       await expect(registry["schema-validation"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
-        /tenant test-tenant-id has no GSC site_url property configured/
+        /tenant test-tenant-id has no site base_url property configured/
       );
     });
   });
 
   describe("sitemap-review", () => {
-    it("builds correct input when property exists", async () => {
-      const trx = createMockTrx({ property_id: "https://example.com" });
+    it("builds correct input with BOTH the GSC identifier and the real base URL, kept distinct", async () => {
+      const trx = createMockTrx({
+        "gsc:site_url": { property_id: "sc-domain:example.com" },
+        "site:base_url": { property_id: "https://example.com" },
+      });
       const input = await registry["sitemap-review"]!.prepareInput(trx, tenantId, runId) as any;
-      expect(input.siteUrl).toBe("https://example.com");
+      expect(input.siteUrl).toBe("sc-domain:example.com");
+      expect(input.baseUrl).toBe("https://example.com");
       expect(input.runId).toBe(runId);
     });
 
-    it("throws clear error when property is missing", async () => {
-      const trx = createMockTrx(null);
+    it("throws clear error when GSC property is missing", async () => {
+      const trx = createMockTrx({ "site:base_url": { property_id: "https://example.com" } });
       await expect(registry["sitemap-review"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
         /tenant test-tenant-id has no GSC site_url property configured/
+      );
+    });
+
+    it("throws clear error when base_url property is missing", async () => {
+      const trx = createMockTrx({ "gsc:site_url": { property_id: "sc-domain:example.com" } });
+      await expect(registry["sitemap-review"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
+        /tenant test-tenant-id has no site base_url property configured/
+      );
+    });
+  });
+
+  describe("image-alt-audit", () => {
+    it("builds correct input from the real base URL, not the GSC identifier", async () => {
+      const trx = createMockTrx({ "site:base_url": { property_id: "https://example.com/" } });
+      const input = await registry["image-alt-audit"]!.prepareInput(trx, tenantId, runId) as any;
+      expect(input.siteUrl).toBe("https://example.com/");
+      expect(input.runId).toBe(runId);
+    });
+
+    it("throws clear error when base_url property is missing", async () => {
+      const trx = createMockTrx({});
+      await expect(registry["image-alt-audit"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
+        /tenant test-tenant-id has no site base_url property configured/
       );
     });
   });
 
   describe("internal-linking-audit", () => {
-    it("builds correct input when property exists", async () => {
-      const trx = createMockTrx({ property_id: "https://example.com/" });
+    it("builds correct input from the real base URL, not the GSC identifier", async () => {
+      const trx = createMockTrx({ "site:base_url": { property_id: "https://example.com/" } });
       const input = await registry["internal-linking-audit"]!.prepareInput(trx, tenantId, runId) as any;
       expect(input.siteUrl).toBe("https://example.com/");
       expect(input.runId).toBe(runId);
     });
 
-    it("throws clear error when property is missing", async () => {
-      const trx = createMockTrx(null);
+    it("throws clear error when base_url property is missing", async () => {
+      const trx = createMockTrx({});
       await expect(registry["internal-linking-audit"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
-        /tenant test-tenant-id has no GSC site_url property configured/
+        /tenant test-tenant-id has no site base_url property configured/
       );
     });
   });
 
   describe("monthly-report", () => {
     it("builds correct input without needing property configuration", async () => {
-      const trx = createMockTrx(null);
+      const trx = createMockTrx({});
       const input = await registry["monthly-report"]!.prepareInput(trx, tenantId, runId) as any;
       expect(input.runId).toBe(runId);
       expect(input.periodStart).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -186,7 +231,7 @@ describe("createDefaultRegistry", () => {
 
   describe("audit-report", () => {
     it("builds correct input without needing property configuration", async () => {
-      const trx = createMockTrx(null);
+      const trx = createMockTrx({});
       const input = await registry["audit-report"]!.prepareInput(trx, tenantId, runId) as any;
       expect(input.runId).toBe(runId);
       expect(input.periodStart).toMatch(/^\d{4}-\d{2}-\d{2}$/);

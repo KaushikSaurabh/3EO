@@ -122,7 +122,61 @@ describe("aiCrawlerAuditTask step 1 (audit-robots-and-html)", () => {
       runId: "run-123",
       blockedBots: ["GPTBot"],
       isCsr: true,
+      robotsFetchFailed: false,
+      htmlFetchFailed: false,
     });
+  });
+
+  it("marks robotsFetchFailed/htmlFetchFailed on a thrown fetch error, not a silent all-clear", async () => {
+    (global.fetch as ReturnType<typeof vi.fn>).mockRejectedValue(
+      new TypeError("fetch failed")
+    );
+
+    const ctx = {
+      tenantId: "t1",
+      db: {} as never,
+      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      usage: { record: vi.fn() },
+      clients: {},
+    };
+
+    const res = await aiCrawlerAuditTask.steps[0]!.run(ctx as never, {
+      siteUrl: "sc-domain:example.com",
+      runId: "run-123",
+    });
+
+    expect(res.robotsFetchFailed).toBe(true);
+    expect(res.htmlFetchFailed).toBe(true);
+    // Must NOT look like a clean pass
+    expect(res.blockedBots).toEqual([]);
+    expect(res.isCsr).toBe(false);
+  });
+
+  it("does not treat a 404 robots.txt as a failure - missing robots.txt is normal", async () => {
+    (global.fetch as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
+      if (url.endsWith("robots.txt")) {
+        return Promise.resolve({ ok: false, status: 404 });
+      }
+      return Promise.resolve({
+        ok: true,
+        text: () => Promise.resolve("<html><body><h1>Hi</h1></body></html>"),
+      });
+    });
+
+    const ctx = {
+      tenantId: "t1",
+      db: {} as never,
+      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      usage: { record: vi.fn() },
+      clients: {},
+    };
+
+    const res = await aiCrawlerAuditTask.steps[0]!.run(ctx as never, {
+      siteUrl: "https://example.com",
+      runId: "run-123",
+    });
+
+    expect(res.robotsFetchFailed).toBe(false);
   });
 });
 
@@ -191,5 +245,44 @@ describe("aiCrawlerAuditTask step 2 (write-findings)", () => {
 
     expect(db.insertInto).not.toHaveBeenCalled();
     expect(res).toEqual({ findingsCount: 0 });
+  });
+
+  it("records a fetch_failed finding instead of silently passing when both fetches failed", async () => {
+    const execute = vi.fn().mockResolvedValue(undefined);
+    const values = vi.fn().mockReturnValue({ execute });
+    const db = { insertInto: vi.fn().mockReturnValue({ values }) };
+
+    const ctx = {
+      tenantId: "t1",
+      db: db as never,
+      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      usage: { record: vi.fn() },
+      clients: {},
+    };
+
+    const res = await aiCrawlerAuditTask.steps[1]!.run(ctx as never, {
+      siteUrl: "sc-domain:example.com",
+      runId: "run-123",
+      blockedBots: [],
+      isCsr: false,
+      robotsFetchFailed: true,
+      htmlFetchFailed: true,
+    });
+
+    expect(db.insertInto).toHaveBeenCalledWith("findings");
+    expect(values).toHaveBeenCalledWith([
+      {
+        tenant_id: "t1",
+        task_id: "ai-crawler-audit",
+        run_id: "run-123",
+        finding_type: "fetch_failed",
+        severity: "error",
+        entity_url: "sc-domain:example.com",
+        detail: JSON.stringify({
+          message: "Could not fetch robots.txt and homepage HTML - audit incomplete for this run",
+        }),
+      },
+    ]);
+    expect(res).toEqual({ findingsCount: 1 });
   });
 });

@@ -55,7 +55,7 @@ describe("registry", () => {
     } as unknown as Kysely<Database>;
 
     await expect(entry!.prepareInput(trx, "t1", "run-1")).rejects.toThrow(
-      "image-alt-audit: tenant t1 has no GSC site_url property configured"
+      "image-alt-audit: tenant t1 has no site base_url property configured"
     );
   });
 });

@@ -143,8 +143,17 @@ export const aiCrawlerAuditTask: TaskModule = {
 
         let blockedBots: string[] = [];
         let isCsr = false;
+        // A failed fetch and a successful fetch that found nothing wrong
+        // must NOT look the same downstream - both currently default
+        // blockedBots/isCsr to their "all clear" values, so track fetch
+        // success separately and surface a failure as its own finding.
+        let robotsFetchFailed = false;
+        let htmlFetchFailed = false;
 
-        // 1. Fetch robots.txt
+        // 1. Fetch robots.txt. A non-ok response (404 in particular) is NOT
+        // a failure - a missing robots.txt is normal and means no crawl
+        // restrictions, same as today. Only a thrown exception (network
+        // failure, invalid protocol, DNS error) counts as "couldn't check."
         try {
           const robotsRes = await fetch(robotsUrl);
           if (robotsRes.ok) {
@@ -152,6 +161,7 @@ export const aiCrawlerAuditTask: TaskModule = {
             blockedBots = checkBlockedBots(robotsTxt);
           }
         } catch (err: unknown) {
+          robotsFetchFailed = true;
           ctx.logger.warn("ai-crawler-audit: failed to fetch robots.txt", {
             robotsUrl,
             error: String(err),
@@ -166,6 +176,7 @@ export const aiCrawlerAuditTask: TaskModule = {
             isCsr = isCsrShell(html);
           }
         } catch (err: unknown) {
+          htmlFetchFailed = true;
           ctx.logger.warn("ai-crawler-audit: failed to fetch homepage HTML", {
             siteUrl,
             error: String(err),
@@ -177,6 +188,8 @@ export const aiCrawlerAuditTask: TaskModule = {
           runId: input.runId,
           blockedBots,
           isCsr,
+          robotsFetchFailed,
+          htmlFetchFailed,
         };
       },
     },
@@ -184,9 +197,35 @@ export const aiCrawlerAuditTask: TaskModule = {
       name: "write-findings",
       run: async (
         ctx: StepContext,
-        input: { siteUrl: string; runId: string; blockedBots: string[]; isCsr: boolean }
+        input: {
+          siteUrl: string;
+          runId: string;
+          blockedBots: string[];
+          isCsr: boolean;
+          robotsFetchFailed?: boolean;
+          htmlFetchFailed?: boolean;
+        }
       ) => {
         const findingsToInsert = [];
+
+        // A failed fetch is its own finding - it must never look identical
+        // to "fetched fine, nothing wrong" (blockedBots=[]/isCsr=false),
+        // which is what silently happened before this fix.
+        if (input.robotsFetchFailed || input.htmlFetchFailed) {
+          const failedChecks = [
+            input.robotsFetchFailed && "robots.txt",
+            input.htmlFetchFailed && "homepage HTML",
+          ].filter(Boolean);
+          findingsToInsert.push({
+            tenant_id: ctx.tenantId,
+            task_id: "ai-crawler-audit",
+            run_id: input.runId,
+            finding_type: "fetch_failed",
+            severity: "error",
+            entity_url: input.siteUrl,
+            detail: { message: `Could not fetch ${failedChecks.join(" and ")} - audit incomplete for this run` },
+          });
+        }
 
         // Severity: 'error' per requirement
         if (input.blockedBots.length > 0) {

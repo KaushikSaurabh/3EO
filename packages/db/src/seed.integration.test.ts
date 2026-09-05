@@ -33,9 +33,12 @@ describe("seed database", () => {
 
     await withTenant(db, tenantId, async (trx) => {
       const properties = await trx.selectFrom("tenant_properties").selectAll().execute();
-      expect(properties).toHaveLength(2);
+      expect(properties).toHaveLength(3);
       expect(properties.find((p) => p.provider === "gsc" && p.property_type === "site_url")?.property_id).toBe(demoSiteUrl);
       expect(properties.find((p) => p.provider === "ga4" && p.property_type === "property_id")?.property_id).toBe("demo_ga4_property");
+      // demoBaseUrl defaults to demoSiteUrl when not explicitly overridden -
+      // correct whenever demoSiteUrl is already a real URL.
+      expect(properties.find((p) => p.provider === "site" && p.property_type === "base_url")?.property_id).toBe(demoSiteUrl);
 
       const schedules = await trx.selectFrom("tenant_task_schedules").selectAll().execute();
       expect(schedules).toHaveLength(9);
@@ -53,7 +56,7 @@ describe("seed database", () => {
 
     await withTenant(db, tenantId, async (trx) => {
       const properties2 = await trx.selectFrom("tenant_properties").selectAll().execute();
-      expect(properties2).toHaveLength(2);
+      expect(properties2).toHaveLength(3);
 
       const schedules2 = await trx.selectFrom("tenant_task_schedules").selectAll().execute();
       expect(schedules2).toHaveLength(9);
@@ -77,6 +80,39 @@ describe("seed database", () => {
         .execute();
       expect(ga4Rows).toHaveLength(1);
       expect(ga4Rows[0]?.property_id).toBe("properties/999888777");
+    });
+
+    await db.destroy();
+
+    // 4th run: a GSC domain-property identifier diverging from the real
+    // base URL (the actual real-world case this fixes) - both must be
+    // stored distinctly, and re-running with a changed base URL must
+    // replace the row, not duplicate it (same reasoning as GA4 above).
+    await runSeed(connectionString, "sc-domain:example.com", "properties/999888777", "https://example.com");
+
+    db = createDb(connectionString);
+
+    await withTenant(db, tenantId, async (trx) => {
+      // GSC intentionally allows multiple site_url rows per tenant (unlike
+      // GA4/base_url) - a re-seed with a changed value ADDS a row rather
+      // than replacing one, so check the new row exists, not that it's
+      // "the" row .executeTakeFirst() happens to return first.
+      const gscRow = await trx
+        .selectFrom("tenant_properties")
+        .selectAll()
+        .where("provider", "=", "gsc")
+        .where("property_id", "=", "sc-domain:example.com")
+        .executeTakeFirst();
+      expect(gscRow?.property_id).toBe("sc-domain:example.com");
+
+      const baseUrlRows = await trx
+        .selectFrom("tenant_properties")
+        .selectAll()
+        .where("provider", "=", "site")
+        .where("property_type", "=", "base_url")
+        .execute();
+      expect(baseUrlRows).toHaveLength(1);
+      expect(baseUrlRows[0]?.property_id).toBe("https://example.com");
     });
 
     await db.destroy();

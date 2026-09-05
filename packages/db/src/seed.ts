@@ -4,7 +4,12 @@ import { sql } from "kysely";
 export async function runSeed(
   connectionString: string,
   demoSiteUrl: string,
-  demoGa4PropertyId: string = "demo_ga4_property"
+  demoGa4PropertyId: string = "demo_ga4_property",
+  // Defaults to demoSiteUrl itself - correct whenever demoSiteUrl is already
+  // a real URL (the books.toscrape.com default, most non-domain-property
+  // sites). Only needs overriding when demoSiteUrl is a GSC-only identifier
+  // with no http(s):// form at all (a domain property, "sc-domain:...").
+  demoBaseUrl: string = demoSiteUrl
 ) {
   const db = createDb(connectionString);
 
@@ -67,6 +72,29 @@ export async function runSeed(
           provider: "ga4",
           property_type: "property_id",
           property_id: demoGa4PropertyId,
+        })
+        .execute();
+
+      // Real, fetchable base URL - separate from the GSC site_url above,
+      // which for a domain property (e.g. "sc-domain:example.com") isn't a
+      // URL at all. Every task that actually crawls/fetches the site
+      // (crawler, PSI, schema validation, sitemap.xml) needs this instead.
+      // Same delete-then-insert reasoning as GA4 above - one base_url per
+      // tenant, not one more row every time the value changes.
+      await trx
+        .deleteFrom("tenant_properties")
+        .where("tenant_id", "=", tenantId)
+        .where("provider", "=", "site")
+        .where("property_type", "=", "base_url")
+        .execute();
+
+      await trx
+        .insertInto("tenant_properties")
+        .values({
+          tenant_id: tenantId,
+          provider: "site",
+          property_type: "base_url",
+          property_id: demoBaseUrl,
         })
         .execute();
 
