@@ -58,8 +58,11 @@ export function createCruxClient(
           cls = clsP75 > 1 ? clsP75 / 100 : clsP75;
       }
 
-      let inp: number | null = metricsRecord.interaction_to_next_paint?.percentiles?.p75 ?? null;
-      let fid: number | null = metricsRecord.first_input_delay?.percentiles?.p75 ?? null;
+      const inp: number | null = metricsRecord.interaction_to_next_paint?.percentiles?.p75 ?? null;
+      // CrUX API doesn't report first_input_delay as a metric (FID was
+      // retired in favor of INP) - always null here, same as PsiMetrics.fid
+      // is only ever populated from PSI's own lab-data fallback.
+      const fid: number | null = null;
 
       return {
         performanceScore: null,

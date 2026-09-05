@@ -13,7 +13,6 @@ describe("createCruxClient", () => {
             largest_contentful_paint: { percentiles: { p75: 2200 } },
             cumulative_layout_shift: { percentiles: { p75: 0.04 } }, // float CLS <= 1
             interaction_to_next_paint: { percentiles: { p75: 110 } },
-            first_input_delay: { percentiles: { p75: 12 } },
           },
         },
       }),
@@ -43,7 +42,8 @@ describe("createCruxClient", () => {
       lcp: 2200,
       cls: 0.04,
       inp: 110,
-      fid: 12,
+      // CrUX doesn't report FID (retired in favor of INP) - always null.
+      fid: null,
       source: "field",
     });
   });
