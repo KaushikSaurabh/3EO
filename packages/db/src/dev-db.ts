@@ -78,7 +78,32 @@ export async function startDevDb(config: DevDbConfig = {}): Promise<DevDbHandle>
     }
   }
 
-  await pgInstance.start();
+  // ponytail: embedded-postgres's own Windows stop() force-kills the whole
+  // process tree (taskkill /f /t) and resolves as soon as the MAIN process's
+  // exit event fires - child processes (checkpointer, bgwriter, etc.) can
+  // still be releasing their shared-memory handles a moment later. A restart
+  // right after stop() can hit "pre-existing shared memory block is still
+  // in use" as a result. The library's start() also rejects with no error
+  // object at all when the process closes early, so a real failure here
+  // would otherwise surface as an unhelpful "Unknown Error: undefined".
+  // Short retry-with-backoff papers over the race; a genuine failure still
+  // throws a real, readable error once retries are exhausted.
+  const maxAttempts = 5;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      await pgInstance.start();
+      break;
+    } catch (err) {
+      if (attempt === maxAttempts) {
+        throw new Error(
+          `startDevDb: postgres failed to start on port ${port} after ${maxAttempts} attempts ` +
+          `(likely a still-releasing shared-memory segment from a just-stopped instance on Windows). ` +
+          `Original rejection: ${err instanceof Error ? err.message : String(err)}`
+        );
+      }
+      await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
+    }
+  }
 
   // Create database if not exists
   const sysConnStr = `postgres://postgres:${encodeURIComponent(
