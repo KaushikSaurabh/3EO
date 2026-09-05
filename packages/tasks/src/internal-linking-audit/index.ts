@@ -1,5 +1,4 @@
 import type { StepContext, TaskModule, CrawlResult } from "../types.js";
-import { withTenant } from "@3eo/db";
 
 export interface InternalLinkingAuditStepInput {
   siteUrl: string;
@@ -107,49 +106,51 @@ export const internalLinkingAuditTask: TaskModule = {
         let updatedCount = 0;
         let insertedCount = 0;
 
-        await withTenant(ctx.db, ctx.tenantId, async (trx) => {
-          for (const finding of findingsRows) {
-            const existing = await trx
-              .selectFrom("findings")
-              .select("id")
-              .where("tenant_id", "=", ctx.tenantId)
-              .where("task_id", "=", "internal-linking-audit")
-              .where("finding_type", "=", finding.finding_type)
-              .where("entity_url", "=", finding.entity_url)
-              .where("resolved_at", "is", null)
-              .executeTakeFirst();
+        // ctx.db is ALREADY the tenant-scoped transaction the runner opened
+        // for this step - not a plain Kysely instance. withTenant(ctx.db, ...)
+        // used to try to open a SECOND, nested transaction on top of that,
+        // which Kysely rejects. Use ctx.db directly.
+        for (const finding of findingsRows) {
+          const existing = await ctx.db
+            .selectFrom("findings")
+            .select("id")
+            .where("tenant_id", "=", ctx.tenantId)
+            .where("task_id", "=", "internal-linking-audit")
+            .where("finding_type", "=", finding.finding_type)
+            .where("entity_url", "=", finding.entity_url)
+            .where("resolved_at", "is", null)
+            .executeTakeFirst();
 
-            if (existing) {
-              await trx
-                .updateTable("findings")
-                .set({
-                  last_seen_at: new Date(),
-                  detail: JSON.stringify(finding.detail),
-                  run_id: finding.run_id,
-                  severity: finding.severity,
-                })
-                .where("id", "=", existing.id)
-                .execute();
-              updatedCount++;
-            } else {
-              await trx
-                .insertInto("findings")
-                .values({
-                  tenant_id: finding.tenant_id,
-                  task_id: finding.task_id,
-                  run_id: finding.run_id,
-                  finding_type: finding.finding_type,
-                  severity: finding.severity,
-                  entity_url: finding.entity_url,
-                  detail: JSON.stringify(finding.detail),
-                  first_seen_at: new Date(),
-                  last_seen_at: new Date(),
-                })
-                .execute();
-              insertedCount++;
-            }
+          if (existing) {
+            await ctx.db
+              .updateTable("findings")
+              .set({
+                last_seen_at: new Date(),
+                detail: JSON.stringify(finding.detail),
+                run_id: finding.run_id,
+                severity: finding.severity,
+              })
+              .where("id", "=", existing.id)
+              .execute();
+            updatedCount++;
+          } else {
+            await ctx.db
+              .insertInto("findings")
+              .values({
+                tenant_id: finding.tenant_id,
+                task_id: finding.task_id,
+                run_id: finding.run_id,
+                finding_type: finding.finding_type,
+                severity: finding.severity,
+                entity_url: finding.entity_url,
+                detail: JSON.stringify(finding.detail),
+                first_seen_at: new Date(),
+                last_seen_at: new Date(),
+              })
+              .execute();
+            insertedCount++;
           }
-        });
+        }
 
         ctx.logger.info("internal-linking-audit: findings written", {
           processed: findingsRows.length,

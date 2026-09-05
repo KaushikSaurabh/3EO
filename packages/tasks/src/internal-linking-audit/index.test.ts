@@ -2,14 +2,6 @@ import { describe, it, expect, vi } from "vitest";
 import { internalLinkingAuditTask, toInternalLinkingAuditFindingsRows } from "./index.js";
 import type { CrawlResult } from "../types.js";
 
-vi.mock("@3eo/db", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@3eo/db")>();
-  return {
-    ...actual,
-    withTenant: vi.fn(async (_db, _tenantId, fn) => fn(_db)),
-  };
-});
-
 describe("toInternalLinkingAuditFindingsRows (pure)", () => {
   it("generates broken_internal_link and unreachable_internal_link findings based on internal links", () => {
     const result: CrawlResult = {

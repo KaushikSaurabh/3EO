@@ -1,5 +1,4 @@
 import type { StepContext, TaskModule, GscUrlInspectionResult } from "../types.js";
-import { withTenant } from "@3eo/db";
 
 export interface GscTechnicalHealthStepInput {
   siteUrl: string;
@@ -151,52 +150,59 @@ export const gscTechnicalHealthTask: TaskModule = {
         let updatedCount = 0;
         let insertedCount = 0;
 
-        // Note: SELECT-then-upsert inside withTenant()'s transaction for Phase 1.
-        // A partial unique index `(tenant_id, task_id, finding_type, entity_url) WHERE resolved_at IS NULL`
+        // Note: SELECT-then-upsert. A partial unique index
+        // `(tenant_id, task_id, finding_type, entity_url) WHERE resolved_at IS NULL`
         // can make this atomic once concurrent runners exist in Phase 5.
-        await withTenant(ctx.db, ctx.tenantId, async (trx) => {
-          for (const finding of findingsRows) {
-            const existing = await trx
-              .selectFrom("findings")
-              .select("id")
-              .where("tenant_id", "=", ctx.tenantId)
-              .where("task_id", "=", "gsc-technical-health")
-              .where("finding_type", "=", finding.finding_type)
-              .where("entity_url", "=", finding.entity_url)
-              .where("resolved_at", "is", null)
-              .executeTakeFirst();
+        //
+        // ctx.db is ALREADY the tenant-scoped transaction the runner opened
+        // for this step (see runner.ts's step.run(stepCtx, ...) call) - NOT
+        // a plain Kysely instance. Calling withTenant(ctx.db, ...) here used
+        // to try to open a SECOND transaction on top of that one, which
+        // Kysely correctly rejects ("calling the transaction method for a
+        // Transaction is not supported") - invisible in unit tests because
+        // they mock withTenant as a no-op passthrough, only surfaced against
+        // real Postgres. Use ctx.db directly; it's already correctly scoped.
+        for (const finding of findingsRows) {
+          const existing = await ctx.db
+            .selectFrom("findings")
+            .select("id")
+            .where("tenant_id", "=", ctx.tenantId)
+            .where("task_id", "=", "gsc-technical-health")
+            .where("finding_type", "=", finding.finding_type)
+            .where("entity_url", "=", finding.entity_url)
+            .where("resolved_at", "is", null)
+            .executeTakeFirst();
 
-            if (existing) {
-              await trx
-                .updateTable("findings")
-                .set({
-                  last_seen_at: new Date(),
-                  detail: JSON.stringify(finding.detail),
-                  run_id: finding.run_id,
-                  severity: finding.severity,
-                })
-                .where("id", "=", existing.id)
-                .execute();
-              updatedCount++;
-            } else {
-              await trx
-                .insertInto("findings")
-                .values({
-                  tenant_id: finding.tenant_id,
-                  task_id: finding.task_id,
-                  run_id: finding.run_id,
-                  finding_type: finding.finding_type,
-                  severity: finding.severity,
-                  entity_url: finding.entity_url,
-                  detail: JSON.stringify(finding.detail),
-                  first_seen_at: new Date(),
-                  last_seen_at: new Date(),
-                })
-                .execute();
-              insertedCount++;
-            }
+          if (existing) {
+            await ctx.db
+              .updateTable("findings")
+              .set({
+                last_seen_at: new Date(),
+                detail: JSON.stringify(finding.detail),
+                run_id: finding.run_id,
+                severity: finding.severity,
+              })
+              .where("id", "=", existing.id)
+              .execute();
+            updatedCount++;
+          } else {
+            await ctx.db
+              .insertInto("findings")
+              .values({
+                tenant_id: finding.tenant_id,
+                task_id: finding.task_id,
+                run_id: finding.run_id,
+                finding_type: finding.finding_type,
+                severity: finding.severity,
+                entity_url: finding.entity_url,
+                detail: JSON.stringify(finding.detail),
+                first_seen_at: new Date(),
+                last_seen_at: new Date(),
+              })
+              .execute();
+            insertedCount++;
           }
-        });
+        }
 
         ctx.logger.info("gsc-technical-health: findings written", {
           processed: findingsRows.length,

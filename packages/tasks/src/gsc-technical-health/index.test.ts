@@ -2,14 +2,6 @@ import { describe, it, expect, vi } from "vitest";
 import { gscTechnicalHealthTask, toFindingsRows } from "./index.js";
 import type { GscUrlInspectionResult } from "../types.js";
 
-vi.mock("@3eo/db", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@3eo/db")>();
-  return {
-    ...actual,
-    withTenant: vi.fn(async (_db, _tenantId, fn) => fn(_db)),
-  };
-});
-
 const sampleInspectionResults: GscUrlInspectionResult[] = [
   {
     inspectionUrl: "https://example.com/good-page",
