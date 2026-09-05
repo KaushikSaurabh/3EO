@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import { createDb } from "@3eo/db";
 import { runTick } from "./runner.js";
 import { buildClients } from "./clients.js";
@@ -42,6 +43,12 @@ async function main() {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// import.meta.url === `file://${process.argv[1]}` is a common but BROKEN
+// self-invocation check on Windows: process.argv[1] is a backslash path
+// ("C:\...\index.ts") while import.meta.url is a properly-encoded URL
+// ("file:///C:/.../index.ts") - the two never match, so main() silently
+// never ran here. pathToFileURL performs the correct, platform-safe
+// conversion instead of string concatenation.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main();
 }

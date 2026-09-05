@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import { createDb } from "@3eo/db";
 import { runTick, defaultLogger, type RunTickResult } from "./runner.js";
 import { buildClients } from "./clients.js";
@@ -166,7 +167,10 @@ export async function main() {
   await loopInstance.promise;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// See apps/runner/src/index.ts for why this isn't a plain string comparison -
+// process.argv[1]'s backslash path never matches import.meta.url's encoded
+// URL on Windows, which silently prevented main() from ever running here.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((err) => {
     console.error("[RUNNER LOOP FATAL]", err);
     process.exit(1);
