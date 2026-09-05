@@ -72,15 +72,15 @@ export async function runSeed(
 
       // 3. Ensure all 9 tasks exist in tasks table
       const allTasks = [
-        { task_id: "gsc-health", tracker_id: "TSK-018", tier: "A", pillar: "SEO" },
-        { task_id: "gsc-technical-health", tracker_id: "TSK-002", tier: "A", pillar: "SEO" },
-        { task_id: "ai-crawler-audit", tracker_id: "TSK-001", tier: "A", pillar: "AEO" },
-        { task_id: "ga4-analysis", tracker_id: "TSK-019", tier: "A", pillar: "SEO" },
-        { task_id: "psi-cwv", tracker_id: "TSK-021", tier: "A", pillar: "SEO" },
-        { task_id: "schema-validation", tracker_id: "TSK-004", tier: "A", pillar: "AEO" },
-        { task_id: "sitemap-review", tracker_id: "TSK-009", tier: "A", pillar: "SEO" },
-        { task_id: "image-alt-audit", tracker_id: "TSK-007", tier: "A", pillar: "AEO" },
-        { task_id: "internal-linking-audit", tracker_id: "TSK-010", tier: "A", pillar: "SEO" },
+        { task_id: "gsc-health", tracker_id: "TSK-018", tier: "A" as const, pillar: "SEO" as const },
+        { task_id: "gsc-technical-health", tracker_id: "TSK-002", tier: "A" as const, pillar: "SEO" as const },
+        { task_id: "ai-crawler-audit", tracker_id: "TSK-001", tier: "A" as const, pillar: "AEO" as const },
+        { task_id: "ga4-analysis", tracker_id: "TSK-019", tier: "A" as const, pillar: "SEO" as const },
+        { task_id: "psi-cwv", tracker_id: "TSK-021", tier: "A" as const, pillar: "SEO" as const },
+        { task_id: "schema-validation", tracker_id: "TSK-004", tier: "A" as const, pillar: "AEO" as const },
+        { task_id: "sitemap-review", tracker_id: "TSK-009", tier: "A" as const, pillar: "SEO" as const },
+        { task_id: "image-alt-audit", tracker_id: "TSK-007", tier: "A" as const, pillar: "AEO" as const },
+        { task_id: "internal-linking-audit", tracker_id: "TSK-010", tier: "A" as const, pillar: "SEO" as const },
       ];
 
       for (const task of allTasks) {

@@ -84,9 +84,37 @@ export const psiCwvTask: TaskModule = {
         const periodDate = input.periodDate ?? new Date().toISOString().split("T")[0]!;
 
         const results: PsiResult[] = [];
+
         for (const strategy of strategies) {
           ctx.logger.info("psi-cwv: fetching PSI scores", { url: input.url, strategy });
           const res = await ctx.clients.psi.runPageSpeed(input.url, strategy);
+
+          // Mobile and desktop are genuinely different real-user populations -
+          // CrUX must be queried per strategy (formFactor), not once for the
+          // URL as a whole, or both rows would silently get the same
+          // all-devices-aggregated field data.
+          if (ctx.clients.crux) {
+            const formFactor = strategy === "mobile" ? "PHONE" : "DESKTOP";
+            try {
+              ctx.logger.info("psi-cwv: fetching CrUX field data", { url: input.url, strategy, formFactor });
+              const cruxRes = await ctx.clients.crux.queryRecord(input.url, formFactor);
+              if (cruxRes) {
+                // merge crux fields but keep PSI's performance score (lab)
+                res.metrics = {
+                  ...cruxRes,
+                  performanceScore: res.metrics.performanceScore,
+                };
+              } else {
+                ctx.logger.info("psi-cwv: no CrUX field data for URL", { url: input.url, strategy });
+              }
+            } catch (err) {
+              ctx.logger.warn("psi-cwv: CrUX fetch failed, falling back to PSI field data", {
+                strategy,
+                error: err instanceof Error ? err.message : String(err),
+              });
+            }
+          }
+
           results.push(res);
         }
 

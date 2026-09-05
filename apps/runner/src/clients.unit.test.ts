@@ -25,9 +25,10 @@ describe("buildClients", () => {
     expect(clients.gsc).toBeUndefined();
     expect(clients.ga4).toBeUndefined();
     expect(clients.psi).toBeUndefined();
+    expect(clients.crux).toBeUndefined();
   });
 
-  it("constructs psi client when PSI_API_KEY is present", () => {
+  it("constructs psi and crux client when PSI_API_KEY is present", () => {
     const clients = buildClients({
       PSI_API_KEY: "test-api-key"
     });
@@ -36,6 +37,7 @@ describe("buildClients", () => {
     expect(clients.gsc).toBeUndefined();
     expect(clients.ga4).toBeUndefined();
     expect(clients.psi).toBeDefined();
+    expect(clients.crux).toBeDefined();
   });
 
   it("constructs gsc and ga4 when valid GOOGLE_SERVICE_ACCOUNT_JSON_PATH is provided", () => {

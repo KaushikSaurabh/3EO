@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createGscClient, createGa4Client, createPsiClient, createCrawlerClient } from "@3eo/integrations";
+import { createGscClient, createGa4Client, createPsiClient, createCruxClient, createCrawlerClient } from "@3eo/integrations";
 import type { StepContext, Logger } from "@3eo/tasks";
 
 export function buildClients(env = process.env, logger?: Logger): StepContext["clients"] {
@@ -56,13 +56,14 @@ export function buildClients(env = process.env, logger?: Logger): StepContext["c
     }
   }
 
-  // 3. PSI (API Key)
+  // 3. PSI & CrUX (API Key)
   const psiKey = env.PSI_API_KEY;
   if (psiKey) {
     clients.psi = createPsiClient(psiKey);
-    ready.push("psi");
+    clients.crux = createCruxClient(psiKey);
+    ready.push("psi", "crux");
   } else {
-    missing.push("psi not configured - set PSI_API_KEY");
+    missing.push("psi/crux not configured - set PSI_API_KEY");
   }
 
   // 4. Summarize
