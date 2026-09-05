@@ -1,7 +1,11 @@
 import { createDb, withTenant } from "./client.js";
 import { sql } from "kysely";
 
-export async function runSeed(connectionString: string, demoSiteUrl: string) {
+export async function runSeed(
+  connectionString: string,
+  demoSiteUrl: string,
+  demoGa4PropertyId: string = "demo_ga4_property"
+) {
   const db = createDb(connectionString);
 
   try {
@@ -40,18 +44,30 @@ export async function runSeed(connectionString: string, demoSiteUrl: string) {
         )
         .execute();
 
-      // GA4 property_id (needed by ga4-analysis task)
+      // GA4 property_id (needed by ga4-analysis task). Unlike GSC (which can
+      // legitimately hold multiple site_url rows per tenant), ga4-analysis's
+      // prepareInput reads this back with .executeTakeFirst() and no
+      // ordering - it assumes exactly one row. property_id is part of this
+      // table's UNIQUE constraint though, so onConflict(doNothing) on the
+      // full column set would INSERT a second row (not update) the moment
+      // demoGa4PropertyId changes between runs, leaving two candidate rows
+      // and a non-deterministic pick. Delete-then-insert keeps "one GA4
+      // property per tenant" true regardless of how the value changes.
+      await trx
+        .deleteFrom("tenant_properties")
+        .where("tenant_id", "=", tenantId)
+        .where("provider", "=", "ga4")
+        .where("property_type", "=", "property_id")
+        .execute();
+
       await trx
         .insertInto("tenant_properties")
         .values({
           tenant_id: tenantId,
           provider: "ga4",
           property_type: "property_id",
-          property_id: "demo_ga4_property",
+          property_id: demoGa4PropertyId,
         })
-        .onConflict((oc) =>
-          oc.columns(["tenant_id", "provider", "property_type", "property_id"]).doNothing()
-        )
         .execute();
 
       // 3. Ensure all 9 tasks exist in tasks table

@@ -60,5 +60,25 @@ describe("seed database", () => {
     });
 
     await db.destroy();
+
+    // 3rd run with a DIFFERENT GA4 property override - regression check for
+    // the "second row instead of update" bug: property_id is part of the
+    // UNIQUE constraint, so a naive onConflict(doNothing) would insert a
+    // second ga4 row here rather than replace the placeholder.
+    await runSeed(connectionString, demoSiteUrl, "properties/999888777");
+
+    db = createDb(connectionString);
+
+    await withTenant(db, tenantId, async (trx) => {
+      const ga4Rows = await trx
+        .selectFrom("tenant_properties")
+        .selectAll()
+        .where("provider", "=", "ga4")
+        .execute();
+      expect(ga4Rows).toHaveLength(1);
+      expect(ga4Rows[0]?.property_id).toBe("properties/999888777");
+    });
+
+    await db.destroy();
   });
 });

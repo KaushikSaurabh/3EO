@@ -9,12 +9,14 @@ async function main() {
 
   const demoSiteUrl =
     process.env.DEMO_SITE_URL || "https://books.toscrape.com/";
+  const demoGa4PropertyId = process.env.DEMO_GA4_PROPERTY_ID || "demo_ga4_property";
 
   console.log(`Using Demo Site URL: ${demoSiteUrl}`);
+  console.log(`Using Demo GA4 Property: ${demoGa4PropertyId}`);
   console.log(`Connecting to: ${connectionString.replace(/:[^:]+@/, ":***@")}`);
 
   try {
-    await runSeed(connectionString, demoSiteUrl);
+    await runSeed(connectionString, demoSiteUrl, demoGa4PropertyId);
     console.log("Successfully seeded database.");
     process.exit(0);
   } catch (err) {
