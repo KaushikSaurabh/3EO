@@ -151,4 +151,81 @@ describe("Status app integration tests", () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
+
+  it("handles artifacts listing and approval route", async () => {
+    // 1. Seed tenant
+    const tenant = await testDb.db
+      .insertInto("tenants")
+      .values({ name: "Artifact Test Tenant" })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    // 2. Seed run
+    const run = await withTenant(testDb.db, tenant.id, (trx) =>
+      trx
+        .insertInto("runs")
+        .values({
+          tenant_id: tenant.id,
+          cadence: "monthly",
+          trigger_source: "cron",
+          status: "succeeded",
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow()
+    );
+
+    // 3. Seed artifact in pending_review state
+    const artifact = await withTenant(testDb.db, tenant.id, (trx) =>
+      trx
+        .insertInto("artifacts")
+        .values({
+          tenant_id: tenant.id,
+          run_id: run.id,
+          kind: "test_report",
+          period_start: "2026-09-01",
+          period_end: "2026-09-30",
+          storage_ref: "inline",
+          content: "This is a preview content that should be truncated eventually if it was too long but this is short.",
+          status: "pending_review",
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow()
+    );
+
+    // Render HTML and assert artifact appears
+    const data = await fetchStatusData(testDb.db, 50);
+    const html = renderStatusHtml(data);
+    expect(html).toContain(artifact.id);
+    expect(html).toContain("test_report");
+    expect(html).toContain("pending_review");
+    expect(html).toContain("This is a preview content");
+    expect(html).toContain(`action="/artifacts/${artifact.id}/approve"`);
+
+    // 4. Test approval route
+    const server = createStatusServer(testDb.db);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    const port = typeof address === "object" && address !== null ? address.port : 0;
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    try {
+      const approveRes = await fetch(`${baseUrl}/artifacts/${artifact.id}/approve`, {
+        method: "POST",
+      });
+      expect(approveRes.status).toBe(302);
+      expect(approveRes.headers.get("location")).toBe("/");
+
+      // Verify DB update
+      const updatedArtifact = await testDb.db
+        .selectFrom("artifacts")
+        .where("id", "=", artifact.id)
+        .selectAll()
+        .executeTakeFirstOrThrow();
+
+      expect(updatedArtifact.status).toBe("approved");
+      expect(updatedArtifact.approved_at).not.toBeNull();
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
 });
