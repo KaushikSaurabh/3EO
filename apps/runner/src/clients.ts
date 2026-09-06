@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createGscClient, createGa4Client, createPsiClient, createCruxClient, createCrawlerClient } from "@3eo/integrations";
+import { createGscClient, createGa4Client, createPsiClient, createCruxClient, createCrawlerClient, createLlmClient } from "@3eo/integrations";
 import type { StepContext, Logger } from "@3eo/tasks";
 
 export function buildClients(env = process.env, logger?: Logger): StepContext["clients"] {
@@ -66,7 +66,17 @@ export function buildClients(env = process.env, logger?: Logger): StepContext["c
     missing.push("psi/crux not configured - set PSI_API_KEY");
   }
 
-  // 4. Summarize
+  // 4. LLM (Anthropic API key) - Tier B only, so missing is expected and
+  // quiet (info, not warn) until a tenant actually schedules a Tier B task.
+  const anthropicKey = env.ANTHROPIC_API_KEY;
+  if (anthropicKey) {
+    clients.llm = createLlmClient(anthropicKey);
+    ready.push("llm");
+  } else {
+    missing.push("llm not configured - set ANTHROPIC_API_KEY");
+  }
+
+  // 5. Summarize
   const readyStr = ready.join(", ");
   const missingStr = missing.length > 0 ? ` (${missing.join(", ")})` : "";
   const summaryMsg = `clients ready: ${readyStr}${missingStr}`;

@@ -13,6 +13,7 @@ import {
   internalLinkingAuditTask,
   monthlyReportTask,
   auditReportTask,
+  blogPostDraftTask,
 } from "@3eo/tasks";
 
 export interface TaskRegistryEntry {
@@ -64,6 +65,22 @@ async function requireBaseUrl(
     );
   }
   return prop.property_id;
+}
+
+// Third occurrence of this exact calendar-month window (monthly-report,
+// audit-report, now blog-post-draft) - extracted per the repo's own
+// "repeated shape -> extract a shared helper" convention rather than
+// pasting a fourth copy.
+function previousMonthRange(): { periodStart: string; periodEnd: string } {
+  const now = new Date();
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth();
+  const prevMonthFirstDay = new Date(Date.UTC(year, month - 1, 1));
+  const prevMonthLastDay = new Date(Date.UTC(year, month, 0));
+  return {
+    periodStart: prevMonthFirstDay.toISOString().slice(0, 10),
+    periodEnd: prevMonthLastDay.toISOString().slice(0, 10),
+  };
 }
 
 export function createDefaultRegistry(): TaskRegistry {
@@ -222,33 +239,19 @@ export function createDefaultRegistry(): TaskRegistry {
     "monthly-report": {
       module: monthlyReportTask,
       prepareInput: async (_trx, _tenantId, runId) => {
-        const now = new Date();
-        const year = now.getUTCFullYear();
-        const month = now.getUTCMonth();
-        const prevMonthFirstDay = new Date(Date.UTC(year, month - 1, 1));
-        const prevMonthLastDay = new Date(Date.UTC(year, month, 0));
-
-        return {
-          runId,
-          periodStart: prevMonthFirstDay.toISOString().slice(0, 10),
-          periodEnd: prevMonthLastDay.toISOString().slice(0, 10),
-        };
+        return { runId, ...previousMonthRange() };
       },
     },
     "audit-report": {
       module: auditReportTask,
       prepareInput: async (_trx, _tenantId, runId) => {
-        const now = new Date();
-        const year = now.getUTCFullYear();
-        const month = now.getUTCMonth();
-        const prevMonthFirstDay = new Date(Date.UTC(year, month - 1, 1));
-        const prevMonthLastDay = new Date(Date.UTC(year, month, 0));
-
-        return {
-          runId,
-          periodStart: prevMonthFirstDay.toISOString().slice(0, 10),
-          periodEnd: prevMonthLastDay.toISOString().slice(0, 10),
-        };
+        return { runId, ...previousMonthRange() };
+      },
+    },
+    "blog-post-draft": {
+      module: blogPostDraftTask,
+      prepareInput: async (_trx, _tenantId, runId) => {
+        return { runId, ...previousMonthRange() };
       },
     },
   };

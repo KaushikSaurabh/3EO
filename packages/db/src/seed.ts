@@ -116,7 +116,17 @@ export async function runSeed(
         { task_id: "audit-report", tracker_id: "DEL-005", tier: "A" as const, pillar: "Cross" as const, cadence: "monthly" as const },
       ];
 
-      for (const task of allTasks) {
+      // blog-post-draft (DEL-001) is Tier B: it spends real Claude API
+      // credits per run, unlike everything above. Registered in `tasks` so
+      // it's a valid, runnable task_id, but deliberately left OUT of
+      // allTasks/tenant_task_schedules below - auto-cadencing a
+      // money-spending task isn't this seed script's call to make. Add a
+      // tenant_task_schedules row for it once a cadence is actually decided.
+      const registeredOnlyTasks = [
+        { task_id: "blog-post-draft", tracker_id: "DEL-001", tier: "B" as const, pillar: "Cross" as const },
+      ];
+
+      for (const task of [...allTasks, ...registeredOnlyTasks]) {
         // tasks table has no cadence column - that belongs to
         // tenant_task_schedules only. Pick just what this table has.
         await trx
