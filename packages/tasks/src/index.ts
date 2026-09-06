@@ -11,3 +11,4 @@ export { imageAltAuditTask, type ImageAltAuditStepInput } from "./image-alt-audi
 export { internalLinkingAuditTask, type InternalLinkingAuditStepInput } from "./internal-linking-audit/index.js";
 export { monthlyReportTask, type MonthlyReportInput } from "./monthly-report/index.js";
 export { auditReportTask, type AuditReportInput } from "./audit-report/index.js";
+export { blogPostDraftTask, type BlogPostDraftInput } from "./blog-post-draft/index.js";
