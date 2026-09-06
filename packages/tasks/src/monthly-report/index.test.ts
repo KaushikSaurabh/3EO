@@ -4,7 +4,6 @@ import {
   composeMonthlyReport,
   monthlyReportTask,
 } from "./index.js";
-import type { StepContext } from "../types.js";
 
 describe("monthlyReportTask pure composition logic", () => {
   it("calculates preceding period correctly for a 30-day window", () => {

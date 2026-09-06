@@ -1,4 +1,4 @@
-import { sql, type Kysely } from "kysely";
+import type { Kysely } from "kysely";
 import type { Database } from "@3eo/db";
 import { withTenant } from "@3eo/db";
 import type { StepContext, Logger, UsageRecorder } from "@3eo/tasks";

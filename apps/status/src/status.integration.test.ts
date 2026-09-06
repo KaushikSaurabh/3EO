@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { sql } from "kysely";
 import { startTestDb, type TestDb } from "../../../packages/db/src/test-db.js";
 import { withTenant } from "@3eo/db";
 import { fetchStatusData } from "./data.js";

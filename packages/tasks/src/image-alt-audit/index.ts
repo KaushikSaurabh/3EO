@@ -1,4 +1,4 @@
-import type { StepContext, TaskModule, CrawlResult, CrawlingPageResult } from "../types.js";
+import type { StepContext, TaskModule, CrawlResult } from "../types.js";
 import { sql } from "kysely";
 
 export interface ImageAltAuditStepInput {

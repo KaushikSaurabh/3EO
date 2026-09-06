@@ -221,7 +221,7 @@ export function createDefaultRegistry(): TaskRegistry {
     },
     "monthly-report": {
       module: monthlyReportTask,
-      prepareInput: async (trx, tenantId, runId) => {
+      prepareInput: async (_trx, _tenantId, runId) => {
         const now = new Date();
         const year = now.getUTCFullYear();
         const month = now.getUTCMonth();
@@ -237,7 +237,7 @@ export function createDefaultRegistry(): TaskRegistry {
     },
     "audit-report": {
       module: auditReportTask,
-      prepareInput: async (trx, tenantId, runId) => {
+      prepareInput: async (_trx, _tenantId, runId) => {
         const now = new Date();
         const year = now.getUTCFullYear();
         const month = now.getUTCMonth();

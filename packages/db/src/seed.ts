@@ -1,5 +1,4 @@
 import { createDb, withTenant } from "./client.js";
-import { sql } from "kysely";
 
 export async function runSeed(
   connectionString: string,
@@ -98,23 +97,36 @@ export async function runSeed(
         })
         .execute();
 
-      // 3. Ensure all 9 tasks exist in tasks table
+      // 3. Ensure all 11 tasks exist in tasks table
       const allTasks = [
-        { task_id: "gsc-health", tracker_id: "TSK-018", tier: "A" as const, pillar: "SEO" as const },
-        { task_id: "gsc-technical-health", tracker_id: "TSK-002", tier: "A" as const, pillar: "SEO" as const },
-        { task_id: "ai-crawler-audit", tracker_id: "TSK-001", tier: "A" as const, pillar: "AEO" as const },
-        { task_id: "ga4-analysis", tracker_id: "TSK-019", tier: "A" as const, pillar: "SEO" as const },
-        { task_id: "psi-cwv", tracker_id: "TSK-021", tier: "A" as const, pillar: "SEO" as const },
-        { task_id: "schema-validation", tracker_id: "TSK-004", tier: "A" as const, pillar: "AEO" as const },
-        { task_id: "sitemap-review", tracker_id: "TSK-009", tier: "A" as const, pillar: "SEO" as const },
-        { task_id: "image-alt-audit", tracker_id: "TSK-007", tier: "A" as const, pillar: "AEO" as const },
-        { task_id: "internal-linking-audit", tracker_id: "TSK-010", tier: "A" as const, pillar: "SEO" as const },
+        { task_id: "gsc-health", tracker_id: "TSK-018", tier: "A" as const, pillar: "SEO" as const, cadence: "daily" as const },
+        { task_id: "gsc-technical-health", tracker_id: "TSK-002", tier: "A" as const, pillar: "SEO" as const, cadence: "daily" as const },
+        { task_id: "ai-crawler-audit", tracker_id: "TSK-001", tier: "A" as const, pillar: "AEO" as const, cadence: "daily" as const },
+        { task_id: "ga4-analysis", tracker_id: "TSK-019", tier: "A" as const, pillar: "SEO" as const, cadence: "daily" as const },
+        { task_id: "psi-cwv", tracker_id: "TSK-021", tier: "A" as const, pillar: "SEO" as const, cadence: "daily" as const },
+        { task_id: "schema-validation", tracker_id: "TSK-004", tier: "A" as const, pillar: "AEO" as const, cadence: "daily" as const },
+        { task_id: "sitemap-review", tracker_id: "TSK-009", tier: "A" as const, pillar: "SEO" as const, cadence: "daily" as const },
+        { task_id: "image-alt-audit", tracker_id: "TSK-007", tier: "A" as const, pillar: "AEO" as const, cadence: "daily" as const },
+        { task_id: "internal-linking-audit", tracker_id: "TSK-010", tier: "A" as const, pillar: "SEO" as const, cadence: "daily" as const },
+        // Deliverable modules - built since the first Jules batch, registered
+        // in apps/runner/src/registry.ts, but never scheduled until now:
+        // nothing ever triggered them. Monthly cadence matches what they
+        // actually compile (a calendar-month reporting window).
+        { task_id: "monthly-report", tracker_id: "TSK-024", tier: "A" as const, pillar: "Cross" as const, cadence: "monthly" as const },
+        { task_id: "audit-report", tracker_id: "DEL-005", tier: "A" as const, pillar: "Cross" as const, cadence: "monthly" as const },
       ];
 
       for (const task of allTasks) {
+        // tasks table has no cadence column - that belongs to
+        // tenant_task_schedules only. Pick just what this table has.
         await trx
           .insertInto("tasks")
-          .values(task)
+          .values({
+            task_id: task.task_id,
+            tracker_id: task.tracker_id,
+            tier: task.tier,
+            pillar: task.pillar,
+          })
           .onConflict((oc) => oc.column("task_id").doNothing())
           .execute();
       }
@@ -128,7 +140,7 @@ export async function runSeed(
           .values({
             tenant_id: tenantId,
             task_id: task.task_id,
-            cadence: "daily",
+            cadence: task.cadence,
             timezone: "UTC",
             next_run_at: now,
           })
