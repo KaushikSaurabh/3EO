@@ -126,6 +126,29 @@ export interface CrawlerClient {
   crawl(startUrl: string, options?: CrawlOptions): Promise<CrawlResult>;
 }
 
+/**
+ * Result of a draft-then-lint-gate cycle (PRD.md: "must pass ai_tell_lint
+ * before reaching Approve, capped retry then a lint_failed status ...
+ * attempt count and lint output persisted"). `lintOutput` is the raw stdout
+ * of the canonical linter (D:\Buzzard\Clients\SpireEdu\ai_tell_lint.py, run
+ * via subprocess against a temp file - it's a shared cross-project tool,
+ * not something Phase 2 re-implements in TS) - persisted verbatim so a human
+ * reviewing a lint_failed artifact sees exactly what the tool flagged.
+ */
+export interface LlmDraftResult {
+  content: string;
+  attempts: number;
+  lintPassed: boolean;
+  lintOutput: string;
+}
+
+export interface LlmClient {
+  /** Drafts content, running it through the ai_tell_lint gate with capped
+   * retries; `lintPassed: false` on the final attempt means the caller
+   * should surface a `lint_failed` status, not silently ship the draft. */
+  draftWithLintGate(prompt: string, maxAttempts?: number): Promise<LlmDraftResult>;
+}
+
 export interface StepContext {
   tenantId: string;
   db: Kysely<Database>;
@@ -138,6 +161,7 @@ export interface StepContext {
     crux?: CruxClient;
     crawler?: CrawlerClient;
     htmlFetcher?: HtmlFetcher;
+    llm?: LlmClient;
   };
 }
 
