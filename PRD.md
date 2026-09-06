@@ -59,7 +59,7 @@ Two different stacks, on purpose. Pilot tooling costs nothing (with one named ex
 | CI/CD | GitHub Actions, build + push to GHCR, box does `docker compose pull && up -d` | $0 | Building a Next.js image on a 2-OCPU ARM box directly is slower and more failure-prone than a free CI build — "no CI/CD" was costing more ops, not less |
 | Content drafting | LLM (Claude) — must pass `ai_tell_lint` before reaching Approve, capped retry then a `lint_failed` status surfaced to a human | usage-based, small at pilot volume | Tier B, Phase 2 |
 | Keyword / backlink / rank data | DataForSEO, pay-as-you-go, Standard queue enforced in code | ~$0.15–0.20/client/month | Tier C, Phase 3 |
-| AI-citation / AEO tracking | `elmohq/elmo`, self-hosted, **own database** (not just own schema) on the same Postgres cluster, with its own dedicated per-provider API keys so cost is measured, not estimated | MIT, ~$5–8/client/month | Tier C, Phase 3 — see §13 for why a shared schema and shared keys would both be mistakes here |
+| AI-citation / AEO tracking | `elmohq/elmo`, self-hosted, **own database** (not just own schema) on the same Postgres cluster; real answer-engine capture needs a scraper-provider subscription (Cloro/BrightData/Oxylabs/Olostep/DataForSEO), the "own per-provider API keys" line only covers the cheaper direct-model-API approximation route — see §10 correction 2026-09-07 | MIT, 303★ — shared subscription floor (~$49/mo Oxylabs, cheapest), not a flat per-client fee, see §10 | Tier C, Phase 3 — see §13 for why a shared schema and shared keys would both be mistakes here |
 
 **The one deliberate exception to $0**: hosting. See §6 for why Oracle Always Free doesn't actually serve the pilot's purpose and Hetzner is the honest default, not a fallback.
 
@@ -121,7 +121,7 @@ v1 added OpenReplay (a whole dedicated VPS, 7-service stack, ongoing patch burde
 | Backblaze B2's free-egress cap (3x stored data) could bite a restore-testing workflow | **Resolved by switching to Cloudflare R2** — zero egress fees unconditionally, same $0, same integration effort |
 | DataForSEO "Live" vs "Standard" queue cost trap | Mitigated at the code level — Standard queue is the default in `integrations/dataforseo.ts`. Real dollar impact at near-term scale is small (§10) |
 | Every dependency (GSC/GA4/GBP/PSI/DataForSEO/Elmo APIs) can change or sunset on someone else's timeline | Accepted, ongoing — Google is sunsetting the Custom Search API by Jan 1, 2027 |
-| OSS foundation is young (Elmo 146★, Open Connector ~800★) | Accepted, sized |
+| OSS foundation is young (Elmo 303★ as of 2026-09-07, was 146★ at last check; Open Connector ~800★) | Accepted, sized |
 | Google v. SerpApi litigation | De-risked, not resolved — hearing Sept 29, 2026 |
 
 ### Medium
@@ -131,7 +131,7 @@ v1 added OpenReplay (a whole dedicated VPS, 7-service stack, ongoing patch burde
 | AI-citation "reference rate" is inherently noisy | Open — needs confidence-interval framing |
 | AI-drafted content shipping without the house quality bar | Resolved in design — `ai_tell_lint` gate, now with a defined failure path: capped regeneration attempts, then `lint_failed` surfaced to a human with attempt count and lint output persisted |
 | `usage_ledger.cost_usd` precision — a naive `numeric(10,2)` would round fractional-cent DataForSEO costs to zero | New, resolved in design — use sufficient decimal precision, see `BUILD_PLAN.md` §2 |
-| Elmo's cost in `usage_ledger` would record our *estimate* of its cost, not its actual cost, unless verified | New, open — check in Phase 0 whether Elmo returns per-call cost data; if not, give it dedicated per-provider API keys so provider dashboards yield a clean number |
+| Elmo's cost in `usage_ledger` would record our *estimate* of its cost, not its actual cost, unless verified | **Partially resolved 2026-09-07** — real per-provider pricing pulled from Elmo's own docs, see §10; the original estimate itself needed revision (it undercounted the scraper-subscription route entirely). Still open: whether Elmo's own dashboard/API surfaces per-call cost for `usage_ledger`, unverified against a running instance — check in Phase 0 |
 
 ## 9. Publish safety design (relevant from Phase 4 onward)
 
@@ -152,10 +152,12 @@ Plus: single-use tokens, a per-tenant daily publish cap, an immutable audit log 
 |---|---|---|
 | DataForSEO | ~200–300 SERP calls/month, Standard queue | ~$0.15–0.20 |
 | LLM content drafting | ~15 drafts/month, Sonnet 5 | ~$0.55–0.60 |
-| AI-citation tracking (Elmo) | ~100–160 multi-provider calls/month | ~$5–8 (verify against real per-call data, not estimated — see §8) |
-| **Total variable** | | **~$6–9/client/month** |
+| AI-citation tracking (Elmo) | see correction below — priced per tracked prompt, not per client | shared ~$49/mo floor (Oxylabs) + ~$0.15/prompt marginal — **not** a flat $5–8/client fee |
+| **Total variable (SERP + LLM only; Elmo priced separately, see below)** | | **~$0.70–0.80/client/month, plus Elmo's shared floor** |
 
-**Once external infrastructure exists (Phase 5+)**: ~$30–40/month fixed, amortizing down with client count. **Elmo's AI-citation tracking is the real cost driver**, 5–15x every other line item — the figure to validate first.
+**Elmo cost correction, verified 2026-09-07** (source: elmohq.com/docs/user-guide/providers + github.com/elmohq/elmo, MIT, 303★ — see `research/dataforseo-alternatives-2026-09-07/` for the sibling DataForSEO review this same session): the original $5–8/client/month figure above was an unvalidated guess that undercounted two real things. First, Elmo prices per **tracked prompt**, assuming ~300 evaluations/month/prompt (~5 runs/day × 2 surfaces): the cheapest real-answer-engine scraper is Oxylabs at ~$0.15/prompt/month, but it's gated behind a **$49/mo minimum plan** (covers ~325 prompt-months) — a subscription shared across the whole client roster, not a per-client line item, so it amortizes down as client count grows (same shape as the DataForSEO-alternatives review's SE Ranking finding, see §12 item #2). Second, this doc's "own per-provider API keys" architecture line (§4) describes the cheaper **direct-model-API** route (Anthropic ~$4–5, OpenAI ~$2–3 per tracked model at 150 calls/month) — cheaper per call, but it approximates the underlying LLM rather than the real ChatGPT-app/Google-AI-Mode consumer surfaces Elmo's own docs call the "recommended" data source. Real per-client cost = (that client's share of the shared scraper floor) + any direct-model-API cross-checks used — not a flat number; revisit once real client/prompt counts exist.
+
+**Once external infrastructure exists (Phase 5+)**: ~$30–40/month fixed, amortizing down with client count. **Elmo's AI-citation tracking is still the real cost driver** once its shared floor is added — the figure to validate first with a running instance.
 
 ## 11. Decisions log
 
@@ -178,10 +180,10 @@ Plus: single-use tokens, a per-tenant daily publish cap, an immutable audit log 
 ## 12. Open items
 
 1. GBP API scope tier (sensitive vs. restricted) — resolve in Google Cloud Console when Phase 5 needs it.
-2. Run a 2–4 week DataForSEO shadow comparison before client-facing numbers ship (Phase 3).
+2. Run a 2–4 week DataForSEO shadow comparison before client-facing numbers ship (Phase 3). **Vendor choice and cost, settled 2026-09-07** — see `research/dataforseo-alternatives-2026-09-07/REVIEW.md`: every real alternative (Ahrefs, Majestic, SE Ranking, Semrush, SerpApi) either costs 40x-2000x more per unit at pilot-scale volume or carries a fixed monthly floor ($129-$1,499+) that only makes sense far past pilot client counts; DataForSEO stays Phase 3's default. The shadow *quality* comparison itself is still open, unstarted work.
 3. Revisit the Google v. SerpApi risk acceptance after the Sept 29, 2026 hearing.
 4. Verify Open Connector's token-isolation architecture before Phase 5 stores a real token.
-5. Validate the unit-economics model against real metering once Tier C exists — especially Elmo's actual per-call cost.
+5. Validate the unit-economics model against real metering once Tier C exists — especially Elmo's actual per-call cost. **Partially settled 2026-09-07**: real published per-provider figures now in §10 (shared $49/mo Oxylabs floor + per-prompt marginal, not flat per-client); still need real client/prompt counts and a running instance to confirm actual spend.
 6. Build and canary-test the publish safety design before Phase 4 enables it broadly.
 7. Verify in Phase 0 whether Elmo returns per-call provider cost data; if not, provision it with dedicated per-provider keys.
 8. Decide a client-offboarding / data-deletion / retention policy before real client data accumulates — easier now than after `publish_audit_log`'s immutability collides with a deletion request later.
