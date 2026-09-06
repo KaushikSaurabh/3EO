@@ -86,6 +86,11 @@ export interface Database {
     period_end: ColumnType<string, string, string>;
     storage_ref: string;
     generated_at: Generated<Date>;
+    content: string | null;
+    status: Generated<"pending_review" | "lint_failed" | "approved">;
+    attempt_count: Generated<number>;
+    lint_output: string | null;
+    approved_at: Date | null;
   };
   usage_ledger: {
     id: Generated<number>;
