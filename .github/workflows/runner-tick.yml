@@ -1,0 +1,45 @@
+name: Runner tick
+
+# Runs the single-tick entrypoint (apps/runner/src/index.ts) on a schedule -
+# check what's due, run it, exit. Not the self-rescheduling loop.ts, which
+# needs a process that stays alive; a scheduled CI job is the opposite shape.
+#
+# GitHub disables scheduled workflows automatically after 60 days of zero
+# repo activity - a real, silent failure mode for a pipeline whose whole
+# point is not stopping silently. Worth remembering if this repo goes quiet
+# for a while during the proof-of-concept period.
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch: {} # manual trigger, for testing this workflow itself
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Write service account credentials
+        run: echo "$GOOGLE_SERVICE_ACCOUNT_JSON" > /tmp/3eo-sa.json
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+
+      - name: Run tick
+        run: node --import tsx/esm apps/runner/src/index.ts
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GOOGLE_SERVICE_ACCOUNT_JSON_PATH: /tmp/3eo-sa.json
+          PSI_API_KEY: ${{ secrets.PSI_API_KEY }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          HEARTBEAT_URL: ${{ secrets.HEARTBEAT_URL }}
