@@ -47,6 +47,21 @@ export interface StatusData {
     period_date: string | Date;
     observed_at: Date;
   }>;
+  artifacts: Array<{
+    id: string;
+    tenant_id: string;
+    run_id: string;
+    kind: string;
+    period_start: string | Date;
+    period_end: string | Date;
+    storage_ref: string;
+    generated_at: Date;
+    content: string | null;
+    status: string;
+    attempt_count: number;
+    lint_output: string | null;
+    approved_at: Date | null;
+  }>;
 }
 
 export async function fetchStatusData(db: Kysely<Database>, limit = 50): Promise<StatusData> {
@@ -58,19 +73,21 @@ export async function fetchStatusData(db: Kysely<Database>, limit = 50): Promise
       steps: [],
       findings: [],
       metrics: [],
+      artifacts: [],
     };
   }
 
   const tenantResults = await Promise.all(
     tenants.map((t) =>
       withTenant(db, t.id, async (trx) => {
-        const [runs, steps, findings, metrics] = await Promise.all([
+        const [runs, steps, findings, metrics, artifacts] = await Promise.all([
           trx.selectFrom("runs").selectAll().orderBy("started_at", "desc").limit(limit).execute(),
           trx.selectFrom("job_run_steps").selectAll().orderBy("created_at", "desc").limit(limit).execute(),
           trx.selectFrom("findings").selectAll().orderBy("first_seen_at", "desc").limit(limit).execute(),
           trx.selectFrom("metrics").selectAll().orderBy("observed_at", "desc").limit(limit).execute(),
+          trx.selectFrom("artifacts").selectAll().orderBy("generated_at", "desc").limit(limit).execute(),
         ]);
-        return { runs, steps, findings, metrics };
+        return { runs, steps, findings, metrics, artifacts };
       })
     )
   );
@@ -95,10 +112,16 @@ export async function fetchStatusData(db: Kysely<Database>, limit = 50): Promise
     .sort((a, b) => new Date(b.observed_at).getTime() - new Date(a.observed_at).getTime())
     .slice(0, limit);
 
+  const allArtifacts = tenantResults
+    .flatMap((r) => r.artifacts)
+    .sort((a, b) => new Date(b.generated_at).getTime() - new Date(a.generated_at).getTime())
+    .slice(0, limit);
+
   return {
     runs: allRuns as StatusData["runs"],
     steps: allSteps as StatusData["steps"],
     findings: allFindings as StatusData["findings"],
     metrics: allMetrics as unknown as StatusData["metrics"],
+    artifacts: allArtifacts as unknown as StatusData["artifacts"],
   };
 }

@@ -235,6 +235,44 @@ export function renderStatusHtml(data: StatusData): string {
     </table>`
     }
   </div>
+
+  <h2>Artifacts (${data.artifacts.length})</h2>
+  <div class="table-container">
+    ${
+      data.artifacts.length === 0
+        ? '<div class="empty-state">No artifacts recorded</div>'
+        : `<table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Tenant ID</th>
+          <th>Kind</th>
+          <th>Status</th>
+          <th>Attempt Count</th>
+          <th>Content Preview</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${data.artifacts
+          .map((a) => {
+            const preview = a.content ? (a.content.length > 100 ? a.content.substring(0, 100) + "..." : a.content) : "-";
+            const canApprove = a.status === "pending_review" || a.status === "lint_failed";
+            return `<tr>
+          <td class="code-text">${escapeHtml(a.id)}</td>
+          <td class="code-text">${escapeHtml(a.tenant_id)}</td>
+          <td>${escapeHtml(a.kind)}</td>
+          <td><span class="status-badge status-${escapeHtml(a.status.toLowerCase())}">${escapeHtml(a.status)}</span></td>
+          <td>${escapeHtml(a.attempt_count)}</td>
+          <td class="code-text">${escapeHtml(preview)}</td>
+          <td>${canApprove ? `<form method="post" action="/artifacts/${escapeHtml(a.id)}/approve"><button type="submit">Approve</button></form>` : "-"}</td>
+        </tr>`;
+          })
+          .join("")}
+      </tbody>
+    </table>`
+    }
+  </div>
 </body>
 </html>`;
 }
