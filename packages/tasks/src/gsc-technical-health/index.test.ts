@@ -2,27 +2,30 @@ import { describe, it, expect, vi } from "vitest";
 import { gscTechnicalHealthTask, toFindingsRows } from "./index.js";
 import type { GscUrlInspectionResult } from "../types.js";
 
+// Real phrases Google's URL Inspection API actually returns for
+// coverageState (confirmed against a live inspection result) - not the
+// ALL_CAPS enum-style strings the original code (wrongly) assumed.
 const sampleInspectionResults: GscUrlInspectionResult[] = [
   {
     inspectionUrl: "https://example.com/good-page",
     verdict: "PASS",
-    coverageState: "URL_IS_ON_GOOGLE",
+    coverageState: "Submitted and indexed",
   },
   {
     inspectionUrl: "https://example.com/broken-page",
     verdict: "FAIL",
-    coverageState: "NOT_FOUND_404",
+    coverageState: "Not found (404)",
     pageFetchState: "NOT_FOUND",
   },
   {
     inspectionUrl: "https://example.com/noindex-page",
     verdict: "NEUTRAL",
-    coverageState: "EXCLUDED_BY_NOINDEX",
+    coverageState: "Excluded by 'noindex' tag",
   },
 ];
 
 describe("toFindingsRows (pure)", () => {
-  it("filters out healthy URLs (PASS & URL_IS_ON_GOOGLE) and creates findings for issues", () => {
+  it("filters out healthy URLs (verdict PASS) and creates findings for issues", () => {
     const rows = toFindingsRows(sampleInspectionResults, {
       tenantId: "t1",
       taskId: "gsc-technical-health",
@@ -44,7 +47,7 @@ describe("toFindingsRows (pure)", () => {
       {
         inspectionUrl: "https://example.com/page-a",
         verdict: "PASS",
-        coverageState: "URL_IS_ON_GOOGLE",
+        coverageState: "Submitted and indexed",
         userCanonical: "https://example.com/page-a",
         googleCanonical: "https://example.com/page-canonical",
       },
@@ -83,7 +86,7 @@ describe("toFindingsRows (pure)", () => {
 
   it("returns empty array when no issues are present", () => {
     const healthy: GscUrlInspectionResult[] = [
-      { inspectionUrl: "https://example.com/", verdict: "PASS", coverageState: "URL_IS_ON_GOOGLE" },
+      { inspectionUrl: "https://example.com/", verdict: "PASS", coverageState: "Submitted and indexed" },
     ];
     expect(toFindingsRows(healthy, { tenantId: "t1", taskId: "gsc-technical-health", runId: "r1" })).toEqual([]);
   });
@@ -94,7 +97,7 @@ describe("gscTechnicalHealthTask.steps[0] (fetch)", () => {
     const inspectUrl = vi.fn().mockImplementation(async (_siteUrl, inspectionUrl) => ({
       inspectionUrl,
       verdict: "PASS",
-      coverageState: "URL_IS_ON_GOOGLE",
+      coverageState: "Submitted and indexed",
     }));
 
     const ctx = {
@@ -116,8 +119,8 @@ describe("gscTechnicalHealthTask.steps[0] (fetch)", () => {
     expect(inspectUrl).toHaveBeenNthCalledWith(2, "https://example.com/", "https://example.com/about");
     expect(result).toEqual({
       results: [
-        { inspectionUrl: "https://example.com/", verdict: "PASS", coverageState: "URL_IS_ON_GOOGLE" },
-        { inspectionUrl: "https://example.com/about", verdict: "PASS", coverageState: "URL_IS_ON_GOOGLE" },
+        { inspectionUrl: "https://example.com/", verdict: "PASS", coverageState: "Submitted and indexed" },
+        { inspectionUrl: "https://example.com/about", verdict: "PASS", coverageState: "Submitted and indexed" },
       ],
       runId: "run-1",
     });
@@ -154,7 +157,7 @@ describe("gscTechnicalHealthTask.steps[1] (write)", () => {
     };
 
     const result = await gscTechnicalHealthTask.steps[1]!.run(ctx as never, {
-      results: [{ inspectionUrl: "https://example.com/", verdict: "PASS", coverageState: "URL_IS_ON_GOOGLE" }],
+      results: [{ inspectionUrl: "https://example.com/", verdict: "PASS", coverageState: "Submitted and indexed" }],
       runId: "run-1",
     });
 

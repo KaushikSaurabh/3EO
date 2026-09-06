@@ -18,7 +18,18 @@ export interface FindingRow {
 
 /**
  * Pure function that turns raw GSC URL inspection results into candidate `findings` rows.
- * Healthy URLs (PASS verdict and URL_IS_ON_GOOGLE) yield no findings.
+ * Healthy URLs (PASS verdict) yield no findings.
+ *
+ * `coverageState` is free text mirroring Search Console's own Index Coverage
+ * report labels ("Submitted and indexed", "Excluded by 'noindex' tag", ...) -
+ * Google publishes no closed enum for it, and real values don't match the
+ * ALL_CAPS enum-style strings this code originally assumed ("URL_IS_ON_GOOGLE"
+ * etc.) - that exact-match/case-sensitive comparison was true for nearly
+ * every real inspection result, firing a spurious finding on almost every
+ * URL regardless of actual health. `verdict` (PASS/PARTIAL/FAIL/NEUTRAL) IS a
+ * real, documented enum - it's the reliable signal for whether a page is
+ * actually fine. coverageState is used below only for detail/best-effort
+ * sub-classification, never as the healthy/unhealthy trigger itself.
  */
 export function toFindingsRows(
   results: GscUrlInspectionResult[],
@@ -29,7 +40,6 @@ export function toFindingsRows(
   for (const res of results) {
     const isHealthy =
       res.verdict === "PASS" &&
-      res.coverageState === "URL_IS_ON_GOOGLE" &&
       (!res.userCanonical || !res.googleCanonical || res.userCanonical === res.googleCanonical) &&
       res.mobileUsabilityVerdict !== "FAIL";
 
@@ -37,20 +47,20 @@ export function toFindingsRows(
       continue;
     }
 
-    // 1. Coverage / Index Status Issue
-    if ((res.coverageState && res.coverageState !== "URL_IS_ON_GOOGLE") || res.verdict === "FAIL" || res.verdict === "NEUTRAL") {
+    // 1. Coverage / Index Status Issue - triggered by verdict, not by
+    // coverageState (see function comment for why).
+    if (res.verdict !== "PASS") {
       let findingType = "coverage_issue";
-      let severity = "warning";
+      let severity = res.verdict === "FAIL" ? "error" : "warning";
 
-      const cs = res.coverageState ?? "";
-      if (cs.includes("BLOCKED") || cs.includes("404") || cs.includes("5XX") || cs.includes("SERVER_ERROR") || cs.includes("SOFT_404")) {
+      // Best-effort sub-classification from real (case-varying, non-exhaustive
+      // - Google documents no closed list) Index Coverage phrases.
+      const cs = (res.coverageState ?? "").toLowerCase();
+      if (cs.includes("not found") || cs.includes("404") || cs.includes("server error") || cs.includes("5xx") || cs.includes("blocked")) {
         findingType = "crawl_error";
-      } else if (cs.includes("NOINDEX") || cs.includes("CANONICAL") || cs.includes("INDEX")) {
-        findingType = "indexing_issue";
-      }
-
-      if (cs.includes("5XX") || cs.includes("404") || cs.includes("BLOCKED") || res.verdict === "FAIL") {
         severity = "error";
+      } else if (cs.includes("noindex") || cs.includes("not indexed") || cs.includes("duplicate") || cs.includes("excluded") || cs.includes("canonical")) {
+        findingType = "indexing_issue";
       }
 
       findings.push({
