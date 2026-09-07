@@ -8,7 +8,7 @@ import { sql } from "kysely";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 describe("Local dev database integration test", () => {
-  const testPort = 25440;
+  const testPort = 25954;
   const testDataDir = path.join(__dirname, "..", `.tmp-dev-pg-test-${testPort}`);
   let devDbHandle: DevDbHandle | null = null;
 

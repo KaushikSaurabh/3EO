@@ -9,7 +9,7 @@ describe("Database schema & migrations against a real Postgres", () => {
   let testDb: TestDb;
 
   beforeAll(async () => {
-    testDb = await startTestDb(25437);
+    testDb = await startTestDb(25953);
   }, 180_000); // ponytail: concurrent embedded-postgres startup can starve one instance's
   // shared_buffers probe under contention (Windows); bump again or serialize
   // just the beforeAll init step if this still flakes at 180s.

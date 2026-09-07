@@ -7,9 +7,19 @@
 import { execFileSync } from "node:child_process";
 import net from "node:net";
 
-const TEST_PORTS = [25434, 25435, 25436, 25437, 25439, 25440, 25441];
-// 25438 is db:dev's persistent dev DB, deliberately excluded - killing it
-// would nuke a database Johnny may have running on purpose.
+// Renumbered 2026-09-07 off 25434-25441 - that range proved chronically
+// poisoned on this machine (beforeAll hangs at "selecting default
+// shared_buffers" even with zero orphan processes and clean temp dirs,
+// while a genuinely fresh port number starts in seconds every time; root
+// cause never pinned down, hypothesized as a stale named shared-memory
+// object tied to the specific port). 25950-25956 are fresh as of this
+// change - if this range gets poisoned too, renumber again rather than
+// re-fight the same symptom a third time.
+const TEST_PORTS = [25950, 25951, 25952, 25953, 25954, 25955, 25956];
+// 25438 was db:dev's persistent dev DB port under the old range,
+// deliberately excluded from this kill-list - killing it would nuke a
+// database Johnny may have running on purpose. (dev-db.integration.test.ts
+// uses its own throwaway port, now 25954, unrelated to the real dev DB.)
 
 function isFree(port) {
   return new Promise((resolve) => {
