@@ -33,7 +33,7 @@ describe("createDefaultRegistry", () => {
     return { selectFrom } as unknown as Kysely<Database>;
   };
 
-  it("registers all 12 tasks", () => {
+  it("registers all 13 tasks", () => {
     const keys = Object.keys(registry);
     expect(keys).toEqual([
       "gsc-health",
@@ -42,6 +42,7 @@ describe("createDefaultRegistry", () => {
       "ga4-analysis",
       "psi-cwv",
       "schema-validation",
+      "ai-discovery-files-audit",
       "sitemap-review",
       "image-alt-audit",
       "internal-linking-audit",
@@ -155,6 +156,22 @@ describe("createDefaultRegistry", () => {
     it("throws clear error when base_url property is missing", async () => {
       const trx = createMockTrx({});
       await expect(registry["schema-validation"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
+        /tenant test-tenant-id has no site base_url property configured/
+      );
+    });
+  });
+
+  describe("ai-discovery-files-audit", () => {
+    it("builds correct input from the real base URL, not the GSC identifier", async () => {
+      const trx = createMockTrx({ "site:base_url": { property_id: "https://example.com" } });
+      const input = await registry["ai-discovery-files-audit"]!.prepareInput(trx, tenantId, runId) as any;
+      expect(input.baseUrl).toBe("https://example.com");
+      expect(input.runId).toBe(runId);
+    });
+
+    it("throws clear error when base_url property is missing", async () => {
+      const trx = createMockTrx({});
+      await expect(registry["ai-discovery-files-audit"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
         /tenant test-tenant-id has no site base_url property configured/
       );
     });

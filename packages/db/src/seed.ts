@@ -97,7 +97,9 @@ export async function runSeed(
         })
         .execute();
 
-      // 3. Ensure all 11 tasks exist in tasks table
+      // 3. Ensure all 13 tasks exist in tasks table (comment previously said
+      // "11" and was already stale before this addition - never updated when
+      // blog-post-draft became the 12th; fixed now while touching this list.
       const allTasks = [
         { task_id: "gsc-health", tracker_id: "TSK-018", tier: "A" as const, pillar: "SEO" as const, cadence: "daily" as const },
         { task_id: "gsc-technical-health", tracker_id: "TSK-002", tier: "A" as const, pillar: "SEO" as const, cadence: "daily" as const },
@@ -105,6 +107,10 @@ export async function runSeed(
         { task_id: "ga4-analysis", tracker_id: "TSK-019", tier: "A" as const, pillar: "SEO" as const, cadence: "daily" as const },
         { task_id: "psi-cwv", tracker_id: "TSK-021", tier: "A" as const, pillar: "SEO" as const, cadence: "daily" as const },
         { task_id: "schema-validation", tracker_id: "TSK-004", tier: "A" as const, pillar: "AEO" as const, cadence: "daily" as const },
+        // New scope beyond the original 29-task tracker, added 2026-09-07 per
+        // the real Manuworks deploy-ready file-suite reference (see project
+        // memory) - TSK-030 is the next free tracker id (highest prior: 024).
+        { task_id: "ai-discovery-files-audit", tracker_id: "TSK-030", tier: "A" as const, pillar: "AEO" as const, cadence: "daily" as const },
         { task_id: "sitemap-review", tracker_id: "TSK-009", tier: "A" as const, pillar: "SEO" as const, cadence: "daily" as const },
         { task_id: "image-alt-audit", tracker_id: "TSK-007", tier: "A" as const, pillar: "AEO" as const, cadence: "daily" as const },
         { task_id: "internal-linking-audit", tracker_id: "TSK-010", tier: "A" as const, pillar: "SEO" as const, cadence: "daily" as const },
