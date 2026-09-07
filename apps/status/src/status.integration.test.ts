@@ -9,8 +9,9 @@ describe("Status app integration tests", () => {
   let testDb: TestDb;
 
   beforeAll(async () => {
-    // Port 25439 as instructed to avoid port collision
-    testDb = await startTestDb(25439);
+    // Dedicated port to avoid collision with other suites' embedded-postgres
+    // instances - see scripts/kill-stray-test-pg.mjs for the full port map.
+    testDb = await startTestDb(25955);
   }, 180_000);
 
   afterAll(async () => {
@@ -211,16 +212,27 @@ describe("Status app integration tests", () => {
     try {
       const approveRes = await fetch(`${baseUrl}/artifacts/${artifact.id}/approve`, {
         method: "POST",
+        // fetch() follows redirects by default, which would transparently
+        // land on "/" and report ITS 200, not the approve route's own 302 -
+        // the exact mistake this test was written to catch. Same fix as the
+        // manual verification scripts used earlier this project.
+        redirect: "manual",
       });
       expect(approveRes.status).toBe(302);
       expect(approveRes.headers.get("location")).toBe("/");
 
-      // Verify DB update
-      const updatedArtifact = await testDb.db
-        .selectFrom("artifacts")
-        .where("id", "=", artifact.id)
-        .selectAll()
-        .executeTakeFirstOrThrow();
+      // Verify DB update - must go through withTenant() same as the approve
+      // route itself. A bare query here is exactly the mistake already
+      // caught once in this project's own throwaway verification scripts:
+      // post the 0005 RLS NULLIF fix, an unscoped query no longer crashes,
+      // it just correctly sees zero rows (tenant_id compares against NULL).
+      const updatedArtifact = await withTenant(testDb.db, tenant.id, (trx) =>
+        trx
+          .selectFrom("artifacts")
+          .where("id", "=", artifact.id)
+          .selectAll()
+          .executeTakeFirstOrThrow()
+      );
 
       expect(updatedArtifact.status).toBe("approved");
       expect(updatedArtifact.approved_at).not.toBeNull();

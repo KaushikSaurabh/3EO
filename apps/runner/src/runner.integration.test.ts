@@ -9,7 +9,7 @@ describe("runner advisory-lock concurrency integration test against real Postgre
   let testDb: TestDb;
 
   beforeAll(async () => {
-    testDb = await startTestDb(25435);
+    testDb = await startTestDb(25951);
   }, 180_000); // ponytail: concurrent embedded-postgres startup can starve one instance's
   // shared_buffers probe under contention (Windows); bump again or serialize
   // just the beforeAll init step if this still flakes at 180s.
