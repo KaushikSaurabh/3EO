@@ -10,9 +10,52 @@ import type { LlmClient, LlmDraftResult } from "@3eo/tasks";
 // a scavenger hunt. Current as of Phase 2 (2026-09).
 export const DEFAULT_MODEL = "claude-sonnet-5";
 
+type ProviderConfig = {
+  name: string;
+  defaultModel: string;
+  endpoint: string;
+  buildHeaders: (apiKey: string) => Record<string, string>;
+  buildBody: (model: string, prompt: string) => string;
+  extractText: (data: any) => string;
+};
+
+const PROVIDERS: Record<"anthropic" | "groq", ProviderConfig> = {
+  anthropic: {
+    name: "Anthropic",
+    defaultModel: DEFAULT_MODEL,
+    endpoint: "https://api.anthropic.com/v1/messages",
+    buildHeaders: (apiKey) => ({
+      "x-api-key": apiKey,
+      "anthropic-version": "2023-06-01",
+      "content-type": "application/json",
+    }),
+    buildBody: (model, prompt) => JSON.stringify({
+      model,
+      max_tokens: 4096,
+      messages: [{ role: "user", content: prompt }],
+    }),
+    extractText: (data) => data.content?.[0]?.text ?? "",
+  },
+  groq: {
+    name: "Groq",
+    defaultModel: "llama-3.3-70b-versatile",
+    endpoint: "https://api.groq.com/openai/v1/chat/completions",
+    buildHeaders: (apiKey) => ({
+      "Authorization": `Bearer ${apiKey}`,
+      "content-type": "application/json",
+    }),
+    buildBody: (model, prompt) => JSON.stringify({
+      model,
+      messages: [{ role: "user", content: prompt }],
+    }),
+    extractText: (data) => data.choices?.[0]?.message?.content ?? "",
+  }
+};
+
 export function createLlmClient(
   apiKey: string,
   options?: {
+    provider?: "anthropic" | "groq";
     model?: string;
     lintScriptPath?: string;
     pythonBin?: string;
@@ -21,7 +64,12 @@ export function createLlmClient(
     execFileFn?: typeof import("node:child_process").execFile;
   }
 ): LlmClient {
-  const model = options?.model ?? DEFAULT_MODEL;
+  const providerKey = options?.provider ?? "anthropic";
+  const provider = PROVIDERS[providerKey];
+  
+  // Keep the explicit DEFAULT_MODEL fallback specifically for anthropic if we change it dynamically, 
+  // though using provider.defaultModel handles it cleanly.
+  const model = options?.model ?? (providerKey === "anthropic" ? DEFAULT_MODEL : provider.defaultModel);
   // Use path.resolve to get absolute path from repo root if relative
   const lintScriptPath =
     options?.lintScriptPath ?? path.resolve(process.cwd(), "scripts/ai_tell_lint.py");
@@ -50,30 +98,21 @@ export function createLlmClient(
           currentPrompt += `\n\nPrevious attempt failed linting with the following output. Please fix these issues:\n${lastLintOutput}`;
         }
 
-        const res = await fetchFn("https://api.anthropic.com/v1/messages", {
+        const res = await fetchFn(provider.endpoint, {
           method: "POST",
-          headers: {
-            "x-api-key": apiKey,
-            "anthropic-version": "2023-06-01",
-            "content-type": "application/json",
-          },
-          body: JSON.stringify({
-            model,
-            max_tokens: 4096,
-            messages: [{ role: "user", content: currentPrompt }],
-          }),
+          headers: provider.buildHeaders(apiKey),
+          body: provider.buildBody(model, currentPrompt),
         });
 
         if (!res.ok) {
           const errText = await res.text().catch(() => "");
           throw new Error(
-            `Anthropic API failed (${res.status}): ${errText}`
+            `${provider.name} API failed (${res.status}): ${errText}`
           );
         }
 
         const data = await (res.json() as Promise<any>);
-        // Claude Messages API response shape: content is an array of blocks.
-        const contentText = data.content?.[0]?.text ?? "";
+        const contentText = provider.extractText(data);
         lastContent = contentText;
 
         const tmpFilePath = path.join(
