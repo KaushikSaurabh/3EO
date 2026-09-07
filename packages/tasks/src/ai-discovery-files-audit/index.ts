@@ -1,0 +1,149 @@
+import type { StepContext, TaskModule } from "../types.js";
+
+export interface AiDiscoveryFilesAuditInput {
+  baseUrl: string;
+  runId: string;
+}
+
+export const AI_DISCOVERY_FILES = [
+  "/llms.txt",
+  "/llms-full.txt",
+  "/llms.html",
+  "/identity.json",
+  "/ai-agents.json",
+  "/AGENTS.md",
+  "/brand.txt",
+  "/faq-ai.txt",
+  "/pricing.md",
+  "/services.md",
+  "/.well-known/ai.txt",
+  "/.well-known/ai.json",
+  "/.well-known/security.txt",
+  "/ai/summary.json",
+  "/ai/faq.json",
+  "/ai/service.json",
+];
+
+export type CheckStatus = "present" | "missing" | "malformed_json" | "fetch_failed";
+
+export interface FileCheckResult {
+  path: string;
+  url: string;
+  status: CheckStatus;
+}
+
+export const aiDiscoveryFilesAuditTask: TaskModule = {
+  taskId: "ai-discovery-files-audit",
+  steps: [
+    {
+      name: "fetch",
+      run: async (ctx: StepContext, input: AiDiscoveryFilesAuditInput) => {
+        const baseUrl = input.baseUrl.endsWith("/") ? input.baseUrl.slice(0, -1) : input.baseUrl;
+        const results: FileCheckResult[] = [];
+
+        for (const path of AI_DISCOVERY_FILES) {
+          const url = `${baseUrl}${path}`;
+          try {
+            const res = await fetch(url);
+            if (!res.ok) {
+              results.push({ path, url, status: "missing" });
+            } else {
+              if (path.endsWith(".json")) {
+                const text = await res.text();
+                try {
+                  JSON.parse(text);
+                  results.push({ path, url, status: "present" });
+                } catch (e) {
+                  results.push({ path, url, status: "malformed_json" });
+                }
+              } else {
+                results.push({ path, url, status: "present" });
+              }
+            }
+          } catch (err: unknown) {
+            ctx.logger.warn("ai-discovery-files-audit: failed to fetch file", {
+              url,
+              error: String(err),
+            });
+            results.push({ path, url, status: "fetch_failed" });
+          }
+        }
+
+        return {
+          baseUrl,
+          runId: input.runId,
+          results,
+        };
+      },
+    },
+    {
+      name: "write",
+      run: async (
+        ctx: StepContext,
+        input: {
+          baseUrl: string;
+          runId: string;
+          results: FileCheckResult[];
+        }
+      ) => {
+        const findingsToInsert = [];
+        let hasFetchFailed = false;
+
+        for (const result of input.results) {
+          if (result.status === "missing") {
+            findingsToInsert.push({
+              tenant_id: ctx.tenantId,
+              task_id: "ai-discovery-files-audit",
+              run_id: input.runId,
+              finding_type: "ai_discovery_file_missing",
+              severity: "warning",
+              entity_url: result.url,
+              detail: { message: `AI discovery file is missing: ${result.path}` },
+            });
+          } else if (result.status === "malformed_json") {
+            findingsToInsert.push({
+              tenant_id: ctx.tenantId,
+              task_id: "ai-discovery-files-audit",
+              run_id: input.runId,
+              finding_type: "ai_discovery_file_malformed",
+              severity: "error",
+              entity_url: result.url,
+              detail: { message: `AI discovery JSON file is malformed: ${result.path}` },
+            });
+          } else if (result.status === "fetch_failed") {
+            hasFetchFailed = true;
+          }
+        }
+
+        if (hasFetchFailed) {
+          const failedPaths = input.results.filter(r => r.status === "fetch_failed").map(r => r.path);
+          findingsToInsert.push({
+            tenant_id: ctx.tenantId,
+            task_id: "ai-discovery-files-audit",
+            run_id: input.runId,
+            finding_type: "fetch_failed",
+            severity: "error",
+            entity_url: input.baseUrl,
+            detail: { message: `Could not fetch some AI discovery files - audit incomplete for this run (${failedPaths.join(", ")})` },
+          });
+        }
+
+        if (findingsToInsert.length === 0) {
+          ctx.logger.info("ai-discovery-files-audit: no findings recorded (all files present and valid)", {
+            baseUrl: input.baseUrl,
+          });
+          return { findingsCount: 0 };
+        }
+
+        await ctx.db.insertInto("findings").values(findingsToInsert.map((f) => ({ ...f, detail: JSON.stringify(f.detail) }))).execute();
+
+        ctx.logger.info("ai-discovery-files-audit: recorded findings", {
+          count: findingsToInsert.length,
+          baseUrl: input.baseUrl,
+        });
+
+        return { findingsCount: findingsToInsert.length };
+      },
+    },
+  ],
+};

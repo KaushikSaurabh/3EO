@@ -8,6 +8,7 @@ import {
   ga4AnalysisTask,
   psiCwvTask,
   schemaValidationTask,
+  aiDiscoveryFilesAuditTask,
   sitemapReviewTask,
   imageAltAuditTask,
   internalLinkingAuditTask,
@@ -194,6 +195,16 @@ export function createDefaultRegistry(): TaskRegistry {
         const baseUrl = await requireBaseUrl(trx, tenantId, "schema-validation");
         return {
           urls: [baseUrl],
+          runId,
+        };
+      },
+    },
+    "ai-discovery-files-audit": {
+      module: aiDiscoveryFilesAuditTask,
+      prepareInput: async (trx, tenantId, runId) => {
+        const baseUrl = await requireBaseUrl(trx, tenantId, "ai-discovery-files-audit");
+        return {
+          baseUrl,
           runId,
         };
       },
