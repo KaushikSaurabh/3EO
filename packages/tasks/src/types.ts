@@ -149,6 +149,55 @@ export interface LlmClient {
   draftWithLintGate(prompt: string, maxAttempts?: number): Promise<LlmDraftResult>;
 }
 
+export interface SerpResult {
+  rankGroup: number;
+  rankAbsolute: number;
+  domain: string;
+  title: string;
+  url: string;
+  description: string;
+}
+
+export interface BacklinksSummary {
+  rank: number;
+  backlinks: number;
+  backlinksSpamScore: number;
+  referringDomains: number;
+}
+
+export interface KeywordVolume {
+  keyword: string;
+  searchVolume: number;
+  competition: string;
+  cpc: number;
+}
+
+/**
+ * DataForSEO client. Standard-queue SERP is a two-call async flow
+ * (postSerpTask -> poll isSerpTaskReady -> getSerpResult) - deliberately no
+ * polling/waiting logic inside these methods, since no task-module
+ * step-runner convention for a multi-minute wait exists yet. Backlinks and
+ * keyword-volume are Live-only (no Standard/async option exists for those
+ * endpoints). Every method returns the real per-call `costUsd` DataForSEO's
+ * own response reports, for usage_ledger (PRD.md §2) - never estimated.
+ */
+export interface DataforseoClient {
+  postSerpTask(
+    keyword: string,
+    locationCode: number,
+    languageCode: string
+  ): Promise<{ data: string; costUsd: number }>;
+  isSerpTaskReady(taskId: string): Promise<{ data: boolean; costUsd: number }>;
+  getSerpResult(taskId: string): Promise<{ data: SerpResult[]; costUsd: number }>;
+  fetchBacklinksSummary(target: string): Promise<{ data: BacklinksSummary; costUsd: number }>;
+  fetchBulkSpamScores(targets: string[]): Promise<{ data: Record<string, number>; costUsd: number }>;
+  fetchKeywordSearchVolume(
+    keywords: string[],
+    locationCode: number,
+    languageCode: string
+  ): Promise<{ data: KeywordVolume[]; costUsd: number }>;
+}
+
 export interface StepContext {
   tenantId: string;
   db: Kysely<Database>;
@@ -162,6 +211,7 @@ export interface StepContext {
     crawler?: CrawlerClient;
     htmlFetcher?: HtmlFetcher;
     llm?: LlmClient;
+    dataforseo?: DataforseoClient;
   };
 }
 
