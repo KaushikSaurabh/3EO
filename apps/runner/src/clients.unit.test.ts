@@ -26,6 +26,24 @@ describe("buildClients", () => {
     expect(clients.ga4).toBeUndefined();
     expect(clients.psi).toBeUndefined();
     expect(clients.crux).toBeUndefined();
+    expect(clients.dataforseo).toBeUndefined();
+  });
+
+  it("constructs dataforseo client when DATAFORSEO_LOGIN and DATAFORSEO_PASSWORD are present", () => {
+    const clients = buildClients({
+      DATAFORSEO_LOGIN: "test-login",
+      DATAFORSEO_PASSWORD: "test-password"
+    });
+
+    expect(clients.dataforseo).toBeDefined();
+  });
+
+  it("leaves dataforseo undefined when only one of login/password is set", () => {
+    const clients = buildClients({
+      DATAFORSEO_LOGIN: "test-login"
+    });
+
+    expect(clients.dataforseo).toBeUndefined();
   });
 
   it("constructs psi and crux client when PSI_API_KEY is present", () => {
