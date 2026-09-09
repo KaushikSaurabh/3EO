@@ -18,16 +18,19 @@ type ProviderConfig = {
   // where the endpoint is constant and model only appears in the body.
   endpoint: (model: string) => string;
   buildHeaders: (apiKey: string) => Record<string, string>;
-  // Most providers authenticate via a header (see buildHeaders). Gemini
-  // authenticates via a `?key=` query param instead - set this instead of
-  // (or in addition to) buildHeaders for that shape, applied to the final
-  // URL after endpoint(model) is resolved.
+  // Last resort only - a query-string secret lands in server/proxy access
+  // logs and referrer headers far more readily than a header does (a real
+  // security-review finding, not a hypothetical - Gemini was wired this
+  // way briefly before switching to its own x-goog-api-key header). Check
+  // for a header-based alternative first; every provider in this map uses
+  // one as of 2026-09, so this hook is currently unused but kept for a
+  // future provider that genuinely has no header option.
   buildAuthedUrl?: (url: string, apiKey: string) => string;
   buildBody: (model: string, prompt: string) => string;
   extractText: (data: any) => string;
 };
 
-const PROVIDERS: Record<"anthropic" | "groq", ProviderConfig> = {
+const PROVIDERS: Record<"anthropic" | "groq" | "openai" | "gemini", ProviderConfig> = {
   anthropic: {
     name: "Anthropic",
     defaultModel: DEFAULT_MODEL,
@@ -57,13 +60,45 @@ const PROVIDERS: Record<"anthropic" | "groq", ProviderConfig> = {
       messages: [{ role: "user", content: prompt }],
     }),
     extractText: (data) => data.choices?.[0]?.message?.content ?? "",
+  },
+  openai: {
+    name: "OpenAI",
+    defaultModel: "gpt-6-astra",
+    endpoint: () => "https://api.openai.com/v1/chat/completions",
+    buildHeaders: (apiKey) => ({
+      "Authorization": `Bearer ${apiKey}`,
+      "content-type": "application/json",
+    }),
+    buildBody: (model, prompt) => JSON.stringify({
+      model,
+      messages: [{ role: "user", content: prompt }],
+    }),
+    extractText: (data) => data.choices?.[0]?.message?.content ?? "",
+  },
+  gemini: {
+    name: "Gemini",
+    defaultModel: "gemini-3.8-flash",
+    endpoint: (model) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    // Header auth (x-goog-api-key), not the ?key= query-string form - a
+    // query-string secret ends up in server/proxy access logs and referrer
+    // headers far more readily than a header does. Confirmed current and
+    // preferred in Google's own docs (ai.google.dev/gemini-api/docs/api-key) -
+    // their curl examples don't show ?key= at all anymore.
+    buildHeaders: (apiKey) => ({
+      "x-goog-api-key": apiKey,
+      "content-type": "application/json",
+    }),
+    buildBody: (_model, prompt) => JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+    }),
+    extractText: (data) => data.candidates?.[0]?.content?.parts?.[0]?.text ?? "",
   }
 };
 
 export function createLlmClient(
   apiKey: string,
   options?: {
-    provider?: "anthropic" | "groq";
+    provider?: "anthropic" | "groq" | "openai" | "gemini";
     model?: string;
     lintScriptPath?: string;
     pythonBin?: string;
