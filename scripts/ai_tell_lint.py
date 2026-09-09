@@ -137,7 +137,8 @@ def lint(path):
     order = {'HIGH':0,'MED':1,'LOW':2,'ok':3}
     findings.sort(key=lambda f: order[f[0]])
     print(f"\n=== AI-tell lint: {path} ===")
-    print(f"{len(sents)} sentences, mean {round(statistics.mean(lens),1)}w\n")
+    mean_w = round(statistics.mean(lens), 1) if lens else 0
+    print(f"{len(sents)} sentences, mean {mean_w}w\n")
     for sev, msg in findings:
         tag = {'HIGH':'[!]','MED':'[.]','LOW':'[ ]','ok':' ok'}[sev]
         print(f"  {tag} {msg}")

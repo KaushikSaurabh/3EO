@@ -49,7 +49,15 @@ const PROVIDERS: Record<"anthropic" | "groq" | "openai" | "gemini", ProviderConf
   },
   groq: {
     name: "Groq",
-    defaultModel: "llama-3.3-70b-versatile",
+    // llama-3.3-70b-versatile is gone from Groq's real model list as of
+    // 2026-09-09 (confirmed live via GET /openai/v1/models against a real
+    // account, not docs - a genuine 404 model_not_found surfaced this, not
+    // a guess). openai/gpt-oss-120b is the closest current match to the
+    // original "quality over raw speed" intent - a plain chat-completions
+    // model (same extraction/response shape as every other provider here),
+    // not groq/compound, which does its own internal tool-calling and may
+    // not return a plain choices[0].message.content string.
+    defaultModel: "openai/gpt-oss-120b",
     endpoint: () => "https://api.groq.com/openai/v1/chat/completions",
     buildHeaders: (apiKey) => ({
       "Authorization": `Bearer ${apiKey}`,
