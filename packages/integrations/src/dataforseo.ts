@@ -1,0 +1,115 @@
+import { RateLimiter } from "./rate-limiter.js";
+import type { DataforseoClient, SerpResult, BacklinksSummary, KeywordVolume } from "@3eo/tasks";
+
+export function createDataforseoClient(
+  login: string,
+  password: string,
+  limiter: RateLimiter = new RateLimiter(1, 1),
+  fetchFn: typeof fetch = globalThis.fetch,
+  // ponytail: sandbox hook — DataForSEO's sandbox.dataforseo.com mirrors
+  // every endpoint used here 1:1 (same creds, same response shape, dummy
+  // data, free/unbilled) - point baseUrl there for a real integration test
+  // instead of a mocked fetch. Upgrade to an env-driven default in
+  // clients.ts if/when that wiring lands.
+  baseUrl: string = "https://api.dataforseo.com/v3"
+): DataforseoClient {
+  const authHeader = `Basic ${Buffer.from(`${login}:${password}`).toString("base64")}`;
+
+  async function makeRequest<T>(method: "GET" | "POST", endpoint: string, body?: unknown): Promise<{ data: T, costUsd: number }> {
+    await limiter.acquire();
+    const res = await fetchFn(`${baseUrl}${endpoint}`, {
+      method,
+      headers: {
+        "Authorization": authHeader,
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new Error(`DataForSEO API failed at ${endpoint} (${res.status}): ${errText}`);
+    }
+
+    const json = await res.json();
+    return { data: json, costUsd: json.tasks?.[0]?.cost || 0 };
+  }
+
+  return {
+    async postSerpTask(keyword: string, locationCode: number, languageCode: string) {
+      const result = await makeRequest<any>("POST", "/serp/google/organic/task_post", [{ keyword, location_code: locationCode, language_code: languageCode }]);
+      return {
+        data: result.data.tasks[0].id,
+        costUsd: result.costUsd
+      };
+    },
+    // Caller polls isSerpTaskReady on its own schedule. No waiting/polling here.
+    async isSerpTaskReady(taskId: string) {
+      const result = await makeRequest<any>("GET", "/serp/google/tasks_ready");
+      let isReady = false;
+      if (result.data.tasks) {
+        for (const task of result.data.tasks) {
+          if (task.result) {
+            for (const res of task.result) {
+              if (res.id === taskId) {
+                isReady = true;
+                break;
+              }
+            }
+          }
+        }
+      }
+      return {
+        data: isReady,
+        costUsd: result.costUsd
+      };
+    },
+    // Caller fetches results on its own schedule. No waiting/polling here.
+    async getSerpResult(taskId: string) {
+      const result = await makeRequest<any>("GET", `/serp/google/organic/task_get/advanced/${taskId}`);
+      const items = result.data.tasks[0].result[0].items || [];
+      const data: SerpResult[] = items
+        .filter((item: any) => item.type === "organic")
+        .map((item: any) => ({
+          rankGroup: item.rank_group,
+          rankAbsolute: item.rank_absolute,
+          domain: item.domain,
+          title: item.title,
+          url: item.url,
+          description: item.description,
+        }));
+      return { data, costUsd: result.costUsd };
+    },
+    async fetchBacklinksSummary(target: string) {
+      const result = await makeRequest<any>("POST", "/backlinks/summary/live", [{ target }]);
+      const resData = result.data.tasks[0].result[0] || {};
+      const data: BacklinksSummary = {
+        rank: resData.rank,
+        backlinks: resData.backlinks,
+        backlinksSpamScore: resData.backlinks_spam_score,
+        referringDomains: resData.referring_domains,
+      };
+      return { data, costUsd: result.costUsd };
+    },
+    async fetchBulkSpamScores(targets: string[]) {
+      const result = await makeRequest<any>("POST", "/backlinks/bulk_spam_score/live", [{ targets }]);
+      const items = result.data.tasks[0].result[0].items || [];
+      const data: Record<string, number> = {};
+      for (const item of items) {
+        data[item.target] = item.spam_score;
+      }
+      return { data, costUsd: result.costUsd };
+    },
+    async fetchKeywordSearchVolume(keywords: string[], locationCode: number, languageCode: string) {
+      const result = await makeRequest<any>("POST", "/keywords_data/google_ads/search_volume/live", [{ keywords, location_code: locationCode, language_code: languageCode }]);
+      const items = result.data.tasks[0].result || [];
+      const data: KeywordVolume[] = items.map((item: any) => ({
+        keyword: item.keyword,
+        searchVolume: item.search_volume,
+        competition: item.competition,
+        cpc: item.cpc,
+      }));
+      return { data, costUsd: result.costUsd };
+    }
+  };
+}
