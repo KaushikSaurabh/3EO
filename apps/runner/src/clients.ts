@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createGscClient, createGa4Client, createPsiClient, createCruxClient, createCrawlerClient, createLlmClient, createDataforseoClient } from "@3eo/integrations";
-import type { StepContext, Logger } from "@3eo/tasks";
+import { createGscClient, createGa4Client, createPsiClient, createCruxClient, createCrawlerClient, createLlmClient, createDataforseoClient, createLlmRouter } from "@3eo/integrations";
+import type { LlmRouterEntry } from "@3eo/integrations";
+import type { StepContext, Logger, LlmClient } from "@3eo/tasks";
 
 export function buildClients(env = process.env, logger?: Logger): StepContext["clients"] {
   const clients: StepContext["clients"] = {};
@@ -66,14 +67,51 @@ export function buildClients(env = process.env, logger?: Logger): StepContext["c
     missing.push("psi/crux not configured - set PSI_API_KEY");
   }
 
-  // 4. LLM (Anthropic API key) - Tier B only, so missing is expected and
-  // quiet (info, not warn) until a tenant actually schedules a Tier B task.
-  const anthropicKey = env.ANTHROPIC_API_KEY;
-  if (anthropicKey) {
-    clients.llm = createLlmClient(anthropicKey);
-    ready.push("llm");
+  // 4. LLM (multi-provider router) - Tier B only, so zero configured is
+  // expected and quiet until a tenant schedules a Tier B task. Every
+  // detected provider becomes one entry in a priority-ordered router
+  // (createLlmRouter, packages/integrations/src/llm-router.ts) - a
+  // provider-level failure (network/auth/5xx) on the primary falls through
+  // to the next rather than failing the draft outright. A single
+  // configured provider skips the router wrapper entirely.
+  //
+  // LLM_PROVIDER_ORDER overrides the default priority (comma-separated,
+  // e.g. "groq,anthropic") - default is quality-first (anthropic), then
+  // cost/speed fallback (groq). LLM_ROUTER_POLICY=rotate round-robins
+  // across configured providers per call instead of always trying the same
+  // one first (default: fixed priority order).
+  // LLM_MODEL_<PROVIDER> (e.g. LLM_MODEL_ANTHROPIC, LLM_MODEL_GROQ)
+  // overrides that provider's model; unset uses createLlmClient's default.
+  //
+  // openai/google slot into llmProviderBuilders below once their
+  // ProviderConfig entries land in llm.ts's PROVIDERS map (assigned to
+  // Jules, 2026-09-09) - same shape, one more builder entry each, nothing
+  // else here changes.
+  const llmProviderBuilders: Record<string, () => LlmClient | undefined> = {
+    anthropic: () => {
+      const key = env.ANTHROPIC_API_KEY;
+      return key ? createLlmClient(key, { provider: "anthropic", model: env.LLM_MODEL_ANTHROPIC }) : undefined;
+    },
+    groq: () => {
+      const key = env.GROQ_API_KEY;
+      return key ? createLlmClient(key, { provider: "groq", model: env.LLM_MODEL_GROQ }) : undefined;
+    },
+  };
+  const providerOrder = (env.LLM_PROVIDER_ORDER ?? "anthropic,groq")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const llmEntries: LlmRouterEntry[] = [];
+  for (const name of providerOrder) {
+    const client = llmProviderBuilders[name]?.();
+    if (client) llmEntries.push({ name, client });
+  }
+  if (llmEntries.length > 0) {
+    const policy = env.LLM_ROUTER_POLICY === "rotate" ? "rotate" : "fixed";
+    clients.llm = llmEntries.length === 1 ? llmEntries[0].client : createLlmRouter(llmEntries, policy);
+    ready.push(`llm(${llmEntries.map((e) => e.name).join("+")})`);
   } else {
-    missing.push("llm not configured - set ANTHROPIC_API_KEY");
+    missing.push("llm not configured - set ANTHROPIC_API_KEY and/or GROQ_API_KEY");
   }
 
   // 5. DataForSEO (login + password, Basic auth) - Tier C only, so missing

@@ -5,4 +5,5 @@ export * from "./psi.js";
 export * from "./crux.js";
 export * from "./crawler.js";
 export * from "./llm.js";
+export * from "./llm-router.js";
 export * from "./dataforseo.js";

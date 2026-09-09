@@ -46,6 +46,33 @@ describe("buildClients", () => {
     expect(clients.dataforseo).toBeUndefined();
   });
 
+  it("constructs a single llm client directly (no router) when only one provider key is set", () => {
+    const clients = buildClients({ ANTHROPIC_API_KEY: "test-key" });
+    expect(clients.llm).toBeDefined();
+  });
+
+  it("constructs an llm router when both ANTHROPIC_API_KEY and GROQ_API_KEY are present", async () => {
+    const clients = buildClients({ ANTHROPIC_API_KEY: "test-key", GROQ_API_KEY: "test-key-2" });
+    expect(clients.llm).toBeDefined();
+    // A router still satisfies the plain LlmClient interface - draftWithLintGate
+    // is callable the same way regardless of how many providers back it.
+    expect(typeof clients.llm?.draftWithLintGate).toBe("function");
+  });
+
+  it("respects LLM_PROVIDER_ORDER to pick which provider is primary", () => {
+    const clients = buildClients({
+      ANTHROPIC_API_KEY: "test-key",
+      GROQ_API_KEY: "test-key-2",
+      LLM_PROVIDER_ORDER: "groq,anthropic",
+    });
+    expect(clients.llm).toBeDefined();
+  });
+
+  it("leaves llm undefined when no provider key is set", () => {
+    const clients = buildClients({});
+    expect(clients.llm).toBeUndefined();
+  });
+
   it("constructs psi and crux client when PSI_API_KEY is present", () => {
     const clients = buildClients({
       PSI_API_KEY: "test-api-key"

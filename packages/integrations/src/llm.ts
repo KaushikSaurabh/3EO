@@ -13,8 +13,16 @@ export const DEFAULT_MODEL = "claude-sonnet-5";
 type ProviderConfig = {
   name: string;
   defaultModel: string;
-  endpoint: string;
+  // A function, not a fixed string - Gemini embeds the model id in the URL
+  // path itself (models/{model}:generateContent), unlike Anthropic/Groq
+  // where the endpoint is constant and model only appears in the body.
+  endpoint: (model: string) => string;
   buildHeaders: (apiKey: string) => Record<string, string>;
+  // Most providers authenticate via a header (see buildHeaders). Gemini
+  // authenticates via a `?key=` query param instead - set this instead of
+  // (or in addition to) buildHeaders for that shape, applied to the final
+  // URL after endpoint(model) is resolved.
+  buildAuthedUrl?: (url: string, apiKey: string) => string;
   buildBody: (model: string, prompt: string) => string;
   extractText: (data: any) => string;
 };
@@ -23,7 +31,7 @@ const PROVIDERS: Record<"anthropic" | "groq", ProviderConfig> = {
   anthropic: {
     name: "Anthropic",
     defaultModel: DEFAULT_MODEL,
-    endpoint: "https://api.anthropic.com/v1/messages",
+    endpoint: () => "https://api.anthropic.com/v1/messages",
     buildHeaders: (apiKey) => ({
       "x-api-key": apiKey,
       "anthropic-version": "2023-06-01",
@@ -39,7 +47,7 @@ const PROVIDERS: Record<"anthropic" | "groq", ProviderConfig> = {
   groq: {
     name: "Groq",
     defaultModel: "llama-3.3-70b-versatile",
-    endpoint: "https://api.groq.com/openai/v1/chat/completions",
+    endpoint: () => "https://api.groq.com/openai/v1/chat/completions",
     buildHeaders: (apiKey) => ({
       "Authorization": `Bearer ${apiKey}`,
       "content-type": "application/json",
@@ -98,7 +106,11 @@ export function createLlmClient(
           currentPrompt += `\n\nPrevious attempt failed linting with the following output. Please fix these issues:\n${lastLintOutput}`;
         }
 
-        const res = await fetchFn(provider.endpoint, {
+        const resolvedUrl = provider.endpoint(model);
+        const url = provider.buildAuthedUrl
+          ? provider.buildAuthedUrl(resolvedUrl, apiKey)
+          : resolvedUrl;
+        const res = await fetchFn(url, {
           method: "POST",
           headers: provider.buildHeaders(apiKey),
           body: provider.buildBody(model, currentPrompt),
