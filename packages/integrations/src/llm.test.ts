@@ -227,8 +227,14 @@ describe("LlmClient - Gemini provider", () => {
     const fetchCall = mockFetch.mock.calls[0];
     const url = fetchCall[0];
     const options = fetchCall[1];
-    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=fake-key");
+    // Header auth (x-goog-api-key), not a ?key= query param - a query-string
+    // secret lands in server/proxy access logs far more readily than a
+    // header does. Assert the key is NOT in the URL as well as IS in the
+    // header, so a regression back to the query-string form fails loudly.
+    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent");
+    expect(url).not.toContain("fake-key");
     expect(options.headers).toEqual({
+      "x-goog-api-key": "fake-key",
       "content-type": "application/json",
     });
     expect(options.headers.Authorization).toBeUndefined();
