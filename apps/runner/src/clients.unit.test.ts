@@ -46,6 +46,24 @@ describe("buildClients", () => {
     expect(clients.dataforseo).toBeUndefined();
   });
 
+  it("constructs openai and gemini llm clients when their keys are present", () => {
+    const openaiOnly = buildClients({ OPENAI_API_KEY: "test-key" });
+    expect(openaiOnly.llm).toBeDefined();
+
+    const geminiOnly = buildClients({ GEMINI_API_KEY: "test-key" });
+    expect(geminiOnly.llm).toBeDefined();
+  });
+
+  it("builds a 4-way router when all four llm provider keys are present", () => {
+    const clients = buildClients({
+      ANTHROPIC_API_KEY: "k1",
+      GROQ_API_KEY: "k2",
+      OPENAI_API_KEY: "k3",
+      GEMINI_API_KEY: "k4",
+    });
+    expect(clients.llm).toBeDefined();
+  });
+
   it("constructs a single llm client directly (no router) when only one provider key is set", () => {
     const clients = buildClients({ ANTHROPIC_API_KEY: "test-key" });
     expect(clients.llm).toBeDefined();

@@ -77,16 +77,12 @@ export function buildClients(env = process.env, logger?: Logger): StepContext["c
   //
   // LLM_PROVIDER_ORDER overrides the default priority (comma-separated,
   // e.g. "groq,anthropic") - default is quality-first (anthropic), then
-  // cost/speed fallback (groq). LLM_ROUTER_POLICY=rotate round-robins
-  // across configured providers per call instead of always trying the same
-  // one first (default: fixed priority order).
-  // LLM_MODEL_<PROVIDER> (e.g. LLM_MODEL_ANTHROPIC, LLM_MODEL_GROQ)
-  // overrides that provider's model; unset uses createLlmClient's default.
-  //
-  // openai/google slot into llmProviderBuilders below once their
-  // ProviderConfig entries land in llm.ts's PROVIDERS map (assigned to
-  // Jules, 2026-09-09) - same shape, one more builder entry each, nothing
-  // else here changes.
+  // cost/speed fallback (groq, openai, gemini in that order). LLM_ROUTER_
+  // POLICY=rotate round-robins across configured providers per call
+  // instead of always trying the same one first (default: fixed priority
+  // order). LLM_MODEL_<PROVIDER> (e.g. LLM_MODEL_ANTHROPIC, LLM_MODEL_GROQ,
+  // LLM_MODEL_OPENAI, LLM_MODEL_GEMINI) overrides that provider's model;
+  // unset uses createLlmClient's default.
   const llmProviderBuilders: Record<string, () => LlmClient | undefined> = {
     anthropic: () => {
       const key = env.ANTHROPIC_API_KEY;
@@ -96,8 +92,16 @@ export function buildClients(env = process.env, logger?: Logger): StepContext["c
       const key = env.GROQ_API_KEY;
       return key ? createLlmClient(key, { provider: "groq", model: env.LLM_MODEL_GROQ }) : undefined;
     },
+    openai: () => {
+      const key = env.OPENAI_API_KEY;
+      return key ? createLlmClient(key, { provider: "openai", model: env.LLM_MODEL_OPENAI }) : undefined;
+    },
+    gemini: () => {
+      const key = env.GEMINI_API_KEY;
+      return key ? createLlmClient(key, { provider: "gemini", model: env.LLM_MODEL_GEMINI }) : undefined;
+    },
   };
-  const providerOrder = (env.LLM_PROVIDER_ORDER ?? "anthropic,groq")
+  const providerOrder = (env.LLM_PROVIDER_ORDER ?? "anthropic,groq,openai,gemini")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
@@ -111,7 +115,7 @@ export function buildClients(env = process.env, logger?: Logger): StepContext["c
     clients.llm = llmEntries.length === 1 ? llmEntries[0].client : createLlmRouter(llmEntries, policy);
     ready.push(`llm(${llmEntries.map((e) => e.name).join("+")})`);
   } else {
-    missing.push("llm not configured - set ANTHROPIC_API_KEY and/or GROQ_API_KEY");
+    missing.push("llm not configured - set ANTHROPIC_API_KEY, GROQ_API_KEY, OPENAI_API_KEY, and/or GEMINI_API_KEY");
   }
 
   // 5. DataForSEO (login + password, Basic auth) - Tier C only, so missing
