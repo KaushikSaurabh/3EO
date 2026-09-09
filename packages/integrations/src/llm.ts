@@ -27,7 +27,7 @@ type ProviderConfig = {
   extractText: (data: any) => string;
 };
 
-const PROVIDERS: Record<"anthropic" | "groq", ProviderConfig> = {
+const PROVIDERS: Record<"anthropic" | "groq" | "openai" | "gemini", ProviderConfig> = {
   anthropic: {
     name: "Anthropic",
     defaultModel: DEFAULT_MODEL,
@@ -57,13 +57,40 @@ const PROVIDERS: Record<"anthropic" | "groq", ProviderConfig> = {
       messages: [{ role: "user", content: prompt }],
     }),
     extractText: (data) => data.choices?.[0]?.message?.content ?? "",
+  },
+  openai: {
+    name: "OpenAI",
+    defaultModel: "gpt-6-astra",
+    endpoint: () => "https://api.openai.com/v1/chat/completions",
+    buildHeaders: (apiKey) => ({
+      "Authorization": `Bearer ${apiKey}`,
+      "content-type": "application/json",
+    }),
+    buildBody: (model, prompt) => JSON.stringify({
+      model,
+      messages: [{ role: "user", content: prompt }],
+    }),
+    extractText: (data) => data.choices?.[0]?.message?.content ?? "",
+  },
+  gemini: {
+    name: "Gemini",
+    defaultModel: "gemini-3.8-flash",
+    endpoint: (model) => `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    buildAuthedUrl: (url, apiKey) => `${url}?key=${apiKey}`,
+    buildHeaders: () => ({
+      "content-type": "application/json",
+    }),
+    buildBody: (_model, prompt) => JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+    }),
+    extractText: (data) => data.candidates?.[0]?.content?.parts?.[0]?.text ?? "",
   }
 };
 
 export function createLlmClient(
   apiKey: string,
   options?: {
-    provider?: "anthropic" | "groq";
+    provider?: "anthropic" | "groq" | "openai" | "gemini";
     model?: string;
     lintScriptPath?: string;
     pythonBin?: string;
