@@ -130,9 +130,12 @@ export interface CrawlerClient {
  * Result of a draft-then-lint-gate cycle (PRD.md: "must pass ai_tell_lint
  * before reaching Approve, capped retry then a lint_failed status ...
  * attempt count and lint output persisted"). `lintOutput` is the raw stdout
- * of the canonical linter (D:\Buzzard\Clients\SpireEdu\ai_tell_lint.py, run
- * via subprocess against a temp file - it's a shared cross-project tool,
- * not something Phase 2 re-implements in TS) - persisted verbatim so a human
+ * of the canonical linter (tools/ai_tell_lint.py in
+ * github.com/KaushikSaurabh/RightWrite - the public "web-practice" skill
+ * repo, vendored into scripts/ here since Jules sessions run against the
+ * GitHub remote and can't reach a local client-folder path; run via
+ * subprocess against a temp file - it's a shared cross-project tool, not
+ * something Phase 2 re-implements in TS) - persisted verbatim so a human
  * reviewing a lint_failed artifact sees exactly what the tool flagged.
  */
 export interface LlmDraftResult {
