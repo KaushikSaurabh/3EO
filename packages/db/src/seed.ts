@@ -8,7 +8,14 @@ export async function runSeed(
   // a real URL (the books.toscrape.com default, most non-domain-property
   // sites). Only needs overriding when demoSiteUrl is a GSC-only identifier
   // with no http(s):// form at all (a domain property, "sc-domain:...").
-  demoBaseUrl: string = demoSiteUrl
+  demoBaseUrl: string = demoSiteUrl,
+  // DataForSEO location_code/language_code - Google/AI-engine results are
+  // locale-dependent, so this is a real per-tenant setting, not a constant.
+  // 2840/en (United States) is only the seed script's own placeholder
+  // default, not a product default - set explicitly per real tenant at
+  // onboarding.
+  demoLocationCode: number = 2840,
+  demoLanguageCode: string = "en"
 ) {
   const db = createDb(connectionString);
 
@@ -26,7 +33,11 @@ export async function runSeed(
     } else {
       const newTenant = await db
         .insertInto("tenants")
-        .values({ name: "Demo Tenant" })
+        .values({
+          name: "Demo Tenant",
+          default_location_code: demoLocationCode,
+          default_language_code: demoLanguageCode,
+        })
         .returning("id")
         .executeTakeFirstOrThrow();
       tenantId = newTenant.id;

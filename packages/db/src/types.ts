@@ -5,6 +5,11 @@ export interface Database {
     id: Generated<string>;
     name: string;
     created_at: Generated<Date>;
+    // DataForSEO's own location_code/language_code scheme - see
+    // migrations/0006_tenant_locale.sql for why this lives here, not
+    // tenant_properties.
+    default_location_code: Generated<number>;
+    default_language_code: Generated<string>;
   };
   tenant_properties: {
     id: Generated<string>;

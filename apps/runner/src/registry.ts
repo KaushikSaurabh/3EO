@@ -68,6 +68,35 @@ async function requireBaseUrl(
   return prop.property_id;
 }
 
+/**
+ * Google/AI-engine results are locale-dependent - a tenant's default
+ * location_code/language_code (DataForSEO's own scheme, migrations/
+ * 0006_tenant_locale.sql) is intrinsic tenant config, columns on `tenants`
+ * itself, not a tenant_properties row - unlike requireBaseUrl above, this
+ * can't be "missing" (the migration backfills a default for every existing
+ * tenant and NOT NULL enforces it going forward), so this throws only if
+ * the tenant row itself doesn't exist, not if locale was never explicitly
+ * set.
+ */
+async function requireLocale(
+  trx: Kysely<Database>,
+  tenantId: string,
+  taskId: string
+): Promise<{ locationCode: number; languageCode: string }> {
+  const tenant = await trx
+    .selectFrom("tenants")
+    .select(["default_location_code", "default_language_code"])
+    .where("id", "=", tenantId)
+    .executeTakeFirst();
+  if (!tenant) {
+    throw new Error(`${taskId}: tenant ${tenantId} not found`);
+  }
+  return {
+    locationCode: tenant.default_location_code,
+    languageCode: tenant.default_language_code,
+  };
+}
+
 // Third occurrence of this exact calendar-month window (monthly-report,
 // audit-report, now blog-post-draft) - extracted per the repo's own
 // "repeated shape -> extract a shared helper" convention rather than
