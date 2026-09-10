@@ -16,3 +16,4 @@ export { blogPostDraftTask, type BlogPostDraftInput } from "./blog-post-draft/in
 export { backlinkAuditTask, type BacklinkAuditStepInput } from "./backlink-audit/index.js";
 export { onPageContentHealthTask, type OnPageContentHealthInput } from "./on-page-content-health/index.js";
 export { directAnswerOptimizationTask, type DirectAnswerOptimizationInput } from "./direct-answer-optimization/index.js";
+export { keywordResearchTask, type KeywordResearchInput } from "./keyword-research/index.js";

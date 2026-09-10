@@ -33,7 +33,7 @@ describe("createDefaultRegistry", () => {
     return { selectFrom } as unknown as Kysely<Database>;
   };
 
-  it("registers all 13 tasks", () => {
+  it("registers all 14 tasks", () => {
     const keys = Object.keys(registry);
     expect(keys).toEqual([
       "gsc-health",
@@ -49,6 +49,7 @@ describe("createDefaultRegistry", () => {
       "monthly-report",
       "audit-report",
       "blog-post-draft",
+      "keyword-research",
     ]);
   });
 
@@ -255,6 +256,71 @@ describe("createDefaultRegistry", () => {
       expect(input.periodStart).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(input.periodEnd).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(new Date(input.periodStart).getTime()).toBeLessThanOrEqual(new Date(input.periodEnd).getTime());
+    });
+  });
+
+  describe("keyword-research", () => {
+    // Needs both a tenant_properties lookup (target_keywords) and a
+    // tenants-row lookup (locale) - a different query shape than
+    // createMockTrx above supports (that one only ever queries
+    // tenant_properties), so this gets its own small mock rather than
+    // stretching the shared one to cover both tables.
+    const createLocaleAwareMockTrx = (opts: {
+      targetKeywords?: { property_id: string } | null;
+      tenant?: { default_location_code: number; default_language_code: string } | null;
+    }) => {
+      const selectFrom = (table: string) => {
+        if (table === "tenant_properties") {
+          return {
+            selectAll: () => ({
+              where: () => ({
+                where: () => ({
+                  where: () => ({
+                    executeTakeFirst: () => Promise.resolve(opts.targetKeywords ?? null),
+                  }),
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === "tenants") {
+          return {
+            select: () => ({
+              where: () => ({
+                executeTakeFirst: () => Promise.resolve(opts.tenant ?? null),
+              }),
+            }),
+          };
+        }
+        throw new Error(`Unexpected table in test mock: ${table}`);
+      };
+      return { selectFrom } as unknown as Kysely<Database>;
+    };
+
+    it("builds correct input from the configured keyword list and tenant locale", async () => {
+      const trx = createLocaleAwareMockTrx({
+        targetKeywords: { property_id: "seo tools, marketing strategy , content gap" },
+        tenant: { default_location_code: 2356, default_language_code: "hi" },
+      });
+      const input = await registry["keyword-research"]!.prepareInput(trx, tenantId, runId) as any;
+      expect(input.keywords).toEqual(["seo tools", "marketing strategy", "content gap"]);
+      expect(input.locationCode).toBe(2356);
+      expect(input.languageCode).toBe("hi");
+      expect(input.runId).toBe(runId);
+    });
+
+    it("throws clear error when target_keywords property is missing", async () => {
+      const trx = createLocaleAwareMockTrx({ targetKeywords: null, tenant: { default_location_code: 2840, default_language_code: "en" } });
+      await expect(registry["keyword-research"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
+        /tenant test-tenant-id has no seo target_keywords property configured/
+      );
+    });
+
+    it("throws clear error when tenant row itself is missing", async () => {
+      const trx = createLocaleAwareMockTrx({ targetKeywords: { property_id: "seo tools" }, tenant: null });
+      await expect(registry["keyword-research"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
+        /tenant test-tenant-id not found/
+      );
     });
   });
 });

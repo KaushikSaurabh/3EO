@@ -15,6 +15,7 @@ import {
   monthlyReportTask,
   auditReportTask,
   blogPostDraftTask,
+  keywordResearchTask,
 } from "@3eo/tasks";
 
 export interface TaskRegistryEntry {
@@ -95,6 +96,32 @@ async function requireLocale(
     locationCode: tenant.default_location_code,
     languageCode: tenant.default_language_code,
   };
+}
+
+/**
+ * PRD.md's own rule: a client-approved keyword list always wins over tool
+ * data - keyword-research never invents keywords itself, only scores ones
+ * it's given (packages/tasks/src/keyword-research/index.ts). Reuses
+ * tenant_properties' existing (provider, property_type, property_id) shape,
+ * same as requireBaseUrl above - unlike locale, a keyword list genuinely IS
+ * a per-client configured property, not intrinsic tenant state, so it
+ * belongs here rather than as its own tenants column. Stored as one
+ * comma-separated string (property_id is TEXT, not an array column) -
+ * upgrade to a real multi-row/JSON shape if a tenant ever needs more than
+ * one named list.
+ */
+async function requireTargetKeywords(
+  trx: Kysely<Database>,
+  tenantId: string,
+  taskId: string
+): Promise<string[]> {
+  const prop = await getProperty(trx, tenantId, "seo", "target_keywords");
+  if (!prop) {
+    throw new Error(
+      `${taskId}: tenant ${tenantId} has no seo target_keywords property configured`
+    );
+  }
+  return prop.property_id.split(",").map((k) => k.trim()).filter(Boolean);
 }
 
 // Third occurrence of this exact calendar-month window (monthly-report,
@@ -292,6 +319,14 @@ export function createDefaultRegistry(): TaskRegistry {
       module: blogPostDraftTask,
       prepareInput: async (_trx, _tenantId, runId) => {
         return { runId, ...previousMonthRange() };
+      },
+    },
+    "keyword-research": {
+      module: keywordResearchTask,
+      prepareInput: async (trx, tenantId, runId) => {
+        const keywords = await requireTargetKeywords(trx, tenantId, "keyword-research");
+        const { locationCode, languageCode } = await requireLocale(trx, tenantId, "keyword-research");
+        return { keywords, locationCode, languageCode, runId };
       },
     },
   };
