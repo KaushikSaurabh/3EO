@@ -1,0 +1,93 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { writeFileSync, mkdirSync, rmSync } from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import { applyMigrations } from "./migrate.js";
+
+/**
+ * A real temp directory of .sql files, not a mocked fs - the thing under
+ * test is "does the right SQL run in the right order against the pool,
+ * tracked correctly," and a fake fs risks testing the mock instead of the
+ * logic. The pool itself IS mocked (no real Postgres needed for this).
+ */
+function makeMigrationsDir(files: Record<string, string>): string {
+  const dir = path.join(os.tmpdir(), `migrate-test-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  mkdirSync(dir, { recursive: true });
+  for (const [name, sql] of Object.entries(files)) {
+    writeFileSync(path.join(dir, name), sql, "utf-8");
+  }
+  return dir;
+}
+
+function makeMockPool(appliedNames: string[] = []) {
+  const queries: string[] = [];
+  const query = vi.fn((sql: string) => {
+    queries.push(sql);
+    if (sql.trim().startsWith("SELECT name FROM _migrations")) {
+      return Promise.resolve({ rows: appliedNames.map((name) => ({ name })) });
+    }
+    return Promise.resolve({ rows: [] });
+  });
+  return { pool: { query } as unknown as import("pg").Pool, queries };
+}
+
+describe("applyMigrations", () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = "";
+  });
+
+  afterEach(() => {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("applies every migration file in filename order when none are tracked yet", async () => {
+    dir = makeMigrationsDir({
+      "0002_second.sql": "-- second",
+      "0001_first.sql": "-- first",
+    });
+    const { pool, queries } = makeMockPool([]);
+
+    const result = await applyMigrations(pool, { migrationsDir: dir });
+
+    expect(result.applied).toEqual(["0001_first.sql", "0002_second.sql"]);
+    // The two migration SQL bodies must have run in filename order, not
+    // directory-listing order.
+    const firstIdx = queries.findIndex((q) => q.includes("-- first"));
+    const secondIdx = queries.findIndex((q) => q.includes("-- second"));
+    expect(firstIdx).toBeGreaterThanOrEqual(0);
+    expect(secondIdx).toBeGreaterThan(firstIdx);
+  });
+
+  it("skips already-tracked migrations - the exact bug this exists to prevent", async () => {
+    dir = makeMigrationsDir({
+      "0001_first.sql": "-- first",
+      "0002_second.sql": "-- second",
+    });
+    const { pool, queries } = makeMockPool(["0001_first.sql"]);
+
+    const result = await applyMigrations(pool, { migrationsDir: dir });
+
+    expect(result.applied).toEqual(["0002_second.sql"]);
+    expect(queries.some((q) => q.includes("-- first"))).toBe(false);
+  });
+
+  it("is a clean no-op when every migration is already tracked", async () => {
+    dir = makeMigrationsDir({ "0001_first.sql": "-- first" });
+    const { pool } = makeMockPool(["0001_first.sql"]);
+
+    const result = await applyMigrations(pool, { migrationsDir: dir });
+
+    expect(result.applied).toEqual([]);
+  });
+
+  it("ignores non-.sql files in the migrations directory", async () => {
+    dir = makeMigrationsDir({ "0001_first.sql": "-- first", "README.md": "not a migration" });
+    const { pool } = makeMockPool([]);
+
+    const result = await applyMigrations(pool, { migrationsDir: dir });
+
+    expect(result.applied).toEqual(["0001_first.sql"]);
+  });
+});

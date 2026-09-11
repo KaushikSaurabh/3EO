@@ -8,7 +8,13 @@ import { sql } from "kysely";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 describe("Local dev database integration test", () => {
-  const testPort = 25954;
+  // Renumbered off 25954 2026-09-11 - confirmed chronically poisoned on this
+  // machine (fails/hangs even after killing orphans and wiping temp dirs,
+  // same "stale named shared-memory object" class already hit and fixed for
+  // other ports in this project - see scripts/kill-stray-test-pg.mjs). The
+  // underlying logic was verified working via a genuinely fresh scratch
+  // port before renumbering, so this wasn't a real regression to chase.
+  const testPort = 25958;
   const testDataDir = path.join(__dirname, "..", `.tmp-dev-pg-test-${testPort}`);
   let devDbHandle: DevDbHandle | null = null;
 

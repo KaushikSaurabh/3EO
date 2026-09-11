@@ -15,11 +15,14 @@ import net from "node:net";
 // object tied to the specific port). 25950-25956 are fresh as of this
 // change - if this range gets poisoned too, renumber again rather than
 // re-fight the same symptom a third time.
-const TEST_PORTS = [25950, 25951, 25952, 25953, 25954, 25955, 25956];
+// 25954 (dev-db.integration.test.ts's own port) confirmed chronically
+// poisoned too, 2026-09-11 - same symptom, moved to 25958 rather than
+// re-fight it a third time, matching this file's own advice above.
+const TEST_PORTS = [25950, 25951, 25952, 25953, 25955, 25956, 25958];
 // 25438 was db:dev's persistent dev DB port under the old range,
 // deliberately excluded from this kill-list - killing it would nuke a
 // database Johnny may have running on purpose. (dev-db.integration.test.ts
-// uses its own throwaway port, now 25954, unrelated to the real dev DB.)
+// uses its own throwaway port, now 25958, unrelated to the real dev DB.)
 
 function isFree(port) {
   return new Promise((resolve) => {

@@ -1,5 +1,6 @@
 import { pathToFileURL } from "node:url";
-import { createDb } from "@3eo/db";
+import pg from "pg";
+import { createDb, applyMigrations, resolveSupabaseSsl } from "@3eo/db";
 import { runTick } from "./runner.js";
 import { buildClients } from "./clients.js";
 
@@ -16,6 +17,22 @@ async function main() {
   if (!databaseUrl) {
     console.error("DATABASE_URL environment variable is required");
     process.exit(1);
+  }
+
+  // Apply any pending migrations before touching the schema this tick
+  // depends on - the actual fix for 4 real migrations (0003-0006) sitting
+  // as files for days without ever reaching production, found 2026-09-11.
+  // A script someone has to remember to run is the same failure mode with
+  // extra steps; this runs on every tick, so a merged migration is live by
+  // the next 6h cron fire, not whenever someone happens to run it by hand.
+  const migrationPool = new pg.Pool({ connectionString: databaseUrl, ssl: resolveSupabaseSsl(databaseUrl) });
+  try {
+    const { applied } = await applyMigrations(migrationPool);
+    if (applied.length > 0) {
+      console.log(`[MIGRATIONS] applied ${applied.length}: ${applied.join(", ")}`);
+    }
+  } finally {
+    await migrationPool.end();
   }
 
   const db = createDb(databaseUrl);

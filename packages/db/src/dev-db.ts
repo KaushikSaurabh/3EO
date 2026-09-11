@@ -1,10 +1,11 @@
 import EmbeddedPostgres from "embedded-postgres";
-import { existsSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import crypto from "node:crypto";
 import pg from "pg";
 import { createDb } from "./client.js";
+import { applyMigrations } from "./migrate.js";
 import type { Kysely } from "kysely";
 import type { Database } from "./types.js";
 
@@ -130,27 +131,7 @@ export async function startDevDb(config: DevDbConfig = {}): Promise<DevDbHandle>
   const superPool = new pg.Pool({ connectionString: superConnStr });
 
   try {
-    await superPool.query(`
-      CREATE TABLE IF NOT EXISTS _migrations (
-        name TEXT PRIMARY KEY,
-        applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
-      );
-    `);
-
-    const appliedRes = await superPool.query(`SELECT name FROM _migrations`);
-    const appliedSet = new Set(appliedRes.rows.map((r: { name: string }) => r.name));
-
-    const migrationsDir = path.join(__dirname, "..", "migrations");
-    const migrationFiles = readdirSync(migrationsDir)
-      .filter((f) => f.endsWith(".sql"))
-      .sort();
-    for (const file of migrationFiles) {
-      if (!appliedSet.has(file)) {
-        const sqlContent = readFileSync(path.join(migrationsDir, file), "utf-8");
-        await superPool.query(sqlContent);
-        await superPool.query(`INSERT INTO _migrations (name) VALUES ($1)`, [file]);
-      }
-    }
+    await applyMigrations(superPool);
 
     const escapedRole = `"${appUser.replace(/"/g, '""')}"`;
     const escapedPassword = `'${appPassword.replace(/'/g, "''")}'`;
