@@ -15,6 +15,7 @@
     "status:dev": "tsx apps/status/src/index.ts",
     "runner:loop": "npm --workspace=@3eo/runner run start:loop",
     "db:seed": "node --import tsx/esm packages/db/src/bin/seed.ts",
+    "db:migrate": "node --import tsx/esm packages/db/src/bin/migrate.ts",
     "discover:properties": "node --import tsx/esm packages/db/src/bin/list-google-properties.ts"
   },
   "devDependencies": {
