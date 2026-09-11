@@ -16,6 +16,9 @@ import {
   auditReportTask,
   blogPostDraftTask,
   keywordResearchTask,
+  backlinkAuditTask,
+  onPageContentHealthTask,
+  directAnswerOptimizationTask,
 } from "@3eo/tasks";
 
 export interface TaskRegistryEntry {
@@ -327,6 +330,25 @@ export function createDefaultRegistry(): TaskRegistry {
         const keywords = await requireTargetKeywords(trx, tenantId, "keyword-research");
         const { locationCode, languageCode } = await requireLocale(trx, tenantId, "keyword-research");
         return { keywords, locationCode, languageCode, runId };
+      },
+    },
+    "backlink-audit": {
+      module: backlinkAuditTask,
+      prepareInput: async (trx, tenantId, runId) => {
+        const target = await requireBaseUrl(trx, tenantId, "backlink-audit");
+        return { target, runId };
+      },
+    },
+    "on-page-content-health": {
+      module: onPageContentHealthTask,
+      prepareInput: async (_trx, _tenantId, runId) => {
+        return { runId, ...previousMonthRange() };
+      },
+    },
+    "direct-answer-optimization": {
+      module: directAnswerOptimizationTask,
+      prepareInput: async (_trx, _tenantId, runId) => {
+        return { runId, ...previousMonthRange() };
       },
     },
   };

@@ -33,7 +33,7 @@ describe("createDefaultRegistry", () => {
     return { selectFrom } as unknown as Kysely<Database>;
   };
 
-  it("registers all 14 tasks", () => {
+  it("registers all 17 tasks", () => {
     const keys = Object.keys(registry);
     expect(keys).toEqual([
       "gsc-health",
@@ -50,6 +50,9 @@ describe("createDefaultRegistry", () => {
       "audit-report",
       "blog-post-draft",
       "keyword-research",
+      "backlink-audit",
+      "on-page-content-health",
+      "direct-answer-optimization",
     ]);
   });
 
@@ -321,6 +324,42 @@ describe("createDefaultRegistry", () => {
       await expect(registry["keyword-research"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
         /tenant test-tenant-id not found/
       );
+    });
+  });
+
+  describe("backlink-audit", () => {
+    it("builds correct input from the real base URL, not the GSC identifier", async () => {
+      const trx = createMockTrx({ "site:base_url": { property_id: "https://example.com/" } });
+      const input = await registry["backlink-audit"]!.prepareInput(trx, tenantId, runId) as any;
+      expect(input.target).toBe("https://example.com/");
+      expect(input.runId).toBe(runId);
+    });
+
+    it("throws clear error when base_url property is missing", async () => {
+      const trx = createMockTrx({});
+      await expect(registry["backlink-audit"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
+        /tenant test-tenant-id has no site base_url property configured/
+      );
+    });
+  });
+
+  describe("on-page-content-health", () => {
+    it("builds correct input without needing property configuration", async () => {
+      const trx = createMockTrx({});
+      const input = await registry["on-page-content-health"]!.prepareInput(trx, tenantId, runId) as any;
+      expect(input.runId).toBe(runId);
+      expect(input.periodStart).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(input.periodEnd).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+  });
+
+  describe("direct-answer-optimization", () => {
+    it("builds correct input without needing property configuration", async () => {
+      const trx = createMockTrx({});
+      const input = await registry["direct-answer-optimization"]!.prepareInput(trx, tenantId, runId) as any;
+      expect(input.runId).toBe(runId);
+      expect(input.periodStart).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(input.periodEnd).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     });
   });
 });
