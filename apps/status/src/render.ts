@@ -256,7 +256,13 @@ export function renderStatusHtml(data: StatusData): string {
       <tbody>
         ${data.artifacts
           .map((a) => {
-            const preview = a.content ? (a.content.length > 100 ? a.content.substring(0, 100) + "..." : a.content) : "-";
+            // ponytail: audit-report/monthly-report never populate the
+            // `content` column (that was added later for the ai_tell_lint
+            // gate on blog-post-draft) - their real body is JSON stuffed
+            // into `storage_ref` instead. Fall back to it so the preview
+            // column isn't just "-" for every non-lint-gated report kind.
+            const body = a.content || a.storage_ref;
+            const preview = body ? (body.length > 100 ? body.substring(0, 100) + "..." : body) : "-";
             const canApprove = a.status === "pending_review" || a.status === "lint_failed";
             return `<tr>
           <td class="code-text">${escapeHtml(a.id)}</td>

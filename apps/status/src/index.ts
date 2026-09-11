@@ -4,7 +4,15 @@ import { createDb, withTenant } from "@3eo/db";
 import { fetchStatusData } from "./data.js";
 import { renderStatusHtml } from "./render.js";
 
-const DATABASE_URL = process.env.DATABASE_URL || "postgres://app_user:app_user@localhost:5432/threeeo";
+// ponytail: no .env loader runs for this entrypoint (npm run status:dev
+// calls tsx directly), so a bare `npm run status:dev` with nothing exported
+// used to silently point at a local port nothing listens on and 500 on
+// every request. Falling back to SUPABASE_DATABASE_URL means the common
+// case - "show me the real pilot data" - works with zero setup.
+const DATABASE_URL =
+  process.env.DATABASE_URL ||
+  process.env.SUPABASE_DATABASE_URL ||
+  "postgres://app_user:app_user@localhost:5432/threeeo";
 const PORT = parseInt(process.env.PORT || "8080", 10);
 const HOST = "0.0.0.0"; // Bound to 0.0.0.0 for LAN availability during local testing.
 
