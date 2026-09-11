@@ -17,3 +17,4 @@ export { backlinkAuditTask, type BacklinkAuditStepInput } from "./backlink-audit
 export { onPageContentHealthTask, type OnPageContentHealthInput } from "./on-page-content-health/index.js";
 export { directAnswerOptimizationTask, type DirectAnswerOptimizationInput } from "./direct-answer-optimization/index.js";
 export { keywordResearchTask, type KeywordResearchInput } from "./keyword-research/index.js";
+export { schemaGenerationTask, type SchemaGenerationInput } from "./schema-generation/index.js";
