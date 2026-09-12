@@ -19,6 +19,8 @@ import {
   backlinkAuditTask,
   onPageContentHealthTask,
   directAnswerOptimizationTask,
+  schemaGenerationTask,
+  rankTrackingTask,
 } from "@3eo/tasks";
 
 export interface TaskRegistryEntry {
@@ -349,6 +351,26 @@ export function createDefaultRegistry(): TaskRegistry {
       module: directAnswerOptimizationTask,
       prepareInput: async (_trx, _tenantId, runId) => {
         return { runId, ...previousMonthRange() };
+      },
+    },
+    "schema-generation": {
+      module: schemaGenerationTask,
+      prepareInput: async (trx, tenantId, runId) => {
+        const baseUrl = await requireBaseUrl(trx, tenantId, "schema-generation");
+        return { baseUrl, runId };
+      },
+    },
+    "rank-tracking": {
+      module: rankTrackingTask,
+      prepareInput: async (trx, tenantId, runId) => {
+        const keywords = await requireTargetKeywords(trx, tenantId, "rank-tracking");
+        const { locationCode, languageCode } = await requireLocale(trx, tenantId, "rank-tracking");
+        const baseUrl = await requireBaseUrl(trx, tenantId, "rank-tracking");
+        // rank-tracking matches a SERP result's bare domain, not a full URL -
+        // reuses the same base_url property every crawl/fetch task already
+        // requires, just narrowed to its hostname.
+        const siteDomain = new URL(baseUrl).hostname;
+        return { keywords, locationCode, languageCode, siteDomain, runId };
       },
     },
   };

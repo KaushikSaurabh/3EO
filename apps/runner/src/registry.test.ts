@@ -33,7 +33,7 @@ describe("createDefaultRegistry", () => {
     return { selectFrom } as unknown as Kysely<Database>;
   };
 
-  it("registers all 17 tasks", () => {
+  it("registers all 19 tasks", () => {
     const keys = Object.keys(registry);
     expect(keys).toEqual([
       "gsc-health",
@@ -53,6 +53,8 @@ describe("createDefaultRegistry", () => {
       "backlink-audit",
       "on-page-content-health",
       "direct-answer-optimization",
+      "schema-generation",
+      "rank-tracking",
     ]);
   });
 
@@ -360,6 +362,95 @@ describe("createDefaultRegistry", () => {
       expect(input.runId).toBe(runId);
       expect(input.periodStart).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(input.periodEnd).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+  });
+
+  describe("schema-generation", () => {
+    it("builds correct input from the real base URL", async () => {
+      const trx = createMockTrx({ "site:base_url": { property_id: "https://example.com/" } });
+      const input = await registry["schema-generation"]!.prepareInput(trx, tenantId, runId) as any;
+      expect(input.baseUrl).toBe("https://example.com/");
+      expect(input.runId).toBe(runId);
+    });
+
+    it("throws clear error when base_url property is missing", async () => {
+      const trx = createMockTrx({});
+      await expect(registry["schema-generation"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
+        /tenant test-tenant-id has no site base_url property configured/
+      );
+    });
+  });
+
+  describe("rank-tracking", () => {
+    // Needs three different lookups (target_keywords + base_url from
+    // tenant_properties, locale from tenants) - a shape none of the
+    // existing mocks above cover on their own, so this discriminates
+    // tenant_properties queries by provider/property_type the same way
+    // the real getProperty() helper does.
+    const createRankTrackingMockTrx = (opts: {
+      targetKeywords?: { property_id: string } | null;
+      baseUrl?: { property_id: string } | null;
+      tenant?: { default_location_code: number; default_language_code: string } | null;
+    }) => {
+      const selectFrom = (table: string) => {
+        if (table === "tenant_properties") {
+          return {
+            selectAll: () => ({
+              where: (_c1: string, _o1: string, _tenantVal: string) => ({
+                where: (_c2: string, _o2: string, providerVal: string) => ({
+                  where: (_c3: string, _o3: string, typeVal: string) => ({
+                    executeTakeFirst: () => {
+                      if (providerVal === "seo" && typeVal === "target_keywords") {
+                        return Promise.resolve(opts.targetKeywords ?? null);
+                      }
+                      if (providerVal === "site" && typeVal === "base_url") {
+                        return Promise.resolve(opts.baseUrl ?? null);
+                      }
+                      return Promise.resolve(null);
+                    },
+                  }),
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === "tenants") {
+          return {
+            select: () => ({
+              where: () => ({
+                executeTakeFirst: () => Promise.resolve(opts.tenant ?? null),
+              }),
+            }),
+          };
+        }
+        throw new Error(`Unexpected table in test mock: ${table}`);
+      };
+      return { selectFrom } as unknown as Kysely<Database>;
+    };
+
+    it("builds correct input from keywords, locale, and the base-url-derived domain", async () => {
+      const trx = createRankTrackingMockTrx({
+        targetKeywords: { property_id: "seo tools, marketing strategy" },
+        baseUrl: { property_id: "https://example.com/pricing" },
+        tenant: { default_location_code: 2840, default_language_code: "en" },
+      });
+      const input = await registry["rank-tracking"]!.prepareInput(trx, tenantId, runId) as any;
+      expect(input.keywords).toEqual(["seo tools", "marketing strategy"]);
+      expect(input.locationCode).toBe(2840);
+      expect(input.languageCode).toBe("en");
+      expect(input.siteDomain).toBe("example.com");
+      expect(input.runId).toBe(runId);
+    });
+
+    it("throws clear error when base_url property is missing", async () => {
+      const trx = createRankTrackingMockTrx({
+        targetKeywords: { property_id: "seo tools" },
+        baseUrl: null,
+        tenant: { default_location_code: 2840, default_language_code: "en" },
+      });
+      await expect(registry["rank-tracking"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
+        /tenant test-tenant-id has no site base_url property configured/
+      );
     });
   });
 });
