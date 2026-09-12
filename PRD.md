@@ -176,6 +176,7 @@ Plus: single-use tokens, a per-tenant daily publish cap, an immutable audit log 
 - Rank tracking ships via DataForSEO whenever Tier C is built; litigation-adjacent risk explicitly accepted.
 - PR outreach / guest posting scoped to suggest-and-draft only.
 - Borrow OSS wherever license permits — full stack audited; Infisical's `ee/` and Nango avoided.
+- **Tier B/C tasks (blog-post-draft, schema-generation, rank-tracking, etc.) are manual-trigger only — no `tenant_task_schedules` row, confirmed 2026-09-12.** A per-tenant run quota tied to subscription plan is the intended eventual gate, but isn't provisioned yet — consistent with `tenants.plan_tier` being deliberately absent (§2 in `BUILD_PLAN.md`: "billing vocabulary with no billing system yet"). No manual-trigger UI/CLI exists in the product today either (`runTick` only ever reads `tenant_task_schedules`); verifying blog-post-draft this session required inserting and then removing a one-off schedule row by hand. Building the real trigger surface (and the quota) is deferred until there's a billing system to hang the quota off of, not scoped now.
 
 ## 12. Open items
 

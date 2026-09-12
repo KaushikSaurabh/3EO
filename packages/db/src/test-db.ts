@@ -37,6 +37,9 @@ export async function startTestDb(port = 25432): Promise<TestDb> {
     // ponytail: not persistent:false - its cleanup (fs.rm, no retry) races Windows'
     // file-handle release after the process exits. We remove the dir ourselves below.
     persistent: true,
+    // Same fix as dev-db.ts: force UTF8/C so a test asserting real Unicode
+    // content doesn't silently depend on the host machine's locale.
+    initdbFlags: ["--encoding=UTF8", "--locale=C"],
   });
 
   await pgInstance.initialise();

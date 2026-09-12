@@ -101,7 +101,13 @@ export function buildClients(env = process.env, logger?: Logger): StepContext["c
       return key ? createLlmClient(key, { provider: "gemini", model: env.LLM_MODEL_GEMINI }) : undefined;
     },
   };
-  const providerOrder = (env.LLM_PROVIDER_ORDER ?? "anthropic,groq,openai,gemini")
+  // `|| ` not `?? `: a .env template's own LLM_PROVIDER_ORDER= line (present,
+  // just empty) reaches here as "", not undefined - `??` would silently
+  // disable the entire LLM router (every provider skipped, "llm not
+  // configured" logged, blog-post-draft/schema-generation permanently
+  // unable to run) even with real GROQ_API_KEY/GEMINI_API_KEY set. Found by
+  // actually running blog-post-draft end to end (2026-09-12), not review.
+  const providerOrder = (env.LLM_PROVIDER_ORDER || "anthropic,groq,openai,gemini")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);

@@ -61,6 +61,17 @@ for the full plausibility/tiering/tooling reasoning — don't re-derive it.
   (`ai-crawler-audit` reported "all checks passed" when both its fetches had
   actually thrown). Track fetch/check success separately from the result,
   and record a failure as its own finding, not a quiet default.
+- **`env.SOME_VAR ?? default` is wrong wherever `.env`/`.env.example` ships
+  the key present-but-empty (`SOME_VAR=`), which is exactly how
+  `LLM_PROVIDER_ORDER`/`LLM_MODEL_*`/`LLM_ROUTER_POLICY` are templated.**
+  `??` only falls back on `null`/`undefined`, not `""` - an empty-string env
+  var silently reaches the real logic and either empties an array
+  (`LLM_PROVIDER_ORDER` -> the whole LLM router disabled, `llm not
+  configured`, even with real provider keys set) or ships an empty model id
+  to a real API call. Use `||` for these, or an explicit `=== ""` check.
+  Shipped in `apps/runner/src/clients.ts` and `packages/integrations/src/
+  llm.ts`, found 2026-09-12 by actually running `blog-post-draft`, fixed in
+  both places.
 
 ## State of the repo right now
 

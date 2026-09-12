@@ -59,6 +59,15 @@ export async function startDevDb(config: DevDbConfig = {}): Promise<DevDbHandle>
     password: superuserPassword,
     port,
     persistent: true,
+    // Without this, initdb picks up the HOST machine's Windows locale/
+    // codepage - on this machine that's English_India.1252, i.e. a WIN1252
+    // (not UTF8) database. Every insert then silently works until real
+    // Unicode shows up (an LLM draft's typographic spacing, a crawled
+    // page's own non-ASCII text) and Postgres rejects it as unencodable.
+    // Found 2026-09-12 running blog-post-draft for real, not from review -
+    // only takes effect on a FRESH data dir, doesn't fix an already-
+    // initialized WIN1252 one.
+    initdbFlags: ["--encoding=UTF8", "--locale=C"],
   });
 
   if (!isInitialized) {

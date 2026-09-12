@@ -118,9 +118,13 @@ export function createLlmClient(
   const providerKey = options?.provider ?? "anthropic";
   const provider = PROVIDERS[providerKey];
   
-  // Keep the explicit DEFAULT_MODEL fallback specifically for anthropic if we change it dynamically, 
+  // Keep the explicit DEFAULT_MODEL fallback specifically for anthropic if we change it dynamically,
   // though using provider.defaultModel handles it cleanly.
-  const model = options?.model ?? (providerKey === "anthropic" ? DEFAULT_MODEL : provider.defaultModel);
+  // `|| ` not `?? ` deliberately: an unset LLM_MODEL_* env var reaches here
+  // as "" (clients.ts passes it straight through), and "" is not nullish -
+  // `??` would silently ship an empty model id to the real API. Found by
+  // actually running blog-post-draft end to end (2026-09-12), not review.
+  const model = options?.model || (providerKey === "anthropic" ? DEFAULT_MODEL : provider.defaultModel);
   // Use path.resolve to get absolute path from repo root if relative
   const lintScriptPath =
     options?.lintScriptPath ?? path.resolve(process.cwd(), "scripts/ai_tell_lint.py");
