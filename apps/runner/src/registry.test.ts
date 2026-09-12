@@ -33,7 +33,7 @@ describe("createDefaultRegistry", () => {
     return { selectFrom } as unknown as Kysely<Database>;
   };
 
-  it("registers all 19 tasks", () => {
+  it("registers all 21 tasks", () => {
     const keys = Object.keys(registry);
     expect(keys).toEqual([
       "gsc-health",
@@ -55,6 +55,8 @@ describe("createDefaultRegistry", () => {
       "direct-answer-optimization",
       "schema-generation",
       "rank-tracking",
+      "ai-citation-tracking",
+      "competitor-serp-benchmark",
     ]);
   });
 
@@ -451,6 +453,99 @@ describe("createDefaultRegistry", () => {
       await expect(registry["rank-tracking"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
         /tenant test-tenant-id has no site base_url property configured/
       );
+    });
+  });
+
+  describe("ai-citation-tracking", () => {
+    it("builds correct input from the elmo brand_id property", async () => {
+      const trx = createMockTrx({ "elmo:brand_id": { property_id: "acme" } });
+      const input = await registry["ai-citation-tracking"]!.prepareInput(trx, tenantId, runId) as any;
+      expect(input.brandId).toBe("acme");
+      expect(input.runId).toBe(runId);
+    });
+
+    it("throws clear error when brand_id property is missing", async () => {
+      const trx = createMockTrx({});
+      await expect(registry["ai-citation-tracking"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
+        /tenant test-tenant-id has no elmo brand_id property configured/
+      );
+    });
+  });
+
+  describe("competitor-serp-benchmark", () => {
+    // Same three-lookup shape as rank-tracking, plus a fourth
+    // (competitor_domains) - extends that pattern rather than duplicating
+    // createRankTrackingMockTrx wholesale.
+    const createCompetitorBenchmarkMockTrx = (opts: {
+      targetKeywords?: { property_id: string } | null;
+      baseUrl?: { property_id: string } | null;
+      competitorDomains?: { property_id: string } | null;
+      tenant?: { default_location_code: number; default_language_code: string } | null;
+    }) => {
+      const selectFrom = (table: string) => {
+        if (table === "tenant_properties") {
+          return {
+            selectAll: () => ({
+              where: (_c1: string, _o1: string, _tenantVal: string) => ({
+                where: (_c2: string, _o2: string, providerVal: string) => ({
+                  where: (_c3: string, _o3: string, typeVal: string) => ({
+                    executeTakeFirst: () => {
+                      if (providerVal === "seo" && typeVal === "target_keywords") {
+                        return Promise.resolve(opts.targetKeywords ?? null);
+                      }
+                      if (providerVal === "site" && typeVal === "base_url") {
+                        return Promise.resolve(opts.baseUrl ?? null);
+                      }
+                      if (providerVal === "seo" && typeVal === "competitor_domains") {
+                        return Promise.resolve(opts.competitorDomains ?? null);
+                      }
+                      return Promise.resolve(null);
+                    },
+                  }),
+                }),
+              }),
+            }),
+          };
+        }
+        if (table === "tenants") {
+          return {
+            select: () => ({
+              where: () => ({
+                executeTakeFirst: () => Promise.resolve(opts.tenant ?? null),
+              }),
+            }),
+          };
+        }
+        throw new Error(`Unexpected table in test mock: ${table}`);
+      };
+      return { selectFrom } as unknown as Kysely<Database>;
+    };
+
+    it("builds correct input including competitor domains", async () => {
+      const trx = createCompetitorBenchmarkMockTrx({
+        targetKeywords: { property_id: "seo tools" },
+        baseUrl: { property_id: "https://example.com/" },
+        competitorDomains: { property_id: "rival1.com, rival2.com" },
+        tenant: { default_location_code: 2840, default_language_code: "en" },
+      });
+      const input = await registry["competitor-serp-benchmark"]!.prepareInput(trx, tenantId, runId) as any;
+      expect(input.keywords).toEqual(["seo tools"]);
+      expect(input.siteDomain).toBe("example.com");
+      expect(input.competitorDomains).toEqual(["rival1.com", "rival2.com"]);
+      expect(input.locationCode).toBe(2840);
+      expect(input.languageCode).toBe("en");
+      expect(input.runId).toBe(runId);
+    });
+
+    it("defaults to an empty competitor list when none is configured", async () => {
+      const trx = createCompetitorBenchmarkMockTrx({
+        targetKeywords: { property_id: "seo tools" },
+        baseUrl: { property_id: "https://example.com/" },
+        competitorDomains: null,
+        tenant: { default_location_code: 2840, default_language_code: "en" },
+      });
+      const input = await registry["competitor-serp-benchmark"]!.prepareInput(trx, tenantId, runId) as any;
+      expect(input.competitorDomains).toEqual([]);
     });
   });
 });

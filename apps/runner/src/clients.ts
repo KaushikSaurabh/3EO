@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createGscClient, createGa4Client, createPsiClient, createCruxClient, createCrawlerClient, createLlmClient, createDataforseoClient, createLlmRouter } from "@3eo/integrations";
+import { createGscClient, createGa4Client, createPsiClient, createCruxClient, createCrawlerClient, createLlmClient, createDataforseoClient, createLlmRouter, createElmoClient } from "@3eo/integrations";
 import type { LlmRouterEntry } from "@3eo/integrations";
 import type { StepContext, Logger, LlmClient } from "@3eo/tasks";
 
@@ -144,7 +144,21 @@ export function buildClients(env = process.env, logger?: Logger): StepContext["c
     missing.push("dataforseo not configured - set DATAFORSEO_LOGIN and DATAFORSEO_PASSWORD");
   }
 
-  // 6. Summarize
+  // 6. Elmo (Bearer API key) - Tier C only, so missing is expected and
+  // quiet until a tenant schedules ai-citation-tracking. ELMO_BASE_URL
+  // must include the /api/v1 prefix (e.g. "https://elmo.example.com/api/v1")
+  // - createElmoClient appends /brands/... directly onto it, it does not
+  // add /api/v1 itself.
+  const elmoApiKey = env.ELMO_API_KEY;
+  const elmoBaseUrl = env.ELMO_BASE_URL;
+  if (elmoApiKey && elmoBaseUrl) {
+    clients.elmo = createElmoClient({ apiKey: elmoApiKey, baseUrl: elmoBaseUrl });
+    ready.push("elmo");
+  } else {
+    missing.push("elmo not configured - set ELMO_API_KEY and ELMO_BASE_URL");
+  }
+
+  // 7. Summarize
   const readyStr = ready.join(", ");
   const missingStr = missing.length > 0 ? ` (${missing.join(", ")})` : "";
   const summaryMsg = `clients ready: ${readyStr}${missingStr}`;

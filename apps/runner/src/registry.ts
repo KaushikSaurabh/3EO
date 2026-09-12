@@ -21,6 +21,8 @@ import {
   directAnswerOptimizationTask,
   schemaGenerationTask,
   rankTrackingTask,
+  aiCitationTrackingTask,
+  competitorSerpBenchmarkTask,
 } from "@3eo/tasks";
 
 export interface TaskRegistryEntry {
@@ -127,6 +129,42 @@ async function requireTargetKeywords(
     );
   }
   return prop.property_id.split(",").map((k) => k.trim()).filter(Boolean);
+}
+
+/**
+ * Same reuse-a-tenant_properties-row shape as requireTargetKeywords above,
+ * for competitor-serp-benchmark. A tenant with no competitors configured
+ * just gets an empty list (own-domain-only benchmarking) rather than a
+ * hard error - unlike keywords, "no competitors yet" is a normal, valid
+ * starting state, not a missing-config bug.
+ */
+async function requireCompetitorDomains(
+  trx: Kysely<Database>,
+  tenantId: string
+): Promise<string[]> {
+  const prop = await getProperty(trx, tenantId, "seo", "competitor_domains");
+  if (!prop) return [];
+  return prop.property_id.split(",").map((d) => d.trim()).filter(Boolean);
+}
+
+/**
+ * ai-citation-tracking's Elmo brand must already exist (created once, out
+ * of band, by whoever onboards that tenant into Elmo) - this only maps a
+ * tenant to its existing brandId, same shape as every other property
+ * lookup here.
+ */
+async function requireElmoBrandId(
+  trx: Kysely<Database>,
+  tenantId: string,
+  taskId: string
+): Promise<string> {
+  const prop = await getProperty(trx, tenantId, "elmo", "brand_id");
+  if (!prop) {
+    throw new Error(
+      `${taskId}: tenant ${tenantId} has no elmo brand_id property configured`
+    );
+  }
+  return prop.property_id;
 }
 
 // Third occurrence of this exact calendar-month window (monthly-report,
@@ -371,6 +409,24 @@ export function createDefaultRegistry(): TaskRegistry {
         // requires, just narrowed to its hostname.
         const siteDomain = new URL(baseUrl).hostname;
         return { keywords, locationCode, languageCode, siteDomain, runId };
+      },
+    },
+    "ai-citation-tracking": {
+      module: aiCitationTrackingTask,
+      prepareInput: async (trx, tenantId, runId) => {
+        const brandId = await requireElmoBrandId(trx, tenantId, "ai-citation-tracking");
+        return { brandId, runId };
+      },
+    },
+    "competitor-serp-benchmark": {
+      module: competitorSerpBenchmarkTask,
+      prepareInput: async (trx, tenantId, runId) => {
+        const keywords = await requireTargetKeywords(trx, tenantId, "competitor-serp-benchmark");
+        const { locationCode, languageCode } = await requireLocale(trx, tenantId, "competitor-serp-benchmark");
+        const baseUrl = await requireBaseUrl(trx, tenantId, "competitor-serp-benchmark");
+        const siteDomain = new URL(baseUrl).hostname;
+        const competitorDomains = await requireCompetitorDomains(trx, tenantId);
+        return { keywords, locationCode, languageCode, siteDomain, competitorDomains, runId };
       },
     },
   };
