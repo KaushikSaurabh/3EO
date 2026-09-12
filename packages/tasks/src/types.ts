@@ -201,6 +201,81 @@ export interface DataforseoClient {
   ): Promise<{ data: KeywordVolume[]; costUsd: number }>;
 }
 
+/**
+ * Elmo's own OpenAPI spec (packages/api-spec/src/openapi.json in
+ * github.com/KaushikSaurabh/elmo, verified 2026-09-12 directly against the
+ * spec file, not guessed) - DateRange/VisibilityPoint/ShareOfVoicePoint/
+ * ShareOfVoiceEntry field names below were initially invented by a Jules
+ * session (startDate/endDate, date/value, competitorId/competitorName)
+ * instead of the real start/end, date/visibility, date/share, name/isBrand/
+ * mentions/prompts/share - range.end is the one field toMetricsRows
+ * actually reads, so the wrong name there would have thrown
+ * "RangeError: Invalid time value" on the first real API call despite
+ * passing its own (equally wrong) mocked unit tests. Fixed here, not
+ * caught by Jules's own review.
+ */
+export interface DateRange {
+  start: string;
+  end: string;
+}
+
+export interface VisibilityPoint {
+  date: string;
+  visibility: number | null;
+}
+
+export interface ShareOfVoicePoint {
+  date: string;
+  share: number | null;
+}
+
+export interface ShareOfVoiceEntry {
+  name: string;
+  isBrand: boolean;
+  mentions: number;
+  prompts: number;
+  share: number;
+}
+
+export interface ModelVisibility {
+  model: string;
+  label: string;
+  runs: number;
+  brandMentions: number;
+  visibility: number | null;
+  citations: number;
+}
+
+export interface BrandAnalytics {
+  brandId: string;
+  brandName: string;
+  range: DateRange;
+  visibility: {
+    current: number | null;
+    series: VisibilityPoint[];
+  };
+  shareOfVoice: {
+    brand: number | null;
+    entries: ShareOfVoiceEntry[];
+    series: ShareOfVoicePoint[];
+  };
+  models: ModelVisibility[];
+  totals: {
+    runs: number;
+    prompts: number;
+    citations: number;
+    uniqueDomains: number;
+    uniqueUrls: number;
+  };
+}
+
+export interface ElmoClient {
+  getBrandAnalytics(
+    brandId: string,
+    options?: { windowDays?: number }
+  ): Promise<BrandAnalytics>;
+}
+
 export interface StepContext {
   tenantId: string;
   db: Kysely<Database>;
@@ -215,6 +290,7 @@ export interface StepContext {
     htmlFetcher?: HtmlFetcher;
     llm?: LlmClient;
     dataforseo?: DataforseoClient;
+    elmo?: ElmoClient;
   };
 }
 

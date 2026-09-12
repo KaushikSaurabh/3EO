@@ -19,3 +19,4 @@ export { directAnswerOptimizationTask, type DirectAnswerOptimizationInput } from
 export { keywordResearchTask, type KeywordResearchInput } from "./keyword-research/index.js";
 export { schemaGenerationTask, type SchemaGenerationInput } from "./schema-generation/index.js";
 export { rankTrackingTask, type RankTrackingInput } from "./rank-tracking/index.js";
+export { aiCitationTrackingTask, type AiCitationTrackingStepInput } from "./ai-citation-tracking/index.js";
