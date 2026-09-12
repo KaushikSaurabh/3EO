@@ -20,3 +20,4 @@ export { keywordResearchTask, type KeywordResearchInput } from "./keyword-resear
 export { schemaGenerationTask, type SchemaGenerationInput } from "./schema-generation/index.js";
 export { rankTrackingTask, type RankTrackingInput } from "./rank-tracking/index.js";
 export { aiCitationTrackingTask, type AiCitationTrackingStepInput } from "./ai-citation-tracking/index.js";
+export { competitorSerpBenchmarkTask, type CompetitorSerpBenchmarkInput } from "./competitor-serp-benchmark/index.js";
