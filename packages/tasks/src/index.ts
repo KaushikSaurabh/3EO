@@ -18,3 +18,4 @@ export { onPageContentHealthTask, type OnPageContentHealthInput } from "./on-pag
 export { directAnswerOptimizationTask, type DirectAnswerOptimizationInput } from "./direct-answer-optimization/index.js";
 export { keywordResearchTask, type KeywordResearchInput } from "./keyword-research/index.js";
 export { schemaGenerationTask, type SchemaGenerationInput } from "./schema-generation/index.js";
+export { rankTrackingTask, type RankTrackingInput } from "./rank-tracking/index.js";
