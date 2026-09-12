@@ -64,6 +64,15 @@ describe("blogPostDraftTask 'draft' step", () => {
       },
       db: {
         insertInto: insertIntoFn,
+        // buildStyleContext's two artifacts lookups - no prior approved/
+        // lint_failed history for this tenant+kind yet in these tests.
+        selectFrom: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnThis(),
+          select: vi.fn().mockReturnThis(),
+          orderBy: vi.fn().mockReturnThis(),
+          limit: vi.fn().mockReturnThis(),
+          execute: vi.fn().mockResolvedValue([]),
+        }),
       },
     } as unknown as StepContext;
 
@@ -114,6 +123,15 @@ describe("blogPostDraftTask 'draft' step", () => {
       },
       db: {
         insertInto: insertIntoFn,
+        // buildStyleContext's two artifacts lookups - no prior approved/
+        // lint_failed history for this tenant+kind yet in these tests.
+        selectFrom: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnThis(),
+          select: vi.fn().mockReturnThis(),
+          orderBy: vi.fn().mockReturnThis(),
+          limit: vi.fn().mockReturnThis(),
+          execute: vi.fn().mockResolvedValue([]),
+        }),
       },
     } as unknown as StepContext;
 

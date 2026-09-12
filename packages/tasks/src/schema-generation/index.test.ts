@@ -80,6 +80,21 @@ describe("schemaGenerationTask", () => {
   });
 
   describe("step: generate", () => {
+    beforeEach(() => {
+      // buildStyleContext's two artifacts lookups - no prior approved/
+      // lint_failed history for this tenant+kind yet in these tests. Reset
+      // explicitly rather than rely on the "gather" tests' own
+      // mockReturnValue not leaking through - clearAllMocks() only clears
+      // call history, not implementations already set via mockReturnValue.
+      mockDb.selectFrom = vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnThis(),
+        select: vi.fn().mockReturnThis(),
+        orderBy: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockReturnThis(),
+        execute: vi.fn().mockResolvedValue([]),
+      });
+    });
+
     it("should write a pending_review artifact if LLM passes and self-check passes", async () => {
       const validJsonLd = `{ "@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{ "@type": "Question", "name": "Q1?", "acceptedAnswer": { "@type": "Answer", "text": "A1" } }] }`;
       mockLlmClient.draftWithLintGate.mockResolvedValue({

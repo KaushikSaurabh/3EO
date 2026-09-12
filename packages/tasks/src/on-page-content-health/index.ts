@@ -1,4 +1,5 @@
 import type { StepContext, TaskModule } from "../types.js";
+import { buildStyleContext } from "../content-style-context.js";
 
 export interface OnPageContentHealthInput {
   runId: string;
@@ -80,7 +81,9 @@ export const onPageContentHealthTask: TaskModule = {
           throw new Error("on-page-content-health: llm client is not configured on ctx.clients.llm");
         }
 
-        const draftResult = await ctx.clients.llm.draftWithLintGate(input.prompt);
+        const styleContext = await buildStyleContext(ctx.db, ctx.tenantId, "content_health_triage");
+        const finalPrompt = styleContext ? styleContext + input.prompt : input.prompt;
+        const draftResult = await ctx.clients.llm.draftWithLintGate(finalPrompt);
 
         const status = draftResult.lintPassed ? "pending_review" : "lint_failed";
         const storageRef = "inline";

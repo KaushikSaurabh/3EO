@@ -1,4 +1,5 @@
 import type { StepContext, TaskModule } from "../types.js";
+import { buildStyleContext } from "../content-style-context.js";
 
 export interface BlogPostDraftInput {
   runId: string;
@@ -71,7 +72,9 @@ export const blogPostDraftTask: TaskModule = {
           throw new Error("blog-post-draft: llm client is not configured on ctx.clients.llm");
         }
 
-        const draftResult = await ctx.clients.llm.draftWithLintGate(input.prompt);
+        const styleContext = await buildStyleContext(ctx.db, ctx.tenantId, "blog_post_draft");
+        const finalPrompt = styleContext ? styleContext + input.prompt : input.prompt;
+        const draftResult = await ctx.clients.llm.draftWithLintGate(finalPrompt);
 
         // PRD.md: a lint-clean draft is pending_review; a draft that failed
         // the gate after capped retries is lint_failed, surfaced to a human

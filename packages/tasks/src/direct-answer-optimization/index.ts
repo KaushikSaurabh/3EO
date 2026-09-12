@@ -1,4 +1,5 @@
 import type { StepContext, TaskModule } from "../types.js";
+import { buildStyleContext } from "../content-style-context.js";
 
 export interface DirectAnswerOptimizationInput {
   runId: string;
@@ -67,7 +68,9 @@ export const directAnswerOptimizationTask: TaskModule = {
           throw new Error("direct-answer-optimization: llm client is not configured on ctx.clients.llm");
         }
 
-        const draftResult = await ctx.clients.llm.draftWithLintGate(input.prompt);
+        const styleContext = await buildStyleContext(ctx.db, ctx.tenantId, "direct_answer_suggestions");
+        const finalPrompt = styleContext ? styleContext + input.prompt : input.prompt;
+        const draftResult = await ctx.clients.llm.draftWithLintGate(finalPrompt);
 
         const status = draftResult.lintPassed ? "pending_review" : "lint_failed";
         const storageRef = "inline";

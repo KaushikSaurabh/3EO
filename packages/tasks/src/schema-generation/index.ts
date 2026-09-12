@@ -1,5 +1,6 @@
 import type { StepContext, TaskModule } from "../types.js";
 import { validateHtmlStructuredData } from "../schema-validation/validator.js";
+import { buildStyleContext } from "../content-style-context.js";
 
 export interface SchemaGenerationInput {
   baseUrl: string;
@@ -97,7 +98,9 @@ ${truncatedHtml}
 
 Return ONLY a valid JSON-LD <script type="application/ld+json"> block or a bare JSON object representing the structured data. Do not include markdown formatting or explanations.`;
 
-          const draftResult = await ctx.clients.llm.draftWithLintGate(prompt);
+          const styleContext = await buildStyleContext(ctx.db, ctx.tenantId, "schema_json");
+          const finalPrompt = styleContext ? styleContext + prompt : prompt;
+          const draftResult = await ctx.clients.llm.draftWithLintGate(finalPrompt);
           let generatedContent = draftResult.content.trim();
 
           // Strip markdown code blocks if the LLM still returns them despite instructions
