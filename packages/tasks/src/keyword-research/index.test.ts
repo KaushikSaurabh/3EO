@@ -20,6 +20,20 @@ describe("toMetricsRows (pure)", () => {
     expect(out[0]!.dimensions).toEqual(JSON.stringify({ keyword: "seo tools", competition: "LOW", cpc: 2.5 }));
   });
 
+  it("gives every keyword its own dimensions_hash, not a shared constant", () => {
+    // Regression test: dimensions_hash was hardcoded to the literal "none"
+    // for every row - since metric_key/period_date are also identical
+    // across a batch, that collapsed every keyword in one fetch onto the
+    // same ON CONFLICT target, which Postgres rejects outright the moment
+    // more than one target keyword is configured ("ON CONFLICT DO UPDATE
+    // command cannot affect row a second time").
+    const out = toMetricsRows(sampleKeywordData, { tenantId: "t1", taskId: "keyword-research", runId: "r1" });
+    const hashes = out.map((r) => r.dimensions_hash);
+    expect(new Set(hashes).size).toBe(hashes.length);
+    expect(out[0]!.dimensions_hash).toBe("seo tools");
+    expect(out[1]!.dimensions_hash).toBe("marketing strategy");
+  });
+
   it("stamps every row with the given tenant/task/run", () => {
     const out = toMetricsRows(sampleKeywordData, { tenantId: "t1", taskId: "keyword-research", runId: "r1" });
     for (const row of out) {

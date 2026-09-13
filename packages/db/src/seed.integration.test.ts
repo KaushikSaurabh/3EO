@@ -116,5 +116,75 @@ describe("seed database", () => {
     });
 
     await db.destroy();
+
+    // 5th run: locale on an ALREADY-EXISTING tenant must actually update,
+    // not silently no-op - the real bug this fixes (edunews.today's real
+    // demo tenant sat on the 2840/US placeholder for days because a
+    // changed DEMO_LOCATION_CODE only ever applied at tenant creation).
+    // Also covers the new optional target_keywords/competitor_domains
+    // seeding, which only writes when a value is actually passed.
+    await runSeed(
+      connectionString,
+      "sc-domain:example.com",
+      "properties/999888777",
+      "https://example.com",
+      2356,
+      "hi",
+      "keyword one, keyword two",
+      "competitor-a.com, competitor-b.com"
+    );
+
+    db = createDb(connectionString);
+
+    const tenantRow = await db.selectFrom("tenants").selectAll().where("id", "=", tenantId).executeTakeFirstOrThrow();
+    expect(tenantRow.default_location_code).toBe(2356);
+    expect(tenantRow.default_language_code).toBe("hi");
+
+    await withTenant(db, tenantId, async (trx) => {
+      const keywordsRow = await trx
+        .selectFrom("tenant_properties")
+        .selectAll()
+        .where("provider", "=", "seo")
+        .where("property_type", "=", "target_keywords")
+        .executeTakeFirst();
+      expect(keywordsRow?.property_id).toBe("keyword one, keyword two");
+
+      const competitorsRow = await trx
+        .selectFrom("tenant_properties")
+        .selectAll()
+        .where("provider", "=", "seo")
+        .where("property_type", "=", "competitor_domains")
+        .executeTakeFirst();
+      expect(competitorsRow?.property_id).toBe("competitor-a.com, competitor-b.com");
+    });
+
+    await db.destroy();
+
+    // 6th run: re-seeding with a CHANGED keyword list must replace, not
+    // duplicate - same delete-then-insert reasoning as GA4/base_url.
+    await runSeed(
+      connectionString,
+      "sc-domain:example.com",
+      "properties/999888777",
+      "https://example.com",
+      2356,
+      "hi",
+      "a new keyword"
+    );
+
+    db = createDb(connectionString);
+
+    await withTenant(db, tenantId, async (trx) => {
+      const keywordsRows = await trx
+        .selectFrom("tenant_properties")
+        .selectAll()
+        .where("provider", "=", "seo")
+        .where("property_type", "=", "target_keywords")
+        .execute();
+      expect(keywordsRows).toHaveLength(1);
+      expect(keywordsRows[0]?.property_id).toBe("a new keyword");
+    });
+
+    await db.destroy();
   });
 });

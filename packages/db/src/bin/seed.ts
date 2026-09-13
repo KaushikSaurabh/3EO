@@ -13,15 +13,19 @@ async function main() {
   const demoBaseUrl = process.env.DEMO_BASE_URL || demoSiteUrl;
   const demoLocationCode = Number(process.env.DEMO_LOCATION_CODE) || 2840;
   const demoLanguageCode = process.env.DEMO_LANGUAGE_CODE || "en";
+  const demoTargetKeywords = process.env.DEMO_TARGET_KEYWORDS || undefined;
+  const demoCompetitorDomains = process.env.DEMO_COMPETITOR_DOMAINS || undefined;
 
   console.log(`Using Demo Site URL: ${demoSiteUrl}`);
   console.log(`Using Demo GA4 Property: ${demoGa4PropertyId}`);
   console.log(`Using Demo Base URL: ${demoBaseUrl}`);
   console.log(`Using Demo Locale: location_code=${demoLocationCode} language_code=${demoLanguageCode}`);
+  if (demoTargetKeywords) console.log(`Using Demo Target Keywords: ${demoTargetKeywords}`);
+  if (demoCompetitorDomains) console.log(`Using Demo Competitor Domains: ${demoCompetitorDomains}`);
   console.log(`Connecting to: ${connectionString.replace(/:[^:]+@/, ":***@")}`);
 
   try {
-    await runSeed(connectionString, demoSiteUrl, demoGa4PropertyId, demoBaseUrl, demoLocationCode, demoLanguageCode);
+    await runSeed(connectionString, demoSiteUrl, demoGa4PropertyId, demoBaseUrl, demoLocationCode, demoLanguageCode, demoTargetKeywords, demoCompetitorDomains);
     console.log("Successfully seeded database.");
     process.exit(0);
   } catch (err) {

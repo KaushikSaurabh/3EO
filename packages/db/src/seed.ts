@@ -15,7 +15,12 @@ export async function runSeed(
   // default, not a product default - set explicitly per real tenant at
   // onboarding.
   demoLocationCode: number = 2840,
-  demoLanguageCode: string = "en"
+  demoLanguageCode: string = "en",
+  // Optional - comma-separated. Unset means keyword-research/competitor-
+  // serp-benchmark simply aren't exercised (requireTargetKeywords throws a
+  // clear error rather than silently running with nothing to search).
+  demoTargetKeywords?: string,
+  demoCompetitorDomains?: string
 ) {
   const db = createDb(connectionString);
 
@@ -30,6 +35,20 @@ export async function runSeed(
     let tenantId: string;
     if (existingTenant) {
       tenantId = existingTenant.id;
+      // Locale was previously only ever set at creation - re-running seed
+      // with a corrected DEMO_LOCATION_CODE/DEMO_LANGUAGE_CODE silently had
+      // no effect on an already-existing tenant. Real gap: edunews.today's
+      // own demo tenant sat on the 2840/US placeholder for days after
+      // onboarding a genuinely India-focused site, because nothing ever
+      // re-applied a changed env var to the existing row.
+      await db
+        .updateTable("tenants")
+        .set({
+          default_location_code: demoLocationCode,
+          default_language_code: demoLanguageCode,
+        })
+        .where("id", "=", tenantId)
+        .execute();
     } else {
       const newTenant = await db
         .insertInto("tenants")
@@ -107,6 +126,50 @@ export async function runSeed(
           property_id: demoBaseUrl,
         })
         .execute();
+
+      // Target keywords + named competitors - same delete-then-insert
+      // reasoning as GA4/base_url above (one row per tenant, not one more
+      // every time the value changes). Optional: skip entirely when unset
+      // rather than seed an empty string, which would satisfy
+      // requireTargetKeywords's existence check but produce a keyword list
+      // of [""] after the split/filter.
+      if (demoTargetKeywords) {
+        await trx
+          .deleteFrom("tenant_properties")
+          .where("tenant_id", "=", tenantId)
+          .where("provider", "=", "seo")
+          .where("property_type", "=", "target_keywords")
+          .execute();
+
+        await trx
+          .insertInto("tenant_properties")
+          .values({
+            tenant_id: tenantId,
+            provider: "seo",
+            property_type: "target_keywords",
+            property_id: demoTargetKeywords,
+          })
+          .execute();
+      }
+
+      if (demoCompetitorDomains) {
+        await trx
+          .deleteFrom("tenant_properties")
+          .where("tenant_id", "=", tenantId)
+          .where("provider", "=", "seo")
+          .where("property_type", "=", "competitor_domains")
+          .execute();
+
+        await trx
+          .insertInto("tenant_properties")
+          .values({
+            tenant_id: tenantId,
+            provider: "seo",
+            property_type: "competitor_domains",
+            property_id: demoCompetitorDomains,
+          })
+          .execute();
+      }
 
       // 3. Ensure all 13 tasks exist in tasks table (comment previously said
       // "11" and was already stale before this addition - never updated when

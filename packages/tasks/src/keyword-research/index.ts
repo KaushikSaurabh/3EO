@@ -12,14 +12,13 @@ export function toMetricsRows(
   ctx: { tenantId: string; taskId: string; runId: string }
 ) {
   const periodDate = new Date().toISOString().slice(0, 10);
-  const common = { 
-    tenant_id: ctx.tenantId, 
-    task_id: ctx.taskId, 
-    run_id: ctx.runId, 
-    period_date: periodDate, 
-    dimensions_hash: "none" 
+  const common = {
+    tenant_id: ctx.tenantId,
+    task_id: ctx.taskId,
+    run_id: ctx.runId,
+    period_date: periodDate,
   };
-  
+
   return data.map((kv) => ({
     ...common,
     metric_key: "keyword_search_volume",
@@ -29,6 +28,16 @@ export function toMetricsRows(
       competition: kv.competition,
       cpc: kv.cpc,
     }),
+    // Was hardcoded to the literal string "none" for every row - since
+    // metric_key/period_date are also identical across a whole batch, that
+    // made every keyword in one fetch collide on the same ON CONFLICT
+    // target. Never caught by this file's own unit tests (never asserted
+    // dimensions_hash at all); surfaced immediately against real Postgres
+    // with more than one target keyword: "ON CONFLICT DO UPDATE command
+    // cannot affect row a second time". Matches the real per-row
+    // differentiator every sibling module (rank-tracking,
+    // competitor-serp-benchmark) already uses.
+    dimensions_hash: kv.keyword,
   }));
 }
 
