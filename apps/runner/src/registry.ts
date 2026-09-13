@@ -23,6 +23,7 @@ import {
   rankTrackingTask,
   aiCitationTrackingTask,
   competitorSerpBenchmarkTask,
+  pageSpeedRecommendationsTask,
 } from "@3eo/tasks";
 
 export interface TaskRegistryEntry {
@@ -427,6 +428,14 @@ export function createDefaultRegistry(): TaskRegistry {
         const siteDomain = new URL(baseUrl).hostname;
         const competitorDomains = await requireCompetitorDomains(trx, tenantId);
         return { keywords, locationCode, languageCode, siteDomain, competitorDomains, runId };
+      },
+    },
+    "page-speed-recommendations": {
+      module: pageSpeedRecommendationsTask,
+      // No property lookup needed - it reads the tenant's own psi-cwv
+      // metrics already in the DB, not an external source.
+      prepareInput: async (_trx, _tenantId, runId) => {
+        return { runId };
       },
     },
   };
