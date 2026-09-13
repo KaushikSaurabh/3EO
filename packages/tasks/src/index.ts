@@ -21,3 +21,4 @@ export { schemaGenerationTask, type SchemaGenerationInput } from "./schema-gener
 export { rankTrackingTask, type RankTrackingInput } from "./rank-tracking/index.js";
 export { aiCitationTrackingTask, type AiCitationTrackingStepInput } from "./ai-citation-tracking/index.js";
 export { competitorSerpBenchmarkTask, type CompetitorSerpBenchmarkInput } from "./competitor-serp-benchmark/index.js";
+export { pageSpeedRecommendationsTask, type PageSpeedRecommendationsInput } from "./page-speed-recommendations/index.js";
