@@ -33,7 +33,7 @@ describe("createDefaultRegistry", () => {
     return { selectFrom } as unknown as Kysely<Database>;
   };
 
-  it("registers all 22 tasks", () => {
+  it("registers all 23 tasks", () => {
     const keys = Object.keys(registry);
     expect(keys).toEqual([
       "gsc-health",
@@ -58,6 +58,7 @@ describe("createDefaultRegistry", () => {
       "ai-citation-tracking",
       "competitor-serp-benchmark",
       "page-speed-recommendations",
+      "internal-linking-remediation",
     ]);
   });
 
@@ -554,6 +555,14 @@ describe("createDefaultRegistry", () => {
     it("needs no tenant properties - reads its own psi-cwv metrics directly", async () => {
       const trx = createMockTrx({});
       const input = await registry["page-speed-recommendations"]!.prepareInput(trx, tenantId, runId) as any;
+      expect(input).toEqual({ runId });
+    });
+  });
+
+  describe("internal-linking-remediation", () => {
+    it("needs no tenant properties - reads its own unresolved internal-linking-audit findings directly", async () => {
+      const trx = createMockTrx({});
+      const input = await registry["internal-linking-remediation"]!.prepareInput(trx, tenantId, runId) as any;
       expect(input).toEqual({ runId });
     });
   });

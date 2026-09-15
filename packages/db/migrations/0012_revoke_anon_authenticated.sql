@@ -16,7 +16,24 @@
 -- confirmed closed (401 on every table) after.
 --
 -- Requires an owner-level connection, same as 0011 - not runnable by
--- the app_user-driven runner tick. Applied directly, _migrations row
--- inserted by hand alongside it.
-REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;
+-- the app_user-driven runner tick. Applied directly against production,
+-- _migrations row inserted by hand alongside it.
+--
+-- Guarded by role existence: anon/authenticated are Supabase platform
+-- roles that don't exist on a vanilla local/CI Postgres (embedded-postgres
+-- via packages/db/src/test-db.ts and dev-db.ts run this same migration
+-- set to bootstrap a fresh test/dev database) - an unguarded REVOKE FROM
+-- anon crashed every DB-backed test with "role anon does not exist" the
+-- first time this ran end to end, caught by actually running the full
+-- suite rather than trusting the registry tests alone.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    EXECUTE 'REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon';
+    EXECUTE 'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    EXECUTE 'REVOKE ALL ON ALL TABLES IN SCHEMA public FROM authenticated';
+    EXECUTE 'ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM authenticated';
+  END IF;
+END $$;

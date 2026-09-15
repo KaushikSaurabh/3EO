@@ -24,6 +24,7 @@ import {
   aiCitationTrackingTask,
   competitorSerpBenchmarkTask,
   pageSpeedRecommendationsTask,
+  internalLinkingRemediationTask,
 } from "@3eo/tasks";
 
 export interface TaskRegistryEntry {
@@ -434,6 +435,15 @@ export function createDefaultRegistry(): TaskRegistry {
       module: pageSpeedRecommendationsTask,
       // No property lookup needed - it reads the tenant's own psi-cwv
       // metrics already in the DB, not an external source.
+      prepareInput: async (_trx, _tenantId, runId) => {
+        return { runId };
+      },
+    },
+    "internal-linking-remediation": {
+      module: internalLinkingRemediationTask,
+      // Same shape as page-speed-recommendations - reads the tenant's own
+      // unresolved internal-linking-audit findings already in the DB, no
+      // property lookup needed.
       prepareInput: async (_trx, _tenantId, runId) => {
         return { runId };
       },

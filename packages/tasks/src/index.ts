@@ -22,3 +22,4 @@ export { rankTrackingTask, type RankTrackingInput } from "./rank-tracking/index.
 export { aiCitationTrackingTask, type AiCitationTrackingStepInput } from "./ai-citation-tracking/index.js";
 export { competitorSerpBenchmarkTask, type CompetitorSerpBenchmarkInput } from "./competitor-serp-benchmark/index.js";
 export { pageSpeedRecommendationsTask, type PageSpeedRecommendationsInput } from "./page-speed-recommendations/index.js";
+export { internalLinkingRemediationTask, type InternalLinkingRemediationInput } from "./internal-linking-remediation/index.js";
