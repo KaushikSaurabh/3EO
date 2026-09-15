@@ -163,6 +163,81 @@ describe("DataforseoClient", () => {
     expect(result.costUsd).toBe(0.0015);
   });
 
+  it("fetchBacklinksList makes correct POST request and maps response", async () => {
+    const fetchFn = vi.fn().mockResolvedValue({
+      ok: true,
+      json: vi.fn().mockResolvedValue({
+        tasks: [{
+          cost: 0.005,
+          result: [{
+            items: [
+              {
+                url_from: "https://example.com/page",
+                url_to: "https://mysite.com",
+                anchor: "My Site",
+                dofollow: true,
+                first_seen: "2023-01-01 00:00:00",
+                last_seen: "2023-01-02 00:00:00",
+                domain_from_rank: 500,
+                backlink_spam_score: 1,
+                is_new: false,
+                is_lost: false
+              },
+              {
+                url_from: "https://spam.com",
+                url_to: "https://mysite.com",
+                // missing optional fields to test defaults
+              }
+            ]
+          }]
+        }]
+      })
+    });
+
+    const client = createDataforseoClient("user", "pass", mockLimiter, fetchFn as any);
+    const result = await client.fetchBacklinksList("mysite.com", 200);
+
+    expect(fetchFn).toHaveBeenCalledWith(
+      "https://api.dataforseo.com/v3/backlinks/backlinks/live",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify([{
+          target: "mysite.com",
+          limit: 200,
+          backlinks_status_type: "live",
+          mode: "as_is"
+        }])
+      })
+    );
+
+    expect(result.data).toHaveLength(2);
+    expect(result.data[0]).toEqual({
+      urlFrom: "https://example.com/page",
+      urlTo: "https://mysite.com",
+      anchor: "My Site",
+      dofollow: true,
+      firstSeen: "2023-01-01 00:00:00",
+      lastSeen: "2023-01-02 00:00:00",
+      domainFromRank: 500,
+      backlinkSpamScore: 1,
+      isNew: false,
+      isLost: false
+    });
+    expect(result.data[1]).toEqual({
+      urlFrom: "https://spam.com",
+      urlTo: "https://mysite.com",
+      anchor: null,
+      dofollow: false,
+      firstSeen: null,
+      lastSeen: null,
+      domainFromRank: null,
+      backlinkSpamScore: null,
+      isNew: false,
+      isLost: false
+    });
+    expect(result.costUsd).toBe(0.005);
+  });
+
   it("fetchBulkSpamScores makes correct POST request and maps response", async () => {
     const fetchFn = vi.fn().mockResolvedValue({
       ok: true,

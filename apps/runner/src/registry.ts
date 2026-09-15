@@ -25,6 +25,7 @@ import {
   competitorSerpBenchmarkTask,
   pageSpeedRecommendationsTask,
   internalLinkingRemediationTask,
+  backlinkListTask,
 } from "@3eo/tasks";
 
 export interface TaskRegistryEntry {
@@ -446,6 +447,15 @@ export function createDefaultRegistry(): TaskRegistry {
       // property lookup needed.
       prepareInput: async (_trx, _tenantId, runId) => {
         return { runId };
+      },
+    },
+    "backlink-list": {
+      module: backlinkListTask,
+      // Same target lookup as backlink-audit - both need a real fetchable
+      // base URL, not the GSC site identifier.
+      prepareInput: async (trx, tenantId, runId) => {
+        const target = await requireBaseUrl(trx, tenantId, "backlink-list");
+        return { target, runId };
       },
     },
   };

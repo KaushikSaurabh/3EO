@@ -33,7 +33,7 @@ describe("createDefaultRegistry", () => {
     return { selectFrom } as unknown as Kysely<Database>;
   };
 
-  it("registers all 23 tasks", () => {
+  it("registers all 24 tasks", () => {
     const keys = Object.keys(registry);
     expect(keys).toEqual([
       "gsc-health",
@@ -59,6 +59,7 @@ describe("createDefaultRegistry", () => {
       "competitor-serp-benchmark",
       "page-speed-recommendations",
       "internal-linking-remediation",
+      "backlink-list",
     ]);
   });
 
@@ -564,6 +565,22 @@ describe("createDefaultRegistry", () => {
       const trx = createMockTrx({});
       const input = await registry["internal-linking-remediation"]!.prepareInput(trx, tenantId, runId) as any;
       expect(input).toEqual({ runId });
+    });
+  });
+
+  describe("backlink-list", () => {
+    it("builds correct input from the real base URL, not the GSC identifier", async () => {
+      const trx = createMockTrx({ "site:base_url": { property_id: "https://example.com/" } });
+      const input = await registry["backlink-list"]!.prepareInput(trx, tenantId, runId) as any;
+      expect(input.target).toBe("https://example.com/");
+      expect(input.runId).toBe(runId);
+    });
+
+    it("throws clear error when base_url property is missing", async () => {
+      const trx = createMockTrx({});
+      await expect(registry["backlink-list"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
+        /tenant test-tenant-id has no site base_url property configured/
+      );
     });
   });
 });

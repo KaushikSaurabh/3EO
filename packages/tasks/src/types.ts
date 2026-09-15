@@ -168,6 +168,19 @@ export interface BacklinksSummary {
   referringDomains: number;
 }
 
+export interface BacklinkItem {
+  urlFrom: string;
+  urlTo: string;
+  anchor: string | null;
+  dofollow: boolean;
+  firstSeen: string | null;
+  lastSeen: string | null;
+  domainFromRank: number | null;
+  backlinkSpamScore: number | null;
+  isNew: boolean;
+  isLost: boolean;
+}
+
 export interface KeywordVolume {
   keyword: string;
   searchVolume: number;
@@ -194,6 +207,7 @@ export interface DataforseoClient {
   getSerpResult(taskId: string): Promise<{ data: SerpResult[]; costUsd: number }>;
   fetchBacklinksSummary(target: string): Promise<{ data: BacklinksSummary; costUsd: number }>;
   fetchBulkSpamScores(targets: string[]): Promise<{ data: Record<string, number>; costUsd: number }>;
+  fetchBacklinksList(target: string, limit?: number): Promise<{ data: BacklinkItem[]; costUsd: number }>;
   fetchKeywordSearchVolume(
     keywords: string[],
     locationCode: number,

@@ -23,3 +23,4 @@ export { aiCitationTrackingTask, type AiCitationTrackingStepInput } from "./ai-c
 export { competitorSerpBenchmarkTask, type CompetitorSerpBenchmarkInput } from "./competitor-serp-benchmark/index.js";
 export { pageSpeedRecommendationsTask, type PageSpeedRecommendationsInput } from "./page-speed-recommendations/index.js";
 export { internalLinkingRemediationTask, type InternalLinkingRemediationInput } from "./internal-linking-remediation/index.js";
+export { backlinkListTask, type BacklinkListStepInput } from "./backlink-list/index.js";

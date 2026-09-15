@@ -100,6 +100,28 @@ export function createDataforseoClient(
       }
       return { data, costUsd: result.costUsd };
     },
+    async fetchBacklinksList(target: string, limit?: number) {
+      const result = await makeRequest<any>("POST", "/backlinks/backlinks/live", [{
+        target,
+        limit: limit ?? 100,
+        backlinks_status_type: "live",
+        mode: "as_is"
+      }]);
+      const items = result.data.tasks?.[0]?.result?.[0]?.items || [];
+      const data = items.map((item: any) => ({
+        urlFrom: item.url_from,
+        urlTo: item.url_to,
+        anchor: item.anchor ?? null,
+        dofollow: item.dofollow ?? false,
+        firstSeen: item.first_seen ?? null,
+        lastSeen: item.last_seen ?? null,
+        domainFromRank: item.domain_from_rank ?? null,
+        backlinkSpamScore: item.backlink_spam_score ?? null,
+        isNew: item.is_new ?? false,
+        isLost: item.is_lost ?? false
+      }));
+      return { data, costUsd: result.costUsd };
+    },
     async fetchKeywordSearchVolume(keywords: string[], locationCode: number, languageCode: string) {
       const result = await makeRequest<any>("POST", "/keywords_data/google_ads/search_volume/live", [{ keywords, location_code: locationCode, language_code: languageCode }]);
       const items = result.data.tasks[0].result || [];
