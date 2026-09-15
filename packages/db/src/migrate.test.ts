@@ -19,10 +19,14 @@ function makeMigrationsDir(files: Record<string, string>): string {
   return dir;
 }
 
-function makeMockPool(appliedNames: string[] = []) {
+function makeMockPool(appliedNames: string[] = [], opts: { migrationsTableExists?: boolean } = {}) {
+  const { migrationsTableExists = true } = opts;
   const queries: string[] = [];
   const query = vi.fn((sql: string) => {
     queries.push(sql);
+    if (sql.includes("to_regclass")) {
+      return Promise.resolve({ rows: [{ exists: migrationsTableExists }] });
+    }
     if (sql.trim().startsWith("SELECT name FROM _migrations")) {
       return Promise.resolve({ rows: appliedNames.map((name) => ({ name })) });
     }
@@ -89,5 +93,23 @@ describe("applyMigrations", () => {
     const result = await applyMigrations(pool, { migrationsDir: dir });
 
     expect(result.applied).toEqual(["0001_first.sql"]);
+  });
+
+  it("never attempts CREATE TABLE when _migrations already exists - real prod bug, 2026-09-15: the production role lost CREATE on schema public, and a plain IF NOT EXISTS checks that privilege unconditionally even against an existing table", async () => {
+    dir = makeMigrationsDir({ "0001_first.sql": "-- first" });
+    const { pool, queries } = makeMockPool([], { migrationsTableExists: true });
+
+    await applyMigrations(pool, { migrationsDir: dir });
+
+    expect(queries.some((q) => q.includes("CREATE TABLE"))).toBe(false);
+  });
+
+  it("still creates _migrations on a genuinely fresh database", async () => {
+    dir = makeMigrationsDir({ "0001_first.sql": "-- first" });
+    const { pool, queries } = makeMockPool([], { migrationsTableExists: false });
+
+    await applyMigrations(pool, { migrationsDir: dir });
+
+    expect(queries.some((q) => q.includes("CREATE TABLE") && q.includes("_migrations"))).toBe(true);
   });
 });

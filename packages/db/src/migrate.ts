@@ -54,12 +54,26 @@ export async function applyMigrations(
   const migrationsDir = opts.migrationsDir ?? path.join(__dirname, "..", "migrations");
   const log = opts.log ?? (() => {});
 
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS _migrations (
-      name TEXT PRIMARY KEY,
-      applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    );
-  `);
+  // Plain `CREATE TABLE IF NOT EXISTS` checks CREATE privilege on the
+  // schema unconditionally, even when the table already exists - confirmed
+  // live 2026-09-15: the production role lost CREATE on schema public
+  // (Supabase revoked the implicit PUBLIC grant it had only ever inherited,
+  // never an explicit one) and every tick died here for ~2 days even though
+  // _migrations had existed the whole time. to_regclass is a catalog
+  // lookup, not a privilege-gated DDL attempt, so the steady-state path
+  // (table already exists) needs no CREATE privilege at all. A genuinely
+  // fresh database still needs an elevated role for the one-time bootstrap.
+  const { rows: [existing] } = await pool.query<{ exists: boolean }>(
+    `SELECT to_regclass('public._migrations') IS NOT NULL AS exists`
+  );
+  if (!existing?.exists) {
+    await pool.query(`
+      CREATE TABLE _migrations (
+        name TEXT PRIMARY KEY,
+        applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+    `);
+  }
 
   const appliedRes = await pool.query(`SELECT name FROM _migrations`);
   const appliedSet = new Set(appliedRes.rows.map((r: { name: string }) => r.name));
