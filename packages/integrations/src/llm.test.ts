@@ -373,4 +373,137 @@ describe("LlmClient - Groq provider", () => {
     await expect(client.draftWithLintGate("Prompt")).rejects.toThrow("Python not found");
     expect(fs.unlink).toHaveBeenCalledTimes(1);
   });
+
+  describe("describeImage", () => {
+    const publicResolver = async () => ["93.184.216.34"]; // any public-looking IP
+
+    it("groq: sends the image URL directly, no base64 fetch needed", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ choices: [{ message: { content: "A red shoe." } }] }),
+      } as unknown as Response);
+
+      const client = createLlmClient("fake-key", { provider: "groq", fetchFn: mockFetch as typeof fetch });
+      const result = await client.describeImage!("https://cdn.example.com/shoe.jpg", "describe it");
+
+      expect(result.content).toBe("A red shoe.");
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      const [url, init] = mockFetch.mock.calls[0];
+      expect(url).toBe("https://api.groq.com/openai/v1/chat/completions");
+      const body = JSON.parse(init.body);
+      expect(body.model).toBe("qwen/qwen3.6-27b");
+      expect(body.messages[0].content).toEqual([
+        { type: "text", text: "describe it" },
+        { type: "image_url", image_url: { url: "https://cdn.example.com/shoe.jpg" } },
+      ]);
+    });
+
+    it("gemini: fetches the image, base64-encodes it, sends inline_data with the real mime type", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({ "content-type": "image/png" }),
+        arrayBuffer: async () => new TextEncoder().encode("fake-png-bytes").buffer,
+      } as unknown as Response);
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ candidates: [{ content: { parts: [{ text: "A blue hat." }] } }] }),
+      } as unknown as Response);
+
+      const client = createLlmClient("fake-key", {
+        provider: "gemini",
+        fetchFn: mockFetch as typeof fetch,
+        dnsResolver: publicResolver,
+      });
+      const result = await client.describeImage!("https://cdn.example.com/hat.png", "describe it");
+
+      expect(result.content).toBe("A blue hat.");
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      const [imgUrl, imgInit] = mockFetch.mock.calls[0];
+      expect(imgUrl).toBe("https://cdn.example.com/hat.png");
+      expect(imgInit).toEqual({ redirect: "manual" });
+      const [, apiInit] = mockFetch.mock.calls[1];
+      const body = JSON.parse(apiInit.body);
+      expect(body.contents[0].parts[1].inline_data.mime_type).toBe("image/png");
+      expect(body.contents[0].parts[1].inline_data.data).toBe(
+        Buffer.from(new TextEncoder().encode("fake-png-bytes")).toString("base64")
+      );
+    });
+
+    it("gemini: refuses to fetch an image URL that resolves to a private IP (SSRF)", async () => {
+      const client = createLlmClient("fake-key", {
+        provider: "gemini",
+        fetchFn: mockFetch as typeof fetch,
+      });
+
+      await expect(client.describeImage!("http://127.0.0.1/evil.jpg")).rejects.toThrow(
+        /private\/reserved address/
+      );
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it("gemini: refuses to follow a redirect into a private IP (metadata endpoint)", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        status: 302,
+        headers: new Headers({ location: "http://169.254.169.254/latest/meta-data/" }),
+      } as unknown as Response);
+
+      const client = createLlmClient("fake-key", {
+        provider: "gemini",
+        fetchFn: mockFetch as typeof fetch,
+        dnsResolver: publicResolver,
+      });
+
+      await expect(client.describeImage!("https://cdn.example.com/redirect.jpg")).rejects.toThrow(
+        /private\/reserved address/
+      );
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("gemini: rejects a non-image content-type", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({ "content-type": "text/html" }),
+      } as unknown as Response);
+
+      const client = createLlmClient("fake-key", {
+        provider: "gemini",
+        fetchFn: mockFetch as typeof fetch,
+        dnsResolver: publicResolver,
+      });
+
+      await expect(client.describeImage!("https://cdn.example.com/notanimage")).rejects.toThrow(
+        /did not return an image content-type/
+      );
+    });
+
+    it("gemini: rejects an image over the size cap via Content-Length", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers({ "content-type": "image/jpeg", "content-length": String(21 * 1024 * 1024) }),
+      } as unknown as Response);
+
+      const client = createLlmClient("fake-key", {
+        provider: "gemini",
+        fetchFn: mockFetch as typeof fetch,
+        dnsResolver: publicResolver,
+      });
+
+      await expect(client.describeImage!("https://cdn.example.com/huge.jpg")).rejects.toThrow(
+        /exceeds/
+      );
+    });
+
+    it("anthropic/openai: describeImage is not present on the client at all", () => {
+      const anthropicClient = createLlmClient("fake-key", { provider: "anthropic", fetchFn: mockFetch as typeof fetch });
+      const openaiClient = createLlmClient("fake-key", { provider: "openai", fetchFn: mockFetch as typeof fetch });
+      expect(anthropicClient.describeImage).toBeUndefined();
+      expect(openaiClient.describeImage).toBeUndefined();
+    });
+  });
 });

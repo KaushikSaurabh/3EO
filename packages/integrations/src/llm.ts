@@ -5,6 +5,69 @@ import * as crypto from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type { LlmClient, LlmDraftResult } from "@3eo/tasks";
+import { validateDnsAndIp } from "./crawler.js";
+
+// describeImage's imageUrl comes from a crawled page (image-alt-audit's
+// findings, resolved by alt-text-generation) - an attacker-influenced <img
+// src> could point at localhost or a cloud metadata endpoint, and this
+// function runs server-side, so a naive fetch(imageUrl) is a real SSRF
+// vector (flagged by security review 2026-09-16 on the gemini branch below,
+// which self-fetches the image; Groq's image_url path has the SAME provider
+// fetch it, not us, so it isn't this server's SSRF surface). Reuses
+// crawler.ts's validateDnsAndIp (same private-IP/metadata blocklist) but
+// deliberately skips its same-origin check - unlike a crawl, a legitimate
+// image is routinely cross-origin (a CDN subdomain), so same-origin would
+// reject real images, not just attacks. Manual redirect handling mirrors
+// the exact bug class already caught once in crawler.ts's own robots.txt
+// fetch: a plain `redirect: "follow"` lets a redirect to a private IP
+// sail through unvalidated.
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024; // matches Groq's own documented image-URL limit
+
+async function fetchImageSafely(
+  imageUrl: string,
+  fetchFn: typeof fetch,
+  dnsResolver?: (host: string) => Promise<string[]>,
+  maxRedirects = 5
+): Promise<{ mimeType: string; base64Data: string }> {
+  let currentUrl = imageUrl;
+
+  for (let hop = 0; ; hop++) {
+    const parsed = new URL(currentUrl);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw new Error(`describeImage: unsupported image URL scheme "${parsed.protocol}"`);
+    }
+    if (!(await validateDnsAndIp(parsed.hostname, dnsResolver))) {
+      throw new Error(`describeImage: image URL resolves to a private/reserved address, refusing to fetch: ${currentUrl}`);
+    }
+
+    const res = await fetchFn(currentUrl, { redirect: "manual" });
+
+    if ([301, 302, 303, 307, 308].includes(res.status)) {
+      const location = res.headers.get("location");
+      if (!location) throw new Error(`describeImage: redirect from ${currentUrl} had no Location header`);
+      if (hop >= maxRedirects) throw new Error(`describeImage: too many redirects fetching image (>${maxRedirects})`);
+      currentUrl = new URL(location, currentUrl).toString();
+      continue;
+    }
+
+    if (!res.ok) {
+      throw new Error(`Failed to fetch image from ${currentUrl}: ${res.status}`);
+    }
+    const mimeType = res.headers.get("content-type") || "";
+    if (!mimeType.startsWith("image/")) {
+      throw new Error(`Fetched URL did not return an image content-type: ${mimeType}`);
+    }
+    const contentLength = Number(res.headers.get("content-length"));
+    if (contentLength && contentLength > MAX_IMAGE_BYTES) {
+      throw new Error(`describeImage: image at ${currentUrl} exceeds ${MAX_IMAGE_BYTES} bytes`);
+    }
+    const arrayBuffer = await res.arrayBuffer();
+    if (arrayBuffer.byteLength > MAX_IMAGE_BYTES) {
+      throw new Error(`describeImage: image at ${currentUrl} exceeds ${MAX_IMAGE_BYTES} bytes`);
+    }
+    return { mimeType, base64Data: Buffer.from(arrayBuffer).toString("base64") };
+  }
+}
 
 // Bump this when a newer Claude model should be the default - one line, not
 // a scavenger hunt. Current as of Phase 2 (2026-09).
@@ -113,10 +176,12 @@ export function createLlmClient(
     maxAttempts?: number;
     fetchFn?: typeof fetch;
     execFileFn?: typeof import("node:child_process").execFile;
+    dnsResolver?: (host: string) => Promise<string[]>;
   }
 ): LlmClient {
   const providerKey = options?.provider ?? "anthropic";
   const provider = PROVIDERS[providerKey];
+  const dnsResolver = options?.dnsResolver;
   
   // Keep the explicit DEFAULT_MODEL fallback specifically for anthropic if we change it dynamically,
   // though using provider.defaultModel handles it cleanly.
@@ -240,17 +305,8 @@ export function createLlmClient(
           const data = await (res.json() as Promise<any>);
           return { content: provider.extractText(data) };
         } else if (providerKey === "gemini") {
-          const imgRes = await fetchFn(imageUrl);
-          if (!imgRes.ok) {
-            throw new Error(`Failed to fetch image from ${imageUrl}: ${imgRes.status}`);
-          }
-          const mimeType = imgRes.headers.get("content-type") || "";
-          if (!mimeType.startsWith("image/")) {
-            throw new Error(`Fetched URL did not return an image content-type: ${mimeType}`);
-          }
-          const arrayBuffer = await imgRes.arrayBuffer();
-          const base64Data = Buffer.from(arrayBuffer).toString("base64");
-          
+          const { mimeType, base64Data } = await fetchImageSafely(imageUrl, fetchFn, dnsResolver);
+
           const resolvedUrl = provider.endpoint(model);
           const url = provider.buildAuthedUrl
             ? provider.buildAuthedUrl(resolvedUrl, apiKey)
