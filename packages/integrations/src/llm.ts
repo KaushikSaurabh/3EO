@@ -135,10 +135,7 @@ export function createLlmClient(
   const promisedExecFile = promisify(rawExecFileFn);
 
   return {
-    async draftWithLintGate(
-      prompt: string,
-      maxAttempts?: number
-    ): Promise<LlmDraftResult> {
+    async draftWithLintGate(prompt: string, maxAttempts?: number): Promise<LlmDraftResult> {
       const attemptsLimit = maxAttempts ?? defaultMaxAttempts;
 
       let attempts = 0;
@@ -208,5 +205,84 @@ export function createLlmClient(
         lintOutput: lastLintOutput,
       };
     },
+    ...(providerKey === "groq" || providerKey === "gemini" ? {
+      async describeImage(imageUrl: string, instructions: string = "Describe this image."): Promise<{ content: string }> {
+        if (providerKey === "groq") {
+          // Vision-capable model id, per docs "qwen/qwen3.6-27b"
+          const visionModel = "qwen/qwen3.6-27b";
+          const resolvedUrl = provider.endpoint(visionModel);
+          const url = provider.buildAuthedUrl
+            ? provider.buildAuthedUrl(resolvedUrl, apiKey)
+            : resolvedUrl;
+            
+          const body = JSON.stringify({
+            model: visionModel,
+            messages: [{ 
+              role: "user", 
+              content: [ 
+                { type: "text", text: instructions }, 
+                { type: "image_url", image_url: { url: imageUrl } } 
+              ] 
+            }]
+          });
+          
+          const res = await fetchFn(url, {
+            method: "POST",
+            headers: provider.buildHeaders(apiKey),
+            body,
+          });
+          
+          if (!res.ok) {
+            const errText = await res.text().catch(() => "");
+            throw new Error(`Groq API failed (${res.status}): ${errText}`);
+          }
+          
+          const data = await (res.json() as Promise<any>);
+          return { content: provider.extractText(data) };
+        } else if (providerKey === "gemini") {
+          const imgRes = await fetchFn(imageUrl);
+          if (!imgRes.ok) {
+            throw new Error(`Failed to fetch image from ${imageUrl}: ${imgRes.status}`);
+          }
+          const mimeType = imgRes.headers.get("content-type") || "";
+          if (!mimeType.startsWith("image/")) {
+            throw new Error(`Fetched URL did not return an image content-type: ${mimeType}`);
+          }
+          const arrayBuffer = await imgRes.arrayBuffer();
+          const base64Data = Buffer.from(arrayBuffer).toString("base64");
+          
+          const resolvedUrl = provider.endpoint(model);
+          const url = provider.buildAuthedUrl
+            ? provider.buildAuthedUrl(resolvedUrl, apiKey)
+            : resolvedUrl;
+            
+          const body = JSON.stringify({
+            contents: [{ 
+              parts: [ 
+                { text: instructions }, 
+                { inline_data: { mime_type: mimeType, data: base64Data } } 
+              ] 
+            }]
+          });
+          
+          const res = await fetchFn(url, {
+            method: "POST",
+            headers: provider.buildHeaders(apiKey),
+            body,
+          });
+          
+          if (!res.ok) {
+            const errText = await res.text().catch(() => "");
+            throw new Error(`Gemini API failed (${res.status}): ${errText}`);
+          }
+          
+          const data = await (res.json() as Promise<any>);
+          return { content: provider.extractText(data) };
+        }
+        
+        throw new Error("unreachable");
+      }
+    } : {})
+
   };
 }

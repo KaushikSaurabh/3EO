@@ -14,6 +14,48 @@ function fakeClient(result: LlmDraftResult | Error): LlmClient {
 const okResult: LlmDraftResult = { content: "hi", attempts: 1, lintPassed: true, lintOutput: "" };
 
 describe("createLlmRouter", () => {
+  describe("describeImage", () => {
+    it("falls through when an entry lacks the method and throws clear combined error", async () => {
+      const anthropicClient = {
+        draftWithLintGate: vi.fn(),
+      }; // No describeImage
+      
+      const groqClient = {
+        draftWithLintGate: vi.fn(),
+        describeImage: vi.fn().mockRejectedValue(new Error("groq failed")),
+      };
+      
+      const router = createLlmRouter([
+        { name: "Anthropic", client: anthropicClient as any },
+        { name: "Groq", client: groqClient as any },
+      ]);
+      
+      await expect(router.describeImage!("http://img", "prompt")).rejects.toThrow(
+        /Anthropic: vision not supported \(describeImage missing\).*Groq: groq failed/s
+      );
+    });
+
+    it("succeeds if a fallback has the method and succeeds", async () => {
+      const anthropicClient = {
+        draftWithLintGate: vi.fn(),
+      }; // No describeImage
+      
+      const groqClient = {
+        draftWithLintGate: vi.fn(),
+        describeImage: vi.fn().mockResolvedValue({ content: "groq success" }),
+      };
+      
+      const router = createLlmRouter([
+        { name: "Anthropic", client: anthropicClient as any },
+        { name: "Groq", client: groqClient as any },
+      ]);
+      
+      const result = await router.describeImage!("http://img", "prompt");
+      expect(result.content).toBe("groq success");
+      expect(groqClient.describeImage).toHaveBeenCalledWith("http://img", "prompt");
+    });
+  });
+
   it("throws when constructed with no entries", () => {
     expect(() => createLlmRouter([])).toThrow(/at least one provider/);
   });

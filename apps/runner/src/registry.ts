@@ -26,6 +26,7 @@ import {
   pageSpeedRecommendationsTask,
   internalLinkingRemediationTask,
   backlinkListTask,
+  altTextGenerationTask,
 } from "@3eo/tasks";
 
 export interface TaskRegistryEntry {
@@ -456,6 +457,15 @@ export function createDefaultRegistry(): TaskRegistry {
       prepareInput: async (trx, tenantId, runId) => {
         const target = await requireBaseUrl(trx, tenantId, "backlink-list");
         return { target, runId };
+      },
+    },
+    "alt-text-generation": {
+      module: altTextGenerationTask,
+      // Same shape as internal-linking-remediation - reads the tenant's own
+      // unresolved image-alt-audit findings already in the DB, no property
+      // lookup needed.
+      prepareInput: async (_trx, _tenantId, runId) => {
+        return { runId };
       },
     },
   };

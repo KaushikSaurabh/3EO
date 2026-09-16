@@ -150,6 +150,7 @@ export interface LlmClient {
    * retries; `lintPassed: false` on the final attempt means the caller
    * should surface a `lint_failed` status, not silently ship the draft. */
   draftWithLintGate(prompt: string, maxAttempts?: number): Promise<LlmDraftResult>;
+  describeImage?(imageUrl: string, instructions?: string): Promise<{ content: string }>;
 }
 
 export interface SerpResult {

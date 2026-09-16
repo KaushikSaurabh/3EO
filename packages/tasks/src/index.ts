@@ -24,3 +24,4 @@ export { competitorSerpBenchmarkTask, type CompetitorSerpBenchmarkInput } from "
 export { pageSpeedRecommendationsTask, type PageSpeedRecommendationsInput } from "./page-speed-recommendations/index.js";
 export { internalLinkingRemediationTask, type InternalLinkingRemediationInput } from "./internal-linking-remediation/index.js";
 export { backlinkListTask, type BacklinkListStepInput } from "./backlink-list/index.js";
+export { altTextGenerationTask, type AltTextGenerationInput } from "./alt-text-generation/index.js";

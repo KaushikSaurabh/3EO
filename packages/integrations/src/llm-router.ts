@@ -64,6 +64,34 @@ export function createLlmRouter(
         `createLlmRouter: all ${entries.length} provider(s) failed.\n${failures.join("\n")}`
       );
     },
+
+    async describeImage(imageUrl: string, instructions?: string): Promise<{ content: string }> {
+      const order =
+        policy === "rotate"
+          ? [...entries.slice(rotateIndex), ...entries.slice(0, rotateIndex)]
+          : entries;
+
+      if (policy === "rotate") {
+        rotateIndex = (rotateIndex + 1) % entries.length;
+      }
+
+      const failures: string[] = [];
+      for (const entry of order) {
+        if (!entry.client.describeImage) {
+          failures.push(`${entry.name}: vision not supported (describeImage missing)`);
+          continue;
+        }
+        try {
+          return await entry.client.describeImage(imageUrl, instructions);
+        } catch (err) {
+          failures.push(`${entry.name}: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+
+      throw new Error(
+        `createLlmRouter: all ${entries.length} provider(s) failed.\n${failures.join("\n")}`
+      );
+    },
   };
 }
 

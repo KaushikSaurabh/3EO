@@ -33,7 +33,7 @@ describe("createDefaultRegistry", () => {
     return { selectFrom } as unknown as Kysely<Database>;
   };
 
-  it("registers all 24 tasks", () => {
+  it("registers all 25 tasks", () => {
     const keys = Object.keys(registry);
     expect(keys).toEqual([
       "gsc-health",
@@ -60,6 +60,7 @@ describe("createDefaultRegistry", () => {
       "page-speed-recommendations",
       "internal-linking-remediation",
       "backlink-list",
+      "alt-text-generation",
     ]);
   });
 
@@ -581,6 +582,14 @@ describe("createDefaultRegistry", () => {
       await expect(registry["backlink-list"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
         /tenant test-tenant-id has no site base_url property configured/
       );
+    });
+  });
+
+  describe("alt-text-generation", () => {
+    it("needs no tenant properties - reads its own unresolved image-alt-audit findings directly", async () => {
+      const trx = createMockTrx({});
+      const input = await registry["alt-text-generation"]!.prepareInput(trx, tenantId, runId) as any;
+      expect(input).toEqual({ runId });
     });
   });
 });
