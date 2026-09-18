@@ -9,7 +9,8 @@ export interface BlogPostDraftInput {
 
 export function composePromptBrief(
   findings: Array<{ finding_type: string; severity: string; detail: any }>,
-  metrics: Array<{ metric_key: string; value: string | number; period_date: string }>
+  metrics: Array<{ metric_key: string; value: string | number; period_date: string }>,
+  topQueries: Array<{ query: string; clicks: number }>
 ): string {
   let brief = "Context for Blog Post Draft:\n\n";
 
@@ -29,7 +30,45 @@ export function composePromptBrief(
     brief += "\n";
   }
 
-  brief += "Please draft a technical SEO and performance blog post addressing the above observations.";
+  if (topQueries.length > 0) {
+    brief += "Real GSC Top Queries (For FAQ sourcing):\n";
+    for (const q of topQueries) {
+      brief += `- "${q.query}" (${q.clicks} clicks)\n`;
+    }
+    brief += "\n";
+  }
+
+  brief += `Please draft a technical SEO and performance blog post addressing the above observations.
+You MUST output a JSON object exactly matching this Keystatic schema:
+{
+  "title": "A real, generated title",
+  "dek": "A real standfirst/dek generated from the content",
+  "takeaways": ["String array of takeaways"],
+  "figures": [{"n": "number", "unit": "unit", "label": "label"}],
+  "figuresSource": [{"label": "label", "href": "url"}],
+  "faq": [{"q": "Question (must be from the provided Real GSC Top Queries)?", "a": "Answer (30-50 words)"}],
+  "sources": [{"label": "label", "href": "url"}],
+  "category": "reasonable category",
+  "tags": ["tag1", "tag2"],
+  "body": "The actual article content formatted as MDX following the structure rules."
+}
+
+CRITICAL INSTRUCTIONS FOR JSON PROPERTIES:
+- \`takeaways\`, \`figures\`, \`figuresSource\`, \`sources\` must be grounded strictly in the provided findings/metrics. Do not invent numbers or guess URLs.
+- \`faq\` MUST only use questions from the "Real GSC Top Queries" section provided above. If no top queries are provided, \`faq\` must be an empty array [].
+- \`hero\` and \`author\` must be completely omitted (OUT OF SCOPE, do not populate even with placeholders).
+
+CRITICAL INSTRUCTIONS FOR \`body\` FIELD (MDX):
+- Must have exactly ONE true H1 (e.g. \`# Title\`).
+- Every subheading (H2) must be in QUESTION format (end in '?'), except for Conclusion and FAQ.
+- Each section (split by H2) must have >= 2 paragraphs and >= 120 words.
+- The conclusion must be a single H2 called \`## Conclusion\`, exactly one paragraph, and <= 100 words.
+- If you have FAQs, they must be in an H2 exactly titled \`## Frequently Asked Questions\`, and each question must be an H3 starting with \`### Q: \`. Answers must be 30-50 words.
+- The article should ideally be 1800+ words if the topic supports it, but do not pad with filler.
+- DO NOT USE EM-DASHES (—). Use en-dashes (–) only for ranges.
+
+Output valid JSON only. No surrounding markdown formatting (do not wrap in \`\`\`json).
+`;
   return brief;
 }
 
@@ -59,8 +98,30 @@ export const blogPostDraftTask: TaskModule = {
           .limit(20)
           .execute();
 
-        const brief = composePromptBrief(findings, metrics);
-        ctx.logger.info("blog-post-draft: gathered context", { findingsCount: findings.length, metricsCount: metrics.length });
+        const prop = await ctx.db
+          .selectFrom("tenant_properties")
+          .where("tenant_id", "=", ctx.tenantId)
+          .where("provider", "=", "gsc")
+          .where("property_type", "=", "site_url")
+          .select("property_id")
+          .executeTakeFirst();
+
+        let topQueries: Array<{ query: string; clicks: number }> = [];
+
+        if (prop && ctx.clients.gsc?.fetchTopQueries) {
+          try {
+             const queries = await ctx.clients.gsc.fetchTopQueries(prop.property_id, {
+               startDate: periodStart,
+               endDate: periodEnd,
+             }, 10);
+             topQueries = queries.map(q => ({ query: q.query, clicks: q.clicks }));
+          } catch (e) {
+             ctx.logger.warn("blog-post-draft: failed to fetch top queries for FAQ", { error: e });
+          }
+        }
+
+        const brief = composePromptBrief(findings, metrics, topQueries);
+        ctx.logger.info("blog-post-draft: gathered context", { findingsCount: findings.length, metricsCount: metrics.length, queriesCount: topQueries.length });
 
         return { prompt: brief, ...input };
       },
@@ -74,7 +135,7 @@ export const blogPostDraftTask: TaskModule = {
 
         const styleContext = await buildStyleContext(ctx.db, ctx.tenantId, "blog_post_draft");
         const finalPrompt = styleContext ? styleContext + input.prompt : input.prompt;
-        const draftResult = await ctx.clients.llm.draftWithLintGate(finalPrompt);
+        const draftResult = await ctx.clients.llm.draftWithLintGate(finalPrompt, undefined, { checkArticleStructure: true });
 
         // PRD.md: a lint-clean draft is pending_review; a draft that failed
         // the gate after capped retries is lint_failed, surfaced to a human

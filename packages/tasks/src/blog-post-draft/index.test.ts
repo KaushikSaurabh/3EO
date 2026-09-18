@@ -3,28 +3,105 @@ import { composePromptBrief, blogPostDraftTask } from "./index.js";
 import type { StepContext } from "../types.js";
 
 describe("blogPostDraftTask pure composition logic", () => {
-  it("constructs a brief string from findings and metrics", () => {
+  it("constructs a brief string from findings, metrics, and top queries", () => {
     const findings = [
       { finding_type: "missing_alt", severity: "warning", detail: { src: "image.png" } }
     ];
     const metrics = [
       { metric_key: "gsc_clicks", value: "100", period_date: "2026-08-30" }
     ];
+    const topQueries = [
+      { query: "what is technical seo", clicks: 50 }
+    ];
 
-    const brief = composePromptBrief(findings, metrics);
+    const brief = composePromptBrief(findings, metrics, topQueries);
 
     expect(brief).toContain("Context for Blog Post Draft:");
     expect(brief).toContain("[WARNING] missing_alt:");
     expect(brief).toContain("image.png");
     expect(brief).toContain("gsc_clicks (2026-08-30): 100");
+    expect(brief).toContain("Real GSC Top Queries (For FAQ sourcing):");
+    expect(brief).toContain('"what is technical seo" (50 clicks)');
     expect(brief).toContain("Please draft a technical SEO");
+    expect(brief).toContain("Keystatic schema");
   });
 
   it("handles empty arrays gracefully", () => {
-    const brief = composePromptBrief([], []);
+    const brief = composePromptBrief([], [], []);
     expect(brief).not.toContain("Recent Findings:");
     expect(brief).not.toContain("Recent Metrics:");
+    expect(brief).not.toContain("Real GSC Top Queries (For FAQ sourcing):");
     expect(brief).toContain("Please draft a technical SEO");
+  });
+});
+
+describe("blogPostDraftTask 'gather' step", () => {
+  const step = blogPostDraftTask.steps.find((s) => s.name === "gather");
+
+  it("fetches top queries if GSC client is configured and tenant property exists", async () => {
+    const findings = [{ finding_type: "x", severity: "y", detail: {} }];
+    const metrics = [{ metric_key: "k", value: 1, period_date: "2026-01-01" }];
+
+    const db = {
+      selectFrom: vi.fn().mockImplementation((table) => {
+        if (table === "findings") {
+          return { where: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(), execute: vi.fn().mockResolvedValue(findings) };
+        } else if (table === "metrics") {
+          return { where: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(), execute: vi.fn().mockResolvedValue(metrics) };
+        } else if (table === "tenant_properties") {
+          return { where: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(), executeTakeFirst: vi.fn().mockResolvedValue({ property_id: "sc-domain:example.com" }) };
+        }
+      })
+    };
+
+    const fetchTopQueries = vi.fn().mockResolvedValue([
+      { query: "query1", clicks: 10, impressions: 100, ctr: 0.1, position: 5 }
+    ]);
+
+    const mockCtx = {
+      tenantId: "tenant-123",
+      db,
+      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      clients: {
+        gsc: { fetchTopQueries }
+      }
+    } as unknown as StepContext;
+
+    const res = await step!.run(mockCtx, { runId: "r-1", periodStart: "2026-01-01", periodEnd: "2026-01-31" });
+
+    expect(fetchTopQueries).toHaveBeenCalledWith("sc-domain:example.com", { startDate: "2026-01-01", endDate: "2026-01-31" }, 10);
+    expect(res.prompt).toContain('"query1" (10 clicks)');
+  });
+
+  it("proceeds without top queries if fetch fails", async () => {
+    const db = {
+      selectFrom: vi.fn().mockImplementation((table) => {
+        if (table === "findings") {
+          return { where: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(), execute: vi.fn().mockResolvedValue([]) };
+        } else if (table === "metrics") {
+          return { where: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(), execute: vi.fn().mockResolvedValue([]) };
+        } else if (table === "tenant_properties") {
+          return { where: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(), executeTakeFirst: vi.fn().mockResolvedValue({ property_id: "sc-domain:example.com" }) };
+        }
+      })
+    };
+
+    const fetchTopQueries = vi.fn().mockRejectedValue(new Error("API failure"));
+
+    const mockCtx = {
+      tenantId: "tenant-123",
+      db,
+      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      clients: {
+        gsc: { fetchTopQueries }
+      }
+    } as unknown as StepContext;
+
+    const res = await step!.run(mockCtx, { runId: "r-1", periodStart: "2026-01-01", periodEnd: "2026-01-31" });
+
+    expect(fetchTopQueries).toHaveBeenCalled();
+    expect(mockCtx.logger.warn).toHaveBeenCalledWith("blog-post-draft: failed to fetch top queries for FAQ", expect.any(Object));
+    expect(res.prompt).not.toContain("Real GSC Top Queries (For FAQ sourcing):");
   });
 });
 
@@ -83,7 +160,7 @@ describe("blogPostDraftTask 'draft' step", () => {
       periodEnd: "2026-01-31",
     });
 
-    expect(mockCtx.clients.llm!.draftWithLintGate).toHaveBeenCalledWith("test");
+    expect(mockCtx.clients.llm!.draftWithLintGate).toHaveBeenCalledWith("test", undefined, { checkArticleStructure: true });
     expect(insertIntoFn).toHaveBeenCalledWith("artifacts");
     expect(valuesFn).toHaveBeenCalledWith(expect.objectContaining({
       kind: "blog_post_draft",

@@ -6,6 +6,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type { LlmClient, LlmDraftResult } from "@3eo/tasks";
 import { validateDnsAndIp } from "./crawler.js";
+import { lintContentStructure } from "./content-structure-lint.js";
 
 // describeImage's imageUrl comes from a crawled page (image-alt-audit's
 // findings, resolved by alt-text-generation) - an attacker-influenced <img
@@ -200,7 +201,7 @@ export function createLlmClient(
   const promisedExecFile = promisify(rawExecFileFn);
 
   return {
-    async draftWithLintGate(prompt: string, maxAttempts?: number): Promise<LlmDraftResult> {
+    async draftWithLintGate(prompt: string, maxAttempts?: number, options?: { checkArticleStructure?: boolean }): Promise<LlmDraftResult> {
       const attemptsLimit = maxAttempts ?? defaultMaxAttempts;
 
       let attempts = 0;
@@ -245,12 +246,41 @@ export function createLlmClient(
 
         try {
           const { stdout } = await promisedExecFile(pythonBin, [lintScriptPath, tmpFilePath]);
-          lastLintOutput = stdout as string;
+          let tellLintOutput = stdout as string;
 
-          const match = lastLintOutput.match(/(\d+)\s+high-severity tell\(s\)/);
+          const match = tellLintOutput.match(/(\d+)\s+high-severity tell\(s\)/);
           const highCount = match ? parseInt(match[1], 10) : 0;
 
-          if (highCount === 0) {
+          let aiTellPassed = highCount === 0;
+          let structuralPassed = true;
+          let structureLintOutput = "";
+
+          if (options?.checkArticleStructure) {
+            // For structured JSON output, we want to parse out the body to lint it.
+            // If it's not JSON or doesn't have a body, we just lint the whole text.
+            let textToLint = contentText;
+            try {
+              const parsed = JSON.parse(contentText);
+              if (parsed && typeof parsed.body === 'string') {
+                textToLint = parsed.body;
+              }
+            } catch (e) {
+              // Not JSON, just use raw text
+            }
+
+            const structRes = lintContentStructure(textToLint);
+            if (!structRes.passed) {
+              structuralPassed = false;
+              structureLintOutput = "Structural Violations:\n" + structRes.violations.map(v => "- " + v).join("\n") + "\n";
+            }
+          }
+
+          lastLintOutput = tellLintOutput;
+          if (structureLintOutput) {
+            lastLintOutput = structureLintOutput + "\n" + tellLintOutput;
+          }
+
+          if (aiTellPassed && structuralPassed) {
             return {
               content: contentText,
               attempts,

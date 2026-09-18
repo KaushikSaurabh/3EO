@@ -46,6 +46,27 @@ export function createGscClient(
       }));
     },
 
+    async fetchTopQueries(siteUrl, range, limit) {
+      await limiter.acquire();
+      const res = await searchconsole.searchanalytics.query({
+        siteUrl,
+        requestBody: {
+          startDate: range.startDate,
+          endDate: range.endDate,
+          dimensions: ["query"],
+          rowLimit: limit,
+        },
+      });
+      const rows = res.data.rows ?? [];
+      return rows.map((r) => ({
+        query: r.keys?.[0] ?? "",
+        clicks: r.clicks ?? 0,
+        impressions: r.impressions ?? 0,
+        ctr: r.ctr ?? 0,
+        position: r.position ?? 0,
+      }));
+    },
+
     async getSitemap(siteUrl: string, feedpath: string): Promise<GscSitemapInfo | null> {
       await limiter.acquire();
       try {
