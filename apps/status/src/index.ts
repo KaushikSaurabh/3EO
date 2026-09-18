@@ -24,6 +24,43 @@ export function createStatusServer(db: ReturnType<typeof createDb>) {
     // mutation this internal tool exposes. A bodyless POST with the id in
     // the path avoids needing a body parser (raw node:http has none).
     const artifactMatch = url.pathname.match(/^\/artifacts\/([0-9a-fA-F-]{36})\/approve$/);
+    const offboardMatch = url.pathname.match(/^\/tenants\/([0-9a-fA-F-]{36})\/offboard$/);
+    const reactivateMatch = url.pathname.match(/^\/tenants\/([0-9a-fA-F-]{36})\/reactivate$/);
+
+    if (req.method === "POST" && offboardMatch) {
+      const tenantId = offboardMatch[1]!;
+      try {
+        await db.updateTable("tenants")
+          .set({ suspend_at: sql`now() + interval '30 days'` })
+          .where("id", "=", tenantId)
+          // Idempotent-safe: if already set, don't extend it further
+          .where("suspend_at", "is", null)
+          .execute();
+        res.writeHead(302, { "Location": "/" });
+        res.end();
+      } catch (err) {
+        res.writeHead(500, { "Content-Type": "text/plain" });
+        res.end(`Failed to offboard tenant: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      return;
+    }
+
+    if (req.method === "POST" && reactivateMatch) {
+      const tenantId = reactivateMatch[1]!;
+      try {
+        await db.updateTable("tenants")
+          .set({ suspend_at: null })
+          .where("id", "=", tenantId)
+          .execute();
+        res.writeHead(302, { "Location": "/" });
+        res.end();
+      } catch (err) {
+        res.writeHead(500, { "Content-Type": "text/plain" });
+        res.end(`Failed to reactivate tenant: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      return;
+    }
+
     if (req.method === "POST" && artifactMatch) {
       const artifactId = artifactMatch[1]!;
       try {

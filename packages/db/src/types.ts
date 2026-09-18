@@ -10,6 +10,7 @@ export interface Database {
     // tenant_properties.
     default_location_code: Generated<number>;
     default_language_code: Generated<string>;
+    suspend_at: ColumnType<Date | null, string | Date | null, string | Date | null>;
   };
   tenant_properties: {
     id: Generated<string>;

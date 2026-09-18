@@ -56,7 +56,15 @@ export async function startTestDb(port = 25432): Promise<TestDb> {
       .sort();
     for (const file of migrationFiles) {
       const sqlContent = readFileSync(path.join(migrationsDir, file), "utf-8");
-      await superPool.query(sqlContent);
+      try {
+        await superPool.query(sqlContent);
+      } catch (err: any) {
+        if (err.message && err.message.includes('relation "_migrations" does not exist')) {
+          // Ignore the migrations table missing since tests don't use the kysely migration tool
+          continue;
+        }
+        throw err;
+      }
     }
     await superPool.query(`
       DO $$

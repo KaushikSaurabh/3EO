@@ -3,6 +3,11 @@ import type { Database } from "@3eo/db";
 import { withTenant } from "@3eo/db";
 
 export interface StatusData {
+  tenants: Array<{
+    id: string;
+    name: string;
+    suspend_at: Date | null;
+  }>;
   runs: Array<{
     id: string;
     tenant_id: string;
@@ -65,10 +70,11 @@ export interface StatusData {
 }
 
 export async function fetchStatusData(db: Kysely<Database>, limit = 50): Promise<StatusData> {
-  const tenants = await db.selectFrom("tenants").select("id").execute();
+  const tenants = await db.selectFrom("tenants").select(["id", "name", "suspend_at"]).execute();
 
   if (tenants.length === 0) {
     return {
+      tenants: [],
       runs: [],
       steps: [],
       findings: [],
@@ -118,6 +124,7 @@ export async function fetchStatusData(db: Kysely<Database>, limit = 50): Promise
     .slice(0, limit);
 
   return {
+    tenants,
     runs: allRuns as StatusData["runs"],
     steps: allSteps as StatusData["steps"],
     findings: allFindings as StatusData["findings"],

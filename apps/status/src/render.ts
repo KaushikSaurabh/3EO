@@ -80,6 +80,47 @@ export function renderStatusHtml(data: StatusData): string {
 <body>
   <h1>Internal System Status</h1>
 
+  <h2>Tenants (${data.tenants.length})</h2>
+  <div class="table-container">
+    ${
+      data.tenants.length === 0
+        ? '<div class="empty-state">No tenants recorded</div>'
+        : `<table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${data.tenants
+          .map((t) => {
+            const isSuspended = t.suspend_at && new Date(t.suspend_at) <= new Date();
+            const inGracePeriod = t.suspend_at && new Date(t.suspend_at) > new Date();
+            const statusLabel = isSuspended ? "Suspended" : inGracePeriod ? `Grace Period (until ${formatDate(t.suspend_at)})` : "Active";
+            const badgeClass = isSuspended ? "status-failed" : inGracePeriod ? "status-running" : "status-success";
+
+            return `<tr>
+          <td class="code-text">${escapeHtml(t.id)}</td>
+          <td>${escapeHtml(t.name)}</td>
+          <td><span class="status-badge ${badgeClass}">${escapeHtml(statusLabel)}</span></td>
+          <td>
+            ${
+              isSuspended || inGracePeriod
+                ? `<form style="display:inline;" method="post" action="/tenants/${escapeHtml(t.id)}/reactivate"><button type="submit">Reactivate</button></form>`
+                : `<form style="display:inline;" method="post" action="/tenants/${escapeHtml(t.id)}/offboard"><button type="submit">Offboard</button></form>`
+            }
+          </td>
+        </tr>`;
+          })
+          .join("")}
+      </tbody>
+    </table>`
+    }
+  </div>
+
   <h2>Recent Runs (${data.runs.length})</h2>
   <div class="table-container">
     ${

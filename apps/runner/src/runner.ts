@@ -66,7 +66,9 @@ export async function runTick(options: RunTickOptions): Promise<RunTickResult> {
   // Query tenant_task_schedules where next_run_at <= now
   const dueSchedules = await db
     .selectFrom("tenant_task_schedules")
-    .selectAll()
+    .innerJoin("tenants", "tenants.id", "tenant_task_schedules.tenant_id")
+    .selectAll("tenant_task_schedules")
+    .select("tenants.suspend_at")
     .where("next_run_at", "<=", now)
     .orderBy("next_run_at", "asc")
     .execute();
@@ -85,6 +87,15 @@ export async function runTick(options: RunTickOptions): Promise<RunTickResult> {
         `Overlapping run in flight for tenant ${schedule.tenant_id}, task ${schedule.task_id}, cadence ${schedule.cadence}; skipping`
       );
       skippedCount++;
+      continue;
+    }
+
+    if (schedule.suspend_at && new Date(schedule.suspend_at) <= now) {
+      logger.info(
+        `Tenant ${schedule.tenant_id} is suspended (suspend_at ${schedule.suspend_at}); skipping scheduled task ${schedule.task_id}`
+      );
+      skippedCount++;
+      await releaseAdvisoryLock(db, lockKey);
       continue;
     }
 
