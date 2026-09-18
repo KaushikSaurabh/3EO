@@ -4,6 +4,40 @@ export interface ContentStructureLintResult {
   warnings: string[];
 }
 
+// The prompt TELLS the LLM to omit hero/author and to only use real GSC
+// queries in faq[] - this checks it actually did, instead of trusting
+// instruction-following alone. Mirrors this repo's own "assert it in code,
+// don't just intend it" rule (CONTENT_STANDARDS.md), already applied to the
+// em-dash check - hero/author fabrication is a worse violation than a
+// banned word, so it gets the same real enforcement, not less.
+export function validateNoFabrication(
+  parsed: Record<string, unknown>,
+  allowedFaqQuestions: string[]
+): string[] {
+  const violations: string[] = [];
+
+  if (parsed.hero !== undefined) {
+    violations.push("Output includes a 'hero' field - this must be omitted entirely, never populated or placeholder-filled.");
+  }
+  if (parsed.author !== undefined) {
+    violations.push("Output includes an 'author' field - this must be omitted entirely, never populated or placeholder-filled.");
+  }
+
+  const faq = Array.isArray(parsed.faq) ? parsed.faq : [];
+  if (faq.length > 0) {
+    const normalize = (s: string) => s.replace(/^Q:\s*/i, "").trim().toLowerCase();
+    const allowedSet = new Set(allowedFaqQuestions.map(normalize));
+    for (const item of faq) {
+      const q = item && typeof item === "object" ? (item as Record<string, unknown>).q : undefined;
+      if (typeof q !== "string" || !allowedSet.has(normalize(q))) {
+        violations.push(`FAQ question "${typeof q === "string" ? q : String(q)}" does not match any real GSC query provided - FAQ questions must never be invented.`);
+      }
+    }
+  }
+
+  return violations;
+}
+
 export function lintContentStructure(content: string): ContentStructureLintResult {
   const violations: string[] = [];
   const warnings: string[] = [];

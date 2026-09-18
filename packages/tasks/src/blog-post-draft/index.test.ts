@@ -71,6 +71,10 @@ describe("blogPostDraftTask 'gather' step", () => {
 
     expect(fetchTopQueries).toHaveBeenCalledWith("sc-domain:example.com", { startDate: "2026-01-01", endDate: "2026-01-31" }, 10);
     expect(res.prompt).toContain('"query1" (10 clicks)');
+    // topQueries must thread through to the draft step, which uses it to
+    // build allowedFaqQuestions for the no-fabrication check - not just
+    // baked into the prompt text.
+    expect(res.topQueries).toEqual([{ query: "query1", clicks: 10 }]);
   });
 
   it("proceeds without top queries if fetch fails", async () => {
@@ -155,12 +159,16 @@ describe("blogPostDraftTask 'draft' step", () => {
 
     const res = await step!.run(mockCtx, {
       prompt: "test",
+      topQueries: [{ query: "what is technical seo", clicks: 50 }],
       runId: "r-1",
       periodStart: "2026-01-01",
       periodEnd: "2026-01-31",
     });
 
-    expect(mockCtx.clients.llm!.draftWithLintGate).toHaveBeenCalledWith("test", undefined, { checkArticleStructure: true });
+    expect(mockCtx.clients.llm!.draftWithLintGate).toHaveBeenCalledWith("test", undefined, {
+      checkArticleStructure: true,
+      allowedFaqQuestions: ["what is technical seo"],
+    });
     expect(insertIntoFn).toHaveBeenCalledWith("artifacts");
     expect(valuesFn).toHaveBeenCalledWith(expect.objectContaining({
       kind: "blog_post_draft",
@@ -214,6 +222,7 @@ describe("blogPostDraftTask 'draft' step", () => {
 
     const res = await step!.run(mockCtx, {
       prompt: "test 2",
+      topQueries: [],
       runId: "r-2",
       periodStart: "2026-02-01",
       periodEnd: "2026-02-28",

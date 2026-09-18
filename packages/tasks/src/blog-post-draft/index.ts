@@ -123,19 +123,22 @@ export const blogPostDraftTask: TaskModule = {
         const brief = composePromptBrief(findings, metrics, topQueries);
         ctx.logger.info("blog-post-draft: gathered context", { findingsCount: findings.length, metricsCount: metrics.length, queriesCount: topQueries.length });
 
-        return { prompt: brief, ...input };
+        return { prompt: brief, topQueries, ...input };
       },
     },
     {
       name: "draft",
-      run: async (ctx: StepContext, input: { prompt: string; runId: string; periodStart: string; periodEnd: string }) => {
+      run: async (ctx: StepContext, input: { prompt: string; topQueries: Array<{ query: string; clicks: number }>; runId: string; periodStart: string; periodEnd: string }) => {
         if (!ctx.clients.llm) {
           throw new Error("blog-post-draft: llm client is not configured on ctx.clients.llm");
         }
 
         const styleContext = await buildStyleContext(ctx.db, ctx.tenantId, "blog_post_draft");
         const finalPrompt = styleContext ? styleContext + input.prompt : input.prompt;
-        const draftResult = await ctx.clients.llm.draftWithLintGate(finalPrompt, undefined, { checkArticleStructure: true });
+        const draftResult = await ctx.clients.llm.draftWithLintGate(finalPrompt, undefined, {
+          checkArticleStructure: true,
+          allowedFaqQuestions: input.topQueries.map((q) => q.query),
+        });
 
         // PRD.md: a lint-clean draft is pending_review; a draft that failed
         // the gate after capped retries is lint_failed, surfaced to a human

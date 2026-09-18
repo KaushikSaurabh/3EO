@@ -92,6 +92,72 @@ describe("LlmClient", () => {
     expect(mockExecFile).toHaveBeenCalledTimes(3);
   });
 
+  function cleanJsonDraft(overrides: Record<string, unknown> = {}) {
+    return JSON.stringify({
+      title: "Title",
+      dek: "Dek",
+      takeaways: [],
+      figures: [],
+      figuresSource: [],
+      faq: [],
+      sources: [],
+      category: "policy",
+      tags: [],
+      body: "# Title\n\n## Conclusion\nA short conclusion.\n",
+      ...overrides,
+    });
+  }
+
+  it("fails checkArticleStructure when the output smuggles in a hero field, even though ai_tell_lint passes", async () => {
+    setupMockFetch(cleanJsonDraft({ hero: { src: "https://example.com/fake.jpg" } }));
+    mockExecFile.mockImplementation((_cmd, _args, cb) => {
+      cb(null, { stdout: "0 high-severity tell(s). Fix these first." });
+    });
+    const client = createLlmClient("fake-key", {
+      fetchFn: mockFetch as typeof fetch,
+      execFileFn: mockExecFile as any,
+      maxAttempts: 1,
+    });
+    const result = await client.draftWithLintGate("Prompt", undefined, { checkArticleStructure: true });
+    expect(result.lintPassed).toBe(false);
+    expect(result.lintOutput).toContain("Output includes a 'hero' field");
+  });
+
+  it("fails checkArticleStructure when faq contains a question not in allowedFaqQuestions", async () => {
+    setupMockFetch(cleanJsonDraft({ faq: [{ q: "An invented question?", a: "..." }] }));
+    mockExecFile.mockImplementation((_cmd, _args, cb) => {
+      cb(null, { stdout: "0 high-severity tell(s). Fix these first." });
+    });
+    const client = createLlmClient("fake-key", {
+      fetchFn: mockFetch as typeof fetch,
+      execFileFn: mockExecFile as any,
+      maxAttempts: 1,
+    });
+    const result = await client.draftWithLintGate("Prompt", undefined, {
+      checkArticleStructure: true,
+      allowedFaqQuestions: ["A real GSC query?"],
+    });
+    expect(result.lintPassed).toBe(false);
+    expect(result.lintOutput).toContain("does not match any real GSC query provided");
+  });
+
+  it("passes checkArticleStructure for a clean, honest draft with no hero/author and real faq questions", async () => {
+    setupMockFetch(cleanJsonDraft({ faq: [{ q: "A real GSC query?", a: "..." }] }));
+    mockExecFile.mockImplementation((_cmd, _args, cb) => {
+      cb(null, { stdout: "0 high-severity tell(s). Fix these first." });
+    });
+    const client = createLlmClient("fake-key", {
+      fetchFn: mockFetch as typeof fetch,
+      execFileFn: mockExecFile as any,
+      maxAttempts: 1,
+    });
+    const result = await client.draftWithLintGate("Prompt", undefined, {
+      checkArticleStructure: true,
+      allowedFaqQuestions: ["A real GSC query?"],
+    });
+    expect(result.lintPassed).toBe(true);
+  });
+
   it("throws clear error if Claude API returns non-ok response", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: false,

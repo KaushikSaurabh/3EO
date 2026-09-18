@@ -154,7 +154,7 @@ export interface LlmClient {
   /** Drafts content, running it through the ai_tell_lint gate with capped
    * retries; `lintPassed: false` on the final attempt means the caller
    * should surface a `lint_failed` status, not silently ship the draft. */
-  draftWithLintGate(prompt: string, maxAttempts?: number, options?: { checkArticleStructure?: boolean }): Promise<LlmDraftResult>;
+  draftWithLintGate(prompt: string, maxAttempts?: number, options?: { checkArticleStructure?: boolean; allowedFaqQuestions?: string[] }): Promise<LlmDraftResult>;
   describeImage?(imageUrl: string, instructions?: string): Promise<{ content: string }>;
 }
 

@@ -6,7 +6,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import type { LlmClient, LlmDraftResult } from "@3eo/tasks";
 import { validateDnsAndIp } from "./crawler.js";
-import { lintContentStructure } from "./content-structure-lint.js";
+import { lintContentStructure, validateNoFabrication } from "./content-structure-lint.js";
 
 // describeImage's imageUrl comes from a crawled page (image-alt-audit's
 // findings, resolved by alt-text-generation) - an attacker-influenced <img
@@ -201,7 +201,7 @@ export function createLlmClient(
   const promisedExecFile = promisify(rawExecFileFn);
 
   return {
-    async draftWithLintGate(prompt: string, maxAttempts?: number, options?: { checkArticleStructure?: boolean }): Promise<LlmDraftResult> {
+    async draftWithLintGate(prompt: string, maxAttempts?: number, options?: { checkArticleStructure?: boolean; allowedFaqQuestions?: string[] }): Promise<LlmDraftResult> {
       const attemptsLimit = maxAttempts ?? defaultMaxAttempts;
 
       let attempts = 0;
@@ -259,8 +259,12 @@ export function createLlmClient(
             // For structured JSON output, we want to parse out the body to lint it.
             // If it's not JSON or doesn't have a body, we just lint the whole text.
             let textToLint = contentText;
+            let parsedJson: Record<string, unknown> | null = null;
             try {
               const parsed = JSON.parse(contentText);
+              if (parsed && typeof parsed === "object") {
+                parsedJson = parsed;
+              }
               if (parsed && typeof parsed.body === 'string') {
                 textToLint = parsed.body;
               }
@@ -268,10 +272,19 @@ export function createLlmClient(
               // Not JSON, just use raw text
             }
 
-            const structRes = lintContentStructure(textToLint);
-            if (!structRes.passed) {
+            const allViolations = [...lintContentStructure(textToLint).violations];
+            // Checked separately from lintContentStructure's markdown-shape rules:
+            // this verifies the JSON-level no-fabrication instructions (omit
+            // hero/author, faq questions must be real GSC queries) were actually
+            // followed, not just requested in the prompt - the LLM disobeying an
+            // instruction is a real failure mode, not a hypothetical one.
+            if (parsedJson) {
+              allViolations.push(...validateNoFabrication(parsedJson, options?.allowedFaqQuestions ?? []));
+            }
+
+            if (allViolations.length > 0) {
               structuralPassed = false;
-              structureLintOutput = "Structural Violations:\n" + structRes.violations.map(v => "- " + v).join("\n") + "\n";
+              structureLintOutput = "Structural Violations:\n" + allViolations.map(v => "- " + v).join("\n") + "\n";
             }
           }
 

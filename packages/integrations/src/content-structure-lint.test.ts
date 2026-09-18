@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { lintContentStructure } from "./content-structure-lint.js";
+import { lintContentStructure, validateNoFabrication } from "./content-structure-lint.js";
 
 describe("lintContentStructure", () => {
   it("passes a valid structure", () => {
@@ -64,5 +64,56 @@ This is the conclusion. It is short and sweet.
   it("fails if conclusion is > 100 words or > 1 paragraph", () => {
     const res = lintContentStructure("# Title\n## Conclusion\nOne paragraph.\n\nTwo paragraphs.");
     expect(res.violations).toContain("Conclusion has 2 paragraphs (must be single paragraph).");
+  });
+});
+
+describe("validateNoFabrication", () => {
+  it("passes clean output with real faq questions", () => {
+    const violations = validateNoFabrication(
+      { faq: [{ q: "What is technical SEO?", a: "..." }] },
+      ["What is technical SEO?"]
+    );
+    expect(violations).toEqual([]);
+  });
+
+  it("passes when faq is empty and no queries were available", () => {
+    expect(validateNoFabrication({ faq: [] }, [])).toEqual([]);
+    expect(validateNoFabrication({}, [])).toEqual([]);
+  });
+
+  it("flags a smuggled-in hero field, even an empty object", () => {
+    const violations = validateNoFabrication({ hero: {} }, []);
+    expect(violations).toContain("Output includes a 'hero' field - this must be omitted entirely, never populated or placeholder-filled.");
+  });
+
+  it("flags a smuggled-in author field", () => {
+    const violations = validateNoFabrication({ author: [] }, []);
+    expect(violations).toContain("Output includes an 'author' field - this must be omitted entirely, never populated or placeholder-filled.");
+  });
+
+  it("flags an invented FAQ question not in the allowed list", () => {
+    const violations = validateNoFabrication(
+      { faq: [{ q: "What is the meaning of life?", a: "..." }] },
+      ["What is technical SEO?"]
+    );
+    expect(violations).toEqual([
+      'FAQ question "What is the meaning of life?" does not match any real GSC query provided - FAQ questions must never be invented.',
+    ]);
+  });
+
+  it("flags any FAQ question at all when no real queries were provided", () => {
+    const violations = validateNoFabrication(
+      { faq: [{ q: "Invented question?", a: "..." }] },
+      []
+    );
+    expect(violations).toHaveLength(1);
+  });
+
+  it("matches case-insensitively and ignores a Q: prefix", () => {
+    const violations = validateNoFabrication(
+      { faq: [{ q: "Q: what IS technical seo?", a: "..." }] },
+      ["What is technical SEO?"]
+    );
+    expect(violations).toEqual([]);
   });
 });
