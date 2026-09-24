@@ -461,17 +461,21 @@ describe("createDefaultRegistry", () => {
   });
 
   describe("ai-citation-tracking", () => {
-    it("builds correct input from the elmo brand_id property", async () => {
-      const trx = createMockTrx({ "elmo:brand_id": { property_id: "acme" } });
+    it("builds correct input from tracked platforms and prompts", async () => {
+      const trx = createMockTrx({
+        "ai:tracked_platforms": { property_id: "chatgpt, claude" },
+        "ai:tracked_prompts": { property_id: "prompt1, prompt2" }
+      });
       const input = await registry["ai-citation-tracking"]!.prepareInput(trx, tenantId, runId) as any;
-      expect(input.brandId).toBe("acme");
+      expect(input.platforms).toEqual(["chatgpt", "claude"]);
+      expect(input.prompts).toEqual(["prompt1", "prompt2"]);
       expect(input.runId).toBe(runId);
     });
 
-    it("throws clear error when brand_id property is missing", async () => {
+    it("throws clear error when tracked_platforms property is missing", async () => {
       const trx = createMockTrx({});
       await expect(registry["ai-citation-tracking"]!.prepareInput(trx, tenantId, runId)).rejects.toThrow(
-        /tenant test-tenant-id has no elmo brand_id property configured/
+        /tenant test-tenant-id has no ai tracked_platforms property configured/
       );
     });
   });

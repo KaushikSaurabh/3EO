@@ -151,25 +151,35 @@ async function requireCompetitorDomains(
   return prop.property_id.split(",").map((d) => d.trim()).filter(Boolean);
 }
 
-/**
- * ai-citation-tracking's Elmo brand must already exist (created once, out
- * of band, by whoever onboards that tenant into Elmo) - this only maps a
- * tenant to its existing brandId, same shape as every other property
- * lookup here.
- */
-async function requireElmoBrandId(
+async function requireTrackedPlatforms(
   trx: Kysely<Database>,
   tenantId: string,
   taskId: string
-): Promise<string> {
-  const prop = await getProperty(trx, tenantId, "elmo", "brand_id");
+): Promise<string[]> {
+  const prop = await getProperty(trx, tenantId, "ai", "tracked_platforms");
   if (!prop) {
     throw new Error(
-      `${taskId}: tenant ${tenantId} has no elmo brand_id property configured`
+      `${taskId}: tenant ${tenantId} has no ai tracked_platforms property configured`
     );
   }
-  return prop.property_id;
+  return prop.property_id.split(",").map((k) => k.trim()).filter(Boolean);
 }
+
+async function requireTrackedPrompts(
+  trx: Kysely<Database>,
+  tenantId: string,
+  taskId: string
+): Promise<string[]> {
+  const prop = await getProperty(trx, tenantId, "ai", "tracked_prompts");
+  if (!prop) {
+    throw new Error(
+      `${taskId}: tenant ${tenantId} has no ai tracked_prompts property configured`
+    );
+  }
+  return prop.property_id.split(",").map((k) => k.trim()).filter(Boolean);
+}
+
+
 
 // Third occurrence of this exact calendar-month window (monthly-report,
 // audit-report, now blog-post-draft) - extracted per the repo's own
@@ -418,8 +428,9 @@ export function createDefaultRegistry(): TaskRegistry {
     "ai-citation-tracking": {
       module: aiCitationTrackingTask,
       prepareInput: async (trx, tenantId, runId) => {
-        const brandId = await requireElmoBrandId(trx, tenantId, "ai-citation-tracking");
-        return { brandId, runId };
+        const platforms = await requireTrackedPlatforms(trx, tenantId, "ai-citation-tracking");
+        const prompts = await requireTrackedPrompts(trx, tenantId, "ai-citation-tracking");
+        return { platforms, prompts, runId };
       },
     },
     "competitor-serp-benchmark": {

@@ -1,111 +1,70 @@
 import { describe, it, expect, vi } from "vitest";
-import { aiCitationTrackingTask, toMetricsRows } from "./index.js";
-import type { BrandAnalytics, StepContext } from "../types.js";
-import { Kysely } from "kysely";
+import { aiCitationTrackingTask } from "./index.js";
+import { toFindingsRows } from "./helpers.js";
+import type { StepContext } from "../types.js";
 
-const mockAnalytics: BrandAnalytics = {
-  brandId: "b-123",
-  brandName: "Acme",
-  range: { start: "2026-08-12T00:00:00Z", end: "2026-09-12T00:00:00Z" },
-  visibility: { current: 0.8, series: [] },
-  shareOfVoice: { brand: 0.3, entries: [], series: [] },
-  models: [
-    { model: "gpt-4", label: "GPT-4", runs: 10, brandMentions: 8, visibility: 0.8, citations: 2 },
-    { model: "claude-3", label: "Claude 3", runs: 5, brandMentions: 0, visibility: 0.0, citations: 0 },
-    { model: "broken", label: "Broken", runs: 0, brandMentions: 0, visibility: null, citations: 0 }
-  ],
-  totals: { runs: 15, prompts: 5, citations: 2, uniqueDomains: 1, uniqueUrls: 1 }
-};
 
 describe("ai-citation-tracking", () => {
-  describe("toMetricsRows", () => {
-    it("maps BrandAnalytics correctly and skips nulls", () => {
-      const rows = toMetricsRows(mockAnalytics, { tenantId: "t-1", taskId: "ai-citation-tracking", runId: "r-1" });
-      
-      expect(rows).toHaveLength(4); // visibility, share of voice, gpt-4, claude-3 (but NOT broken model with null visibility)
-      
-      const visibilityRow = rows.find((r) => r.metric_key === "ai_citation_visibility");
-      expect(visibilityRow).toBeDefined();
-      expect(visibilityRow?.value).toBe(0.8);
-      expect(visibilityRow?.period_date).toBe("2026-09-12");
-      expect(visibilityRow?.dimensions_hash).toBe("none");
-
-      const sovRow = rows.find((r) => r.metric_key === "ai_citation_share_of_voice");
-      expect(sovRow).toBeDefined();
-      expect(sovRow?.value).toBe(0.3);
-
-      const gptRow = rows.find((r) => r.metric_key === "ai_citation_visibility_by_model" && r.dimensions.model === "gpt-4");
-      expect(gptRow).toBeDefined();
-      expect(gptRow?.value).toBe(0.8);
-      expect(gptRow?.dimensions_hash).toBe("gpt-4");
-      
-      const claudeRow = rows.find((r) => r.metric_key === "ai_citation_visibility_by_model" && r.dimensions.model === "claude-3");
-      expect(claudeRow).toBeDefined();
-      expect(claudeRow?.value).toBe(0);
-
-      const brokenRow = rows.find((r) => r.metric_key === "ai_citation_visibility_by_model" && r.dimensions.model === "broken");
-      expect(brokenRow).toBeUndefined(); // skipped
-    });
-
-    it("skips top-level metrics if they are null", () => {
-      const emptyAnalytics: BrandAnalytics = {
-        ...mockAnalytics,
-        visibility: { current: null, series: [] },
-        shareOfVoice: { brand: null, entries: [], series: [] },
-        models: []
+  describe("toFindingsRows", () => {
+    it("maps errors and successes correctly", async () => {
+      const dbMock = {
+        insertInto: vi.fn().mockReturnValue({
+          values: vi.fn().mockReturnValue({
+            returning: vi.fn().mockReturnValue({
+              executeTakeFirstOrThrow: vi.fn().mockResolvedValue({ id: "artifact-1" })
+            })
+          })
+        })
       };
 
-      const rows = toMetricsRows(emptyAnalytics, { tenantId: "t-1", taskId: "ai-citation-tracking", runId: "r-1" });
-      expect(rows).toHaveLength(0);
+      const rows = await toFindingsRows([
+        { platform: "chatgpt", prompt: "Hello", result: { textContent: "Hi", rawOutput: {}, webQueries: [], citations: [] } },
+        { platform: "claude", prompt: "Hi", error: "Failed to connect" }
+      ], { tenantId: "t-1", taskId: "ai-citation-tracking", runId: "r-1", db: dbMock as any });
+      
+      expect(rows).toHaveLength(2);
+
+      expect(rows[0].finding_type).toBe("ai_citation");
+      expect(rows[0].detail.platform).toBe("chatgpt");
+      expect(rows[0].detail.prompt).toBe("Hello");
+      expect(rows[0].detail.textContent).toBe("Hi");
+
+      expect(rows[1].finding_type).toBe("ai_citation_error");
+      expect(rows[1].detail.platform).toBe("claude");
+      expect(rows[1].detail.prompt).toBe("Hi");
+      expect(rows[1].detail.error).toBe("Failed to connect");
     });
   });
 
   describe("task module", () => {
     const step = aiCitationTrackingTask.steps[0];
 
-    it("throws an error if client is missing", async () => {
+    it("throws an error if cdpCapture client is missing", async () => {
       const ctx = {
-        clients: {}, // Missing elmo
+        clients: {},
       } as unknown as StepContext;
 
-      await expect(step.run(ctx, { brandId: "b-123", runId: "r-1" })).rejects.toThrow("Client 'elmo' is not configured on ctx.clients");
+      await expect(step.run(ctx, { platforms: ["chatgpt"], prompts: ["hello"], runId: "r-1" })).rejects.toThrow("Client 'cdpCapture' is not configured on ctx.clients");
     });
 
-    it("fetches and writes metrics rows", async () => {
-      const getBrandAnalyticsMock = vi.fn().mockResolvedValue(mockAnalytics);
+    it("fetches via cdpCapture", async () => {
+      const runMock = vi.fn().mockResolvedValue({ textContent: "Success" });
       
-      const executeMock = vi.fn().mockResolvedValue(undefined);
-      const doUpdateSetMock = vi.fn().mockReturnValue({ execute: executeMock });
-      const columnsMock = vi.fn().mockReturnValue({ doUpdateSet: doUpdateSetMock });
-      const onConflictMock = vi.fn().mockImplementation((fn) => {
-        return fn({ columns: columnsMock, ref: vi.fn() });
-      });
-      const valuesMock = vi.fn().mockReturnValue({ onConflict: onConflictMock });
-      const insertIntoMock = vi.fn().mockReturnValue({ values: valuesMock });
-
       const ctx = {
         tenantId: "t-1",
         clients: {
-          elmo: { getBrandAnalytics: getBrandAnalyticsMock }
+          cdpCapture: { run: runMock }
         },
         logger: { info: vi.fn(), warn: vi.fn() },
-        db: {
-          insertInto: insertIntoMock
-        } as unknown as Kysely<any>
       } as unknown as StepContext;
 
-      const result = await step.run(ctx, { brandId: "b-123", runId: "r-1" });
+      const result = await step.run(ctx, { platforms: ["chatgpt"], prompts: ["hello"], runId: "r-1" });
 
-      expect(getBrandAnalyticsMock).toHaveBeenCalledWith("b-123");
-      expect(result).toEqual({ written: 4 });
-      
-      expect(insertIntoMock).toHaveBeenCalledWith("metrics");
-      expect(valuesMock).toHaveBeenCalled();
-      
-      const insertedValues = valuesMock.mock.calls[0][0];
-      expect(insertedValues).toHaveLength(4);
-      expect(typeof insertedValues[0].dimensions).toBe("string");
-      expect(typeof insertedValues[0].value).toBe("string");
+      expect(runMock).toHaveBeenCalledWith("chatgpt", "hello", { webSearch: true });
+      expect(result.captures).toHaveLength(1);
+      expect(result.captures[0].platform).toBe("chatgpt");
+      expect(result.captures[0].prompt).toBe("hello");
+      expect(result.captures[0].result.textContent).toBe("Success");
     });
   });
 });
