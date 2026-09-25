@@ -28,7 +28,12 @@ describe("Status app integration tests", () => {
 
     await testDb.db
       .insertInto("tasks")
-      .values({ task_id: "gsc-health", tracker_id: "TSK-018", tier: "A", pillar: "SEO" })
+      .values({
+        task_id: "gsc-health",
+        tracker_id: "TSK-018",
+        tier: "A",
+        pillar: "SEO",
+      })
       .onConflict((oc) => oc.column("task_id").doNothing())
       .execute();
 
@@ -43,7 +48,7 @@ describe("Status app integration tests", () => {
           status: "failed",
         })
         .returningAll()
-        .executeTakeFirstOrThrow()
+        .executeTakeFirstOrThrow(),
     );
 
     // 3. Seed step with last_error
@@ -61,7 +66,7 @@ describe("Status app integration tests", () => {
           idempotency_key: "test-status-step-key-1",
         })
         .returningAll()
-        .executeTakeFirstOrThrow()
+        .executeTakeFirstOrThrow(),
     );
 
     // 4. Seed finding
@@ -78,7 +83,7 @@ describe("Status app integration tests", () => {
           detail: JSON.stringify({ error: "404 Not Found" }),
         })
         .returningAll()
-        .executeTakeFirstOrThrow()
+        .executeTakeFirstOrThrow(),
     );
 
     // 5. Seed metric
@@ -96,7 +101,7 @@ describe("Status app integration tests", () => {
           dimensions: JSON.stringify({ country: "USA" }),
         })
         .returningAll()
-        .executeTakeFirstOrThrow()
+        .executeTakeFirstOrThrow(),
     );
 
     // Fetch status data directly using query module
@@ -105,13 +110,16 @@ describe("Status app integration tests", () => {
     expect(data.runs.some((r) => r.id === run.id)).toBe(true);
     expect(data.steps.some((s) => s.id === step.id)).toBe(true);
     expect(data.findings.some((f) => f.id === finding.id)).toBe(true);
-    expect(data.metrics.some((m) => String(m.id) === String(metric.id))).toBe(true);
+    expect(data.metrics.some((m) => String(m.id) === String(metric.id))).toBe(
+      true,
+    );
 
     // Render HTML and assert exact values appear in the output
     const html = renderStatusHtml(data);
 
     expect(html).toContain(run.id);
     expect(html).toContain(tenant.id);
+    expect(html).toContain("Status Test Tenant");
     expect(html).toContain("gsc-health");
     expect(html).toContain("fetch_gsc_data");
     expect(html).toContain("GSC API rate limit exceeded");
@@ -125,9 +133,12 @@ describe("Status app integration tests", () => {
   it("handles HTTP GET / and GET /healthz routes correctly", async () => {
     const server = createStatusServer(testDb.db);
 
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve),
+    );
     const address = server.address();
-    const port = typeof address === "object" && address !== null ? address.port : 0;
+    const port =
+      typeof address === "object" && address !== null ? address.port : 0;
     const baseUrl = `http://127.0.0.1:${port}`;
 
     try {
@@ -172,7 +183,7 @@ describe("Status app integration tests", () => {
           status: "succeeded",
         })
         .returningAll()
-        .executeTakeFirstOrThrow()
+        .executeTakeFirstOrThrow(),
     );
 
     // 3. Seed artifact in pending_review state
@@ -186,11 +197,12 @@ describe("Status app integration tests", () => {
           period_start: "2026-09-01",
           period_end: "2026-09-30",
           storage_ref: "inline",
-          content: "This is a preview content that should be truncated eventually if it was too long but this is short.",
+          content:
+            "This is a preview content that should be truncated eventually if it was too long but this is short.",
           status: "pending_review",
         })
         .returningAll()
-        .executeTakeFirstOrThrow()
+        .executeTakeFirstOrThrow(),
     );
 
     // Render HTML and assert artifact appears
@@ -204,20 +216,26 @@ describe("Status app integration tests", () => {
 
     // 4. Test approval route
     const server = createStatusServer(testDb.db);
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve),
+    );
     const address = server.address();
-    const port = typeof address === "object" && address !== null ? address.port : 0;
+    const port =
+      typeof address === "object" && address !== null ? address.port : 0;
     const baseUrl = `http://127.0.0.1:${port}`;
 
     try {
-      const approveRes = await fetch(`${baseUrl}/artifacts/${artifact.id}/approve`, {
-        method: "POST",
-        // fetch() follows redirects by default, which would transparently
-        // land on "/" and report ITS 200, not the approve route's own 302 -
-        // the exact mistake this test was written to catch. Same fix as the
-        // manual verification scripts used earlier this project.
-        redirect: "manual",
-      });
+      const approveRes = await fetch(
+        `${baseUrl}/artifacts/${artifact.id}/approve`,
+        {
+          method: "POST",
+          // fetch() follows redirects by default, which would transparently
+          // land on "/" and report ITS 200, not the approve route's own 302 -
+          // the exact mistake this test was written to catch. Same fix as the
+          // manual verification scripts used earlier this project.
+          redirect: "manual",
+        },
+      );
       expect(approveRes.status).toBe(302);
       expect(approveRes.headers.get("location")).toBe("/");
 
@@ -231,7 +249,7 @@ describe("Status app integration tests", () => {
           .selectFrom("artifacts")
           .where("id", "=", artifact.id)
           .selectAll()
-          .executeTakeFirstOrThrow()
+          .executeTakeFirstOrThrow(),
       );
 
       expect(updatedArtifact.status).toBe("approved");
@@ -239,5 +257,133 @@ describe("Status app integration tests", () => {
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
+  });
+
+  it("filters by tenant_id and renders summary strip", async () => {
+    const tenant1 = await testDb.db
+      .insertInto("tenants")
+      .values({ name: "Filter Tenant 1" })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    const tenant2 = await testDb.db
+      .insertInto("tenants")
+      .values({ name: "Filter Tenant 2" })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    const run1 = await withTenant(testDb.db, tenant1.id, (trx) =>
+      trx
+        .insertInto("runs")
+        .values({
+          tenant_id: tenant1.id,
+          cadence: "daily",
+          trigger_source: "cron",
+          status: "succeeded",
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow(),
+    );
+
+    await withTenant(testDb.db, tenant2.id, (trx) =>
+      trx
+        .insertInto("runs")
+        .values({
+          tenant_id: tenant2.id,
+          cadence: "weekly",
+          trigger_source: "manual",
+          status: "failed",
+        })
+        .execute(),
+    );
+
+    await withTenant(testDb.db, tenant1.id, (trx) =>
+      trx
+        .insertInto("findings")
+        .values([
+          {
+            tenant_id: tenant1.id,
+            task_id: "gsc-health",
+            run_id: run1.id,
+            finding_type: "error1",
+            severity: "high",
+            detail: "{}",
+          },
+          {
+            tenant_id: tenant1.id,
+            task_id: "gsc-health",
+            run_id: run1.id,
+            finding_type: "error2",
+            severity: "low",
+            detail: "{}",
+          },
+        ])
+        .execute(),
+    );
+
+    await withTenant(testDb.db, tenant1.id, (trx) =>
+      trx
+        .insertInto("artifacts")
+        .values({
+          tenant_id: tenant1.id,
+          run_id: run1.id,
+          kind: "audit",
+          period_start: "2026-10-01",
+          period_end: "2026-10-31",
+          storage_ref: "inline",
+          status: "pending_review",
+        })
+        .execute(),
+    );
+
+    const data = await fetchStatusData(testDb.db, 50, tenant1.id);
+    const html = renderStatusHtml(data);
+
+    // Tenant Switcher
+    expect(html).toContain(`href="/?tenant_id=${tenant1.id}"`);
+    expect(html).toContain(`href="/?tenant_id=${tenant2.id}"`);
+
+    // Check for summary strip elements
+    expect(html).toContain("1 high");
+    expect(html).toContain("1 low");
+
+    // We expect the pending artifacts count in the summary area
+    // The exact HTML depends on the template but we can assert the count and label
+    expect(html).toContain("Pending Artifacts");
+
+    // Validate we're filtering rows
+    expect(html).toContain("Filter Tenant 1");
+    // Only the navigation link should have tenant 2 name, table rows should not
+    // We check that the tenant 2 run failed state doesn't appear in the table
+    // or we check that tenant 2 ID only appears in the nav strip (href).
+    const tenant2Occurrences = (html.match(new RegExp(tenant2.id, "g")) || [])
+      .length;
+    // Exactly 1 occurrence in the href link in the navigation
+    expect(tenant2Occurrences).toBe(1);
+  });
+
+  it("renders all clear summary state correctly", async () => {
+    const tenant3 = await testDb.db
+      .insertInto("tenants")
+      .values({ name: "All Clear Tenant" })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    await withTenant(testDb.db, tenant3.id, (trx) =>
+      trx
+        .insertInto("runs")
+        .values({
+          tenant_id: tenant3.id,
+          cadence: "daily",
+          trigger_source: "cron",
+          status: "succeeded",
+        })
+        .execute(),
+    );
+
+    const data = await fetchStatusData(testDb.db, 50, tenant3.id);
+    const html = renderStatusHtml(data);
+
+    expect(html).toContain("0 Open Findings");
   });
 });

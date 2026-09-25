@@ -3,9 +3,17 @@ import type { Database } from "@3eo/db";
 import { withTenant } from "@3eo/db";
 
 export interface StatusData {
+  tenants: Array<{ id: string; name: string }>;
+  selectedTenantId: string | null;
+  summary?: {
+    latestRun: { status: string; started_at: Date; finished_at: Date | null } | null;
+    openFindingsBySeverity: Array<{ severity: string; count: number }>;
+    pendingArtifactsCount: number;
+  };
   runs: Array<{
     id: string;
     tenant_id: string;
+    tenant_name: string;
     cadence: string;
     trigger_source: string;
     status: string;
@@ -16,6 +24,7 @@ export interface StatusData {
     id: string;
     run_id: string;
     tenant_id: string;
+    tenant_name: string;
     task_id: string;
     step_name: string;
     status: string;
@@ -26,6 +35,7 @@ export interface StatusData {
   findings: Array<{
     id: string;
     tenant_id: string;
+    tenant_name: string;
     task_id: string;
     run_id: string | null;
     finding_type: string;
@@ -39,6 +49,7 @@ export interface StatusData {
   metrics: Array<{
     id: string | number;
     tenant_id: string;
+    tenant_name: string;
     task_id: string;
     run_id: string | null;
     metric_key: string;
@@ -50,6 +61,7 @@ export interface StatusData {
   artifacts: Array<{
     id: string;
     tenant_id: string;
+    tenant_name: string;
     run_id: string;
     kind: string;
     period_start: string | Date;
@@ -64,11 +76,13 @@ export interface StatusData {
   }>;
 }
 
-export async function fetchStatusData(db: Kysely<Database>, limit = 50): Promise<StatusData> {
-  const tenants = await db.selectFrom("tenants").select("id").execute();
+export async function fetchStatusData(db: Kysely<Database>, limit = 50, tenantId: string | null = null): Promise<StatusData> {
+  const allTenants = await db.selectFrom("tenants").select(["id", "name"]).execute();
 
-  if (tenants.length === 0) {
+  if (allTenants.length === 0) {
     return {
+      tenants: [],
+      selectedTenantId: tenantId,
       runs: [],
       steps: [],
       findings: [],
@@ -77,8 +91,12 @@ export async function fetchStatusData(db: Kysely<Database>, limit = 50): Promise
     };
   }
 
+  const targetTenants = tenantId ? allTenants.filter((t) => t.id === tenantId) : allTenants;
+
+  let summary: StatusData["summary"] = undefined;
+
   const tenantResults = await Promise.all(
-    tenants.map((t) =>
+    targetTenants.map((t) =>
       withTenant(db, t.id, async (trx) => {
         const [runs, steps, findings, metrics, artifacts] = await Promise.all([
           trx.selectFrom("runs").selectAll().orderBy("started_at", "desc").limit(limit).execute(),
@@ -87,7 +105,43 @@ export async function fetchStatusData(db: Kysely<Database>, limit = 50): Promise
           trx.selectFrom("metrics").selectAll().orderBy("observed_at", "desc").limit(limit).execute(),
           trx.selectFrom("artifacts").selectAll().orderBy("generated_at", "desc").limit(limit).execute(),
         ]);
-        return { runs, steps, findings, metrics, artifacts };
+
+        if (tenantId && t.id === tenantId) {
+          const latestRun = runs.length > 0 ? { status: runs[0]!.status, started_at: runs[0]!.started_at, finished_at: runs[0]!.finished_at } : null;
+          const openFindingsBySeverityRows = await trx
+            .selectFrom("findings")
+            .select(["severity", (eb) => eb.fn.count("id").as("count")])
+            .where("resolved_at", "is", null)
+            .groupBy("severity")
+            .execute();
+
+          const openFindingsBySeverity = openFindingsBySeverityRows.map((r) => ({
+            severity: r.severity,
+            count: Number(r.count),
+          }));
+
+          const pendingArtifactsRow = await trx
+            .selectFrom("artifacts")
+            .select((eb) => eb.fn.count("id").as("count"))
+            .where("status", "in", ["pending_review", "lint_failed"])
+            .executeTakeFirst();
+
+          const pendingArtifactsCount = pendingArtifactsRow ? Number(pendingArtifactsRow.count) : 0;
+
+          summary = {
+            latestRun,
+            openFindingsBySeverity,
+            pendingArtifactsCount,
+          };
+        }
+
+        return {
+          runs: runs.map((r) => ({ ...r, tenant_name: t.name })),
+          steps: steps.map((s) => ({ ...s, tenant_name: t.name })),
+          findings: findings.map((f) => ({ ...f, tenant_name: t.name })),
+          metrics: metrics.map((m) => ({ ...m, tenant_name: t.name })),
+          artifacts: artifacts.map((a) => ({ ...a, tenant_name: t.name }))
+        };
       })
     )
   );
@@ -118,6 +172,9 @@ export async function fetchStatusData(db: Kysely<Database>, limit = 50): Promise
     .slice(0, limit);
 
   return {
+    tenants: allTenants,
+    selectedTenantId: tenantId,
+    summary,
     runs: allRuns as StatusData["runs"],
     steps: allSteps as StatusData["steps"],
     findings: allFindings as StatusData["findings"],
