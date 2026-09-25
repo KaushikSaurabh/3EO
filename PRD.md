@@ -19,12 +19,12 @@ Analyze (fully automatic)  →  Draft (fully automatic)  →  Approve (human, on
      GSC / GA4 / PSI /          LLM writes the                 client approves         ┌─ self-serve: client
      crawler / DataForSEO /     content or                     the draft               │  publishes it themselves
      Elmo                       recommendation                                          └─ retainer: agency human
-                                                                                            (Phase 4+ only — publish
+                                                                                            (Extension 1 only — publish
                                                                                             write-access doesn't
-                                                                                            exist during the pilot)
+                                                                                            exist until then)
 ```
 
-Approve is the only mandatory human step. During the pilot (Phases 1–3), Publish is always self-serve — our own team reviews the output and acts on it directly. The retainer branch (agency-executed publish via elevated OAuth) doesn't exist until Phase 4.
+Approve is the only mandatory human step. Through Phase 5, Publish is always self-serve — our own team (or the client themselves) reviews the output and acts on it directly. The retainer branch (agency-executed publish via elevated OAuth) doesn't exist until Extension 1, deliberately deferred post-Phase-5 (see BUILD_PLAN.md §4b, 2026-09-25) rather than built as Phase 4.
 
 ## 3. Task tiering (from the 29-task tracker)
 
@@ -106,7 +106,7 @@ v1 added OpenReplay (a whole dedicated VPS, 7-service stack, ongoing patch burde
 | Risk | Failure scenario | Status |
 |---|---|---|
 | No token-custody design (Phase 5+) | A breach hands an attacker live publish-access to every client's Google Business Profile | Open Connector + Infisical, when Phase 5 builds them. We've audited Open Connector's *license*, not its security architecture — verify the latter before storing a real token |
-| Multi-tenant blast radius once writes exist (Phase 4+) | A bug attaches client A's draft to client B's account | **Resolved in design** — bound token + tenant-named confirm + server-side three-way assertion, see §9. Not relevant until Phase 4 |
+| Multi-tenant blast radius once writes exist (Extension 1+) | A bug attaches client A's draft to client B's account | **Resolved in design** — bound token + tenant-named confirm + server-side three-way assertion, see §9. Not relevant until Extension 1 (post-Phase-5, see BUILD_PLAN.md §4b) |
 
 ### High
 | Risk | Status |
@@ -133,9 +133,13 @@ v1 added OpenReplay (a whole dedicated VPS, 7-service stack, ongoing patch burde
 | `usage_ledger.cost_usd` precision — a naive `numeric(10,2)` would round fractional-cent DataForSEO costs to zero | New, resolved in design — use sufficient decimal precision, see `BUILD_PLAN.md` §2 |
 | Elmo's cost in `usage_ledger` would record our *estimate* of its cost, not its actual cost, unless verified | **Partially resolved 2026-09-07** — real per-provider pricing pulled from Elmo's own docs, see §10; the original estimate itself needed revision (it undercounted the scraper-subscription route entirely). Still open: whether Elmo's own dashboard/API surfaces per-call cost for `usage_ledger`, unverified against a running instance — check in Phase 0 |
 
-## 9. Publish safety design (relevant from Phase 4 onward)
+## 9. Publish safety design (relevant from Extension 1 onward — see BUILD_PLAN.md §4b)
 
-Three layers, deliberately small:
+**Moved out of the sequential phase plan, 2026-09-25** — deliberately deferred to after Phase 5 ("the app") is built and proven, not before it. The mechanism design below is unchanged; what changed is the *target*.
+
+**Target, reconsidered:** the original assumption was publishing directly into each client's own existing CMS (concretely, a GitHub Contents-API PR against `edunews.today`'s Keystatic `main`) — scoped once, then pulled back the same session ("I just want writing drafts, not wire their publishing," 2026-09-18), a sign the per-client-integration shape was too wide. New direction: a parallel, barebone CMS that 3EO itself owns and hosts, with a client pointing DNS at it (e.g. a CNAME/subdomain) instead of 3EO integrating with N different client CMSs. Logistics (DNS mechanism, rendering/serving, per-client customization) are **explicitly undecided** — worked out when Extension 1 is actually built.
+
+Three layers, deliberately small — this part doesn't change with the target:
 
 1. **Bound publish token.** At Approve, generate a signed token scoped to `(tenant_id, content_id, target_platform, target_account_id)`, short TTL, single-use, **stored hashed, not raw** — a DB read or backup leak shouldn't hand out a live publish credential.
 2. **Human-visible preview naming the tenant.** Confirms via *"Publish to [Client Name]'s Google Business Profile,"* not a generic confirm.
@@ -176,7 +180,10 @@ Plus: single-use tokens, a per-tenant daily publish cap, an immutable audit log 
 - Rank tracking ships via DataForSEO whenever Tier C is built; litigation-adjacent risk explicitly accepted.
 - PR outreach / guest posting scoped to suggest-and-draft only.
 - Borrow OSS wherever license permits — full stack audited; Infisical's `ee/` and Nango avoided.
-- **Tier B/C tasks (blog-post-draft, schema-generation, rank-tracking, etc.) are manual-trigger only — no `tenant_task_schedules` row, confirmed 2026-09-12.** A per-tenant run quota tied to subscription plan is the intended eventual gate, but isn't provisioned yet — consistent with `tenants.plan_tier` being deliberately absent (§2 in `BUILD_PLAN.md`: "billing vocabulary with no billing system yet"). No manual-trigger UI/CLI exists in the product today either (`runTick` only ever reads `tenant_task_schedules`); verifying blog-post-draft this session required inserting and then removing a one-off schedule row by hand. Building the real trigger surface (and the quota) is deferred until there's a billing system to hang the quota off of, not scoped now.
+- **Superseded 2026-09-25 — Tier B/C tasks are now scheduled/automated by default, one deliberate exception.** The original 2026-09-12 decision (manual-trigger only, no `tenant_task_schedules` row) held until Johnny's explicit reversal: all Tier B/C tasks should be "automated by design," the earlier manual-only stance was more caution than the pilot actually needs. 11 of 13 Tier B/C tasks now carry real `tenant_task_schedules` rows (Tier B monthly, Tier C weekly, matching the cadence already set for the 4 tasks scheduled earlier the same day). **Two deliberate holds, not oversights:**
+  - `blog-post-draft` stays manual-trigger only, permanently, by Johnny's explicit call — he wants to trigger and read real drafted articles himself before this ever runs unattended, a quality-control gate on client-facing content, not a technical limitation.
+  - `ai-citation-tracking` stays unscheduled for now, but for an infra reason, not a policy one — it needs `CDP_CAPTURE_URL` (a persistent, logged-in Chrome instance), which doesn't exist anywhere yet; that's the still-on-hold Hetzner/persistent-Chrome work. Scheduling it today would just produce a guaranteed weekly `failed` row with zero corrective action available. Schedule it once that infra lands, not before.
+  A per-tenant run quota tied to subscription plan is still the eventual real gate against runaway Tier C spend once there's a billing system to hang it off of (`tenants.plan_tier` is still deliberately absent, §2 in `BUILD_PLAN.md`) — not provisioned yet, and the current single-tenant pilot scale doesn't yet need it.
 
 ## 12. Open items
 
