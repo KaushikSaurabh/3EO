@@ -224,6 +224,7 @@ export function createLlmClient(
       let attempts = 0;
       let lastLintOutput = "";
       let lastContent = "";
+      let emptyCompletionCount = 0;
 
       while (attempts < attemptsLimit) {
         attempts++;
@@ -252,6 +253,20 @@ export function createLlmClient(
 
         const data = await (res.json() as Promise<any>);
         const contentText = provider.extractText(data);
+
+        // A 200 response with no actual completion text (a safety block, an
+        // unexpected finish reason, a malformed body) is a real failure, not
+        // a lint failure - linting an empty string trivially "fails" with a
+        // confusing report ("0 sentences", "burstiness too uniform") that
+        // hides the real problem behind a normal-looking lint_failed status.
+        // Skip linting nothing, don't feed the retry-prompt junk about it,
+        // and don't let an empty attempt overwrite a PRIOR attempt's real
+        // content/lint output.
+        if (!contentText || !contentText.trim()) {
+          emptyCompletionCount++;
+          continue;
+        }
+
         lastContent = contentText;
 
         const tmpFilePath = path.join(
@@ -279,6 +294,20 @@ export function createLlmClient(
         } finally {
           await fs.unlink(tmpFilePath).catch(() => {});
         }
+      }
+
+      // Every attempt returned no completion at all - a provider-level
+      // failure (safety block, malformed response, etc.), not a "needs a
+      // rewrite" lint failure. Throwing here (instead of returning a
+      // content:""/lintPassed:false result that looks like a normal draft
+      // needing review) is what lets createLlmRouter fall through to the
+      // next configured provider/key, rather than silently shipping - or
+      // silently exhausting retries on the one provider that's the actual
+      // problem.
+      if (emptyCompletionCount === attempts) {
+        throw new Error(
+          `${provider.name}: returned an empty completion on all ${attempts} attempt(s)`
+        );
       }
 
       return {

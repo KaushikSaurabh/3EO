@@ -119,6 +119,41 @@ describe("LlmClient", () => {
     await expect(client.draftWithLintGate("Prompt")).rejects.toThrow("Python not found");
     expect(fs.unlink).toHaveBeenCalledTimes(1);
   });
+
+  it("throws (does not return a fake lintPassed:false result) if every attempt returns an empty completion", async () => {
+    setupMockFetch("");
+    setupMockFetch("");
+    setupMockFetch("");
+    const client = createLlmClient("fake-key", {
+      fetchFn: mockFetch as typeof fetch,
+      execFileFn: mockExecFile as any,
+      maxAttempts: 3,
+    });
+    await expect(client.draftWithLintGate("Prompt")).rejects.toThrow(
+      "Anthropic: returned an empty completion on all 3 attempt(s)"
+    );
+    // Nothing to lint on an empty completion - the subprocess must never run.
+    expect(mockExecFile).not.toHaveBeenCalled();
+  });
+
+  it("recovers and returns real content if a later attempt is non-empty after an earlier empty one", async () => {
+    setupMockFetch("");
+    setupMockFetch("Real content this time");
+    mockExecFile.mockImplementation((_cmd, _args, cb) => {
+      cb(null, { stdout: "0 high-severity tell(s). Fix these first." });
+    });
+    const client = createLlmClient("fake-key", {
+      fetchFn: mockFetch as typeof fetch,
+      execFileFn: mockExecFile as any,
+      maxAttempts: 3,
+    });
+    const result = await client.draftWithLintGate("Prompt");
+    expect(result.lintPassed).toBe(true);
+    expect(result.content).toBe("Real content this time");
+    expect(result.attempts).toBe(2);
+    // Only the one real attempt should have reached the lint subprocess.
+    expect(mockExecFile).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("LlmClient - OpenAI provider", () => {
