@@ -43,3 +43,10 @@ jobs:
           PSI_API_KEY: ${{ secrets.PSI_API_KEY }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
           HEARTBEAT_URL: ${{ secrets.HEARTBEAT_URL }}
+          DATAFORSEO_LOGIN: ${{ secrets.DATAFORSEO_LOGIN }}
+          DATAFORSEO_PASSWORD: ${{ secrets.DATAFORSEO_PASSWORD }}
+          # Sandbox until the pipe is proven end-to-end with free dummy data;
+          # flip to live deliberately, not as a side effect of adding keys.
+          DATAFORSEO_SANDBOX: "true"
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
