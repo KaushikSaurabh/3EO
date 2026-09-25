@@ -188,6 +188,71 @@ describe("LlmClient - OpenAI provider", () => {
   });
 });
 
+describe("LlmClient - NVIDIA NIM provider", () => {
+  const mockFetch = vi.fn();
+  const mockExecFile = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  function setupMockFetch(content: string, ok = true, status = 200) {
+    mockFetch.mockResolvedValueOnce({
+      ok,
+      status,
+      text: async () => ok ? "" : "Error message",
+      json: async () => ({
+        choices: [{ message: { content } }],
+      }),
+    } as unknown as Response);
+  }
+
+  it("returns content successfully if first attempt lints clean", async () => {
+    setupMockFetch("Great AI text from NVIDIA NIM");
+    mockExecFile.mockImplementation((_cmd, _args, cb) => {
+      cb(null, { stdout: "0 high-severity tell(s). Fix these first." });
+    });
+    const client = createLlmClient("fake-key", {
+      provider: "nvidia",
+      fetchFn: mockFetch as typeof fetch,
+      execFileFn: mockExecFile as any,
+    });
+    const result = await client.draftWithLintGate("Prompt");
+    expect(result.attempts).toBe(1);
+    expect(result.lintPassed).toBe(true);
+    expect(result.content).toBe("Great AI text from NVIDIA NIM");
+
+    const fetchCall = mockFetch.mock.calls[0];
+    const url = fetchCall[0];
+    const options = fetchCall[1];
+    expect(url).toBe("https://integrate.api.nvidia.com/v1/chat/completions");
+    expect(options.headers).toEqual({
+      "Authorization": "Bearer fake-key",
+      "content-type": "application/json",
+    });
+    expect(JSON.parse(options.body)).toEqual({
+      model: "meta/llama-3.1-70b-instruct",
+      messages: [{ role: "user", content: "Prompt" }],
+    });
+  });
+
+  it("throws clear error if NVIDIA NIM API returns non-ok response", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 429,
+      text: async () => "Rate limit exceeded",
+    } as unknown as Response);
+    const client = createLlmClient("fake-key", {
+      provider: "nvidia",
+      fetchFn: mockFetch as typeof fetch,
+      execFileFn: mockExecFile as any,
+    });
+    await expect(client.draftWithLintGate("Prompt")).rejects.toThrow(
+      "NVIDIA NIM API failed (429): Rate limit exceeded"
+    );
+  });
+});
+
 describe("LlmClient - Gemini provider", () => {
   const mockFetch = vi.fn();
   const mockExecFile = vi.fn();

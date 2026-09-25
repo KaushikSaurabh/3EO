@@ -93,7 +93,7 @@ type ProviderConfig = {
   extractText: (data: any) => string;
 };
 
-const PROVIDERS: Record<"anthropic" | "groq" | "openai" | "gemini", ProviderConfig> = {
+const PROVIDERS: Record<"anthropic" | "groq" | "openai" | "gemini" | "nvidia", ProviderConfig> = {
   anthropic: {
     name: "Anthropic",
     defaultModel: DEFAULT_MODEL,
@@ -163,13 +163,31 @@ const PROVIDERS: Record<"anthropic" | "groq" | "openai" | "gemini", ProviderConf
       contents: [{ parts: [{ text: prompt }] }],
     }),
     extractText: (data) => data.candidates?.[0]?.content?.parts?.[0]?.text ?? "",
+  },
+  nvidia: {
+    name: "NVIDIA NIM",
+    // Confirmed live via integrate.api.nvidia.com's own working curl example
+    // (2026-09-25) - genuinely OpenAI-compatible chat completions, same
+    // request/response shape as groq/openai (choices[0].message.content),
+    // not guessed from training-data memory.
+    defaultModel: "meta/llama-3.1-70b-instruct",
+    endpoint: () => "https://integrate.api.nvidia.com/v1/chat/completions",
+    buildHeaders: (apiKey) => ({
+      "Authorization": `Bearer ${apiKey}`,
+      "content-type": "application/json",
+    }),
+    buildBody: (model, prompt) => JSON.stringify({
+      model,
+      messages: [{ role: "user", content: prompt }],
+    }),
+    extractText: (data) => data.choices?.[0]?.message?.content ?? "",
   }
 };
 
 export function createLlmClient(
   apiKey: string,
   options?: {
-    provider?: "anthropic" | "groq" | "openai" | "gemini";
+    provider?: "anthropic" | "groq" | "openai" | "gemini" | "nvidia";
     model?: string;
     lintScriptPath?: string;
     pythonBin?: string;

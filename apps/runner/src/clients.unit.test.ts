@@ -91,6 +91,30 @@ describe("buildClients", () => {
     expect(clients.llm).toBeUndefined();
   });
 
+  it("constructs an nvidia llm client when NVIDIA_API_KEY is present", () => {
+    const clients = buildClients({ NVIDIA_API_KEY: "test-key" });
+    expect(clients.llm).toBeDefined();
+  });
+
+  it("splits a comma-separated GROQ_API_KEY into multiple router entries (groq-1, groq-2)", () => {
+    const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const clients = buildClients({ GROQ_API_KEY: "key1, key2" }, logger as any);
+
+    expect(clients.llm).toBeDefined();
+    const summary = logger.info.mock.calls.map((c) => c[0]).join(" ");
+    expect(summary).toContain("llm(groq-1+groq-2)");
+  });
+
+  it("keeps a single-key provider's entry name unsuffixed (no router wrapper)", () => {
+    const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const clients = buildClients({ GROQ_API_KEY: "key1" }, logger as any);
+
+    expect(clients.llm).toBeDefined();
+    const summary = logger.info.mock.calls.map((c) => c[0]).join(" ");
+    expect(summary).toContain("llm(groq)");
+    expect(summary).not.toContain("groq-1");
+  });
+
   it("constructs psi and crux client when PSI_API_KEY is present", () => {
     const clients = buildClients({
       PSI_API_KEY: "test-api-key"
