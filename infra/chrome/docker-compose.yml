@@ -1,0 +1,33 @@
+# Persistent, logged-in Chrome for packages/integrations/src/cdp-capture.ts
+# (ai-citation-tracking). Ported from KaushikSaurabh/elmo's apps/cli/src/compose.ts
+# `buildChromeService()` - elmo's own repo is being retired, this file is now
+# the canonical, standalone home for this piece. No dependency on elmo's code.
+#
+# SECURITY: Chrome's remote-debugging protocol (port 9222) has NO built-in
+# authentication - anyone who can reach it controls the browser, including the
+# logged-in ChatGPT/Claude/Perplexity/Google sessions. Do NOT expose 9222
+# directly to the public internet. Reach it only via an authenticated tunnel
+# (SSH tunnel from the GitHub Actions workflow, or a VPN) - see the runbook.
+services:
+  chrome:
+    image: lscr.io/linuxserver/chromium:latest
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Etc/UTC
+      - CHROME_CLI=https://google.com/
+      # 0.0.0.0 here is the bind INSIDE the container, required for Docker's
+      # bridge-network port mapping to reach it at all - the actual
+      # host-level restriction is the "127.0.0.1:9222:9222" port mapping
+      # below, not this flag. Don't "fix" this to 127.0.0.1, it breaks
+      # connectivity through the port mapping instead of adding security.
+      - CUSTOM_FLAGS=--remote-debugging-port=9222 --remote-debugging-address=0.0.0.0
+    volumes:
+      - chrome_data:/config
+    ports:
+      - "127.0.0.1:3001:3000" # noVNC, for the one-time interactive login - bind to localhost only
+      - "127.0.0.1:9222:9222" # CDP debug port - bind to localhost only, reach via SSH tunnel
+    restart: unless-stopped
+
+volumes:
+  chrome_data:
