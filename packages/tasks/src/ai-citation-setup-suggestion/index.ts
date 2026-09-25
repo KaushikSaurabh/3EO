@@ -118,6 +118,7 @@ Generate a JSON object with the following schema:
 
         for (const competitor of raw.competitors ?? []) {
           if (competitors.length >= 10) break;
+          if (typeof competitor?.name !== "string" || !competitor.name.trim()) continue;
           const domains = uniqueLowercase((competitor.domains ?? []).filter((d: string) => !ownedDomains.has(d)));
           if (domains.length === 0 || domains.some((d) => claimedDomains.has(d))) continue;
           for (const d of domains) claimedDomains.add(d);
@@ -134,6 +135,7 @@ Generate a JSON object with the following schema:
         const seenPrompts = new Set<string>();
         for (const suggestion of raw.suggestedPrompts ?? []) {
           if (suggestedPrompts.length >= 30) break;
+          if (typeof suggestion?.prompt !== "string") continue;
           const p = suggestion.prompt.trim().toLowerCase();
           if (!p || seenPrompts.has(p)) continue;
           seenPrompts.add(p);
