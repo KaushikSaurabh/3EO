@@ -151,6 +151,18 @@ async function requireCompetitorDomains(
   return prop.property_id.split(",").map((d) => d.trim()).filter(Boolean);
 }
 
+/**
+ * Brand names for text-mention matching.
+ */
+async function requireBrandNames(
+  trx: Kysely<Database>,
+  tenantId: string
+): Promise<string[]> {
+  const prop = await getProperty(trx, tenantId, "brand", "name");
+  if (!prop) throw new Error(`tenant ${tenantId} has no brand name property configured`);
+  return prop.property_id.split(",").map((d) => d.trim()).filter(Boolean);
+}
+
 async function requireTrackedPlatforms(
   trx: Kysely<Database>,
   tenantId: string,
@@ -430,7 +442,13 @@ export function createDefaultRegistry(): TaskRegistry {
       prepareInput: async (trx, tenantId, runId) => {
         const platforms = await requireTrackedPlatforms(trx, tenantId, "ai-citation-tracking");
         const prompts = await requireTrackedPrompts(trx, tenantId, "ai-citation-tracking");
-        return { platforms, prompts, runId };
+
+        const baseUrl = await requireBaseUrl(trx, tenantId, "ai-citation-tracking");
+        const siteDomain = new URL(baseUrl).hostname;
+        const competitorDomains = await requireCompetitorDomains(trx, tenantId);
+        const brandNames = await requireBrandNames(trx, tenantId);
+
+        return { platforms, prompts, siteDomain, competitorDomains, brandNames, runId };
       },
     },
     "competitor-serp-benchmark": {

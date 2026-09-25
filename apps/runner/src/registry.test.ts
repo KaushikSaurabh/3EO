@@ -464,11 +464,17 @@ describe("createDefaultRegistry", () => {
     it("builds correct input from tracked platforms and prompts", async () => {
       const trx = createMockTrx({
         "ai:tracked_platforms": { property_id: "chatgpt, claude" },
-        "ai:tracked_prompts": { property_id: "prompt1, prompt2" }
+        "ai:tracked_prompts": { property_id: "prompt1, prompt2" },
+        "site:base_url": { property_id: "https://www.3eo.ai" },
+        "seo:competitor_domains": { property_id: "comp1.com, comp2.com" },
+        "brand:name": { property_id: "3eo, 3eo.ai" }
       });
       const input = await registry["ai-citation-tracking"]!.prepareInput(trx, tenantId, runId) as any;
       expect(input.platforms).toEqual(["chatgpt", "claude"]);
       expect(input.prompts).toEqual(["prompt1", "prompt2"]);
+      expect(input.siteDomain).toEqual("www.3eo.ai");
+      expect(input.competitorDomains).toEqual(["comp1.com", "comp2.com"]);
+      expect(input.brandNames).toEqual(["3eo", "3eo.ai"]);
       expect(input.runId).toBe(runId);
     });
 

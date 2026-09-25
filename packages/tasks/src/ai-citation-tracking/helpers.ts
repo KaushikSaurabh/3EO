@@ -2,6 +2,103 @@ import type { Kysely } from "kysely";
 import type { Database } from "@3eo/db";
 import type { ScrapeResult } from "@3eo/integrations";
 
+function stripWww(domain: string): string {
+  return domain.replace(/^www\./, "").toLowerCase();
+}
+
+export function toVisibilityMetrics(
+  captures: Array<{ platform: string; prompt: string; result?: ScrapeResult; error?: string }>,
+  siteDomain: string,
+  competitorDomains: string[],
+  brandNames: string[],
+  ctx: { tenantId: string; taskId: string; runId: string; periodDate: string }
+) {
+  let successfulCaptures = 0;
+  let brandMentions = 0;
+  let competitorMentions = 0;
+
+  const brandMentionsByPlatform: Record<string, number> = {};
+  const totalByPlatform: Record<string, number> = {};
+
+  const normalizedSiteDomain = stripWww(siteDomain);
+  const normalizedCompetitors = competitorDomains.map(stripWww);
+
+  for (const capture of captures) {
+    if (capture.error || !capture.result) continue;
+
+    successfulCaptures++;
+
+    const platform = capture.platform;
+    totalByPlatform[platform] = (totalByPlatform[platform] || 0) + 1;
+
+    const citations = capture.result.citations || [];
+    const textContent = capture.result.textContent || "";
+
+    // Check brand mention
+    const hasBrandCitation = citations.some((c) => stripWww(c.domain) === normalizedSiteDomain);
+    const hasBrandTextMention = brandNames.some((name) => textContent.toLowerCase().includes(name.toLowerCase()));
+    const isBrandMentioned = hasBrandCitation || hasBrandTextMention;
+
+    if (isBrandMentioned) {
+      brandMentions++;
+      brandMentionsByPlatform[platform] = (brandMentionsByPlatform[platform] || 0) + 1;
+    }
+
+    // Check competitor mention (citations only)
+    const hasCompetitorCitation = citations.some((c) => normalizedCompetitors.includes(stripWww(c.domain)));
+
+    if (hasCompetitorCitation) {
+      competitorMentions++;
+    }
+  }
+
+  const metricsRows: any[] = [];
+
+  const common = {
+    tenant_id: ctx.tenantId,
+    task_id: ctx.taskId,
+    run_id: ctx.runId,
+    period_date: ctx.periodDate,
+  };
+
+  // 1. ai_citation_visibility
+  const visibility = successfulCaptures > 0 ? brandMentions / successfulCaptures : 0;
+  metricsRows.push({
+    ...common,
+    metric_key: "ai_citation_visibility",
+    dimensions: {},
+    dimensions_hash: "none",
+    value: visibility,
+  });
+
+  // 2. ai_citation_share_of_voice
+  const totalMentions = brandMentions + competitorMentions;
+  const shareOfVoice = totalMentions > 0 ? brandMentions / totalMentions : 0;
+  metricsRows.push({
+    ...common,
+    metric_key: "ai_citation_share_of_voice",
+    dimensions: {},
+    dimensions_hash: "none",
+    value: shareOfVoice,
+  });
+
+  // 3. ai_citation_visibility_by_model
+  for (const [platform, total] of Object.entries(totalByPlatform)) {
+    const platformMentions = brandMentionsByPlatform[platform] || 0;
+    const platformVisibility = total > 0 ? platformMentions / total : 0;
+
+    metricsRows.push({
+      ...common,
+      metric_key: "ai_citation_visibility_by_model",
+      dimensions: { model: platform },
+      dimensions_hash: platform,
+      value: platformVisibility,
+    });
+  }
+
+  return metricsRows;
+}
+
 export async function toFindingsRows(
   captures: Array<{ platform: string; prompt: string; result?: ScrapeResult; error?: string }>,
   ctx: { tenantId: string; taskId: string; runId: string; db: Kysely<Database> }
