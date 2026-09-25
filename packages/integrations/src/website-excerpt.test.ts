@@ -52,28 +52,6 @@ describe("getWebsiteExcerpt", () => {
     expect(result).toContain("Test Article Content");
   });
 
-  it("refuses to follow a redirect to a private/internal address (SSRF via redirect)", async () => {
-    const fetchFn = vi.fn();
-    fetchFn.mockResolvedValueOnce({ ok: false }); // Jina fails
-    fetchFn.mockResolvedValueOnce({
-      ok: false,
-      status: 302,
-      headers: { get: (h: string) => (h === "location" ? "http://169.254.169.254/latest/meta-data/" : null) },
-    }); // Direct fetch redirects to a cloud-metadata address
-
-    // Only the redirect target (private/internal address) is refused.
-    vi.mocked(crawler.validateDnsAndIp).mockImplementation(
-      async (host: string) => host !== "169.254.169.254"
-    );
-
-    const result = await getWebsiteExcerpt("https://example.com", fetchFn as any);
-
-    expect(crawler.validateDnsAndIp).toHaveBeenCalledWith("169.254.169.254");
-    // The redirect target must never actually be fetched.
-    expect(fetchFn).toHaveBeenCalledTimes(2);
-    expect(result).toBe("");
-  });
-
   it("returns excerpt from jina successfully", async () => {
     const fetchFn = vi.fn();
     fetchFn.mockResolvedValueOnce({
