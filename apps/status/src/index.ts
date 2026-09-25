@@ -85,7 +85,8 @@ export function createStatusServer(db: ReturnType<typeof createDb>) {
 
     if (url.pathname === "/") {
       try {
-        const data = await fetchStatusData(db, 50);
+        const tenantId = url.searchParams.get("tenant_id");
+        const data = await fetchStatusData(db, 50, tenantId);
         const html = renderStatusHtml(data);
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
         res.end(html);
