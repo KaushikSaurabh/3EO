@@ -171,16 +171,23 @@ Sized in relative effort, not calendar dates. Phase 1 is larger than v2 implied 
 - `usage_ledger` writes from the first call, with real decimal precision — validates PRD §10's estimate against reality, including whether Elmo's own cost figure needed the dedicated-keys workaround decided in Phase 0.
 - **Size: M.**
 
-### Phase 4 — Publish safety
-- Build the bound-token (hashed) + tenant-named-confirm + three-way-assertion design from PRD §9, for real, for the first time.
-- `publish_tokens` and `publish_audit_log` built now, not before — DB-enforced immutability on the audit log.
-- **Canary: one real client, human-double-checked** for the first several publishes.
-- **Size: M.**
+### Phase 4 — moved. See "Extension 1" below.
+Originally "Publish safety," slotted here between Phase 3 and Phase 5. **Johnny's call, 2026-09-25:** the whole "publish on behalf of a client" scope is too wide and too speculative to lock down before the core app is actually built — pulled out of the sequential phase order entirely and deferred to Extension 1, positioned *after* Phase 5, not before it. Phase 5 no longer waits on it.
 
-### Phase 5 — External productization (only after Phases 1–4 have run against real clients)
+### Phase 5 — External productization (only after Phases 1–3 have run against real clients)
 - Sub-phase A: stand up and soak Open Connector, real `oauth_grants`, BullMQ (same step-array task contract, now scheduled as Flow Producer DAGs), Infisical, GlitchTip/Prometheus/Grafana, WAL-G — before any public traffic touches them.
-- Sub-phase B: Google OAuth verification, hand-rolled public auth/Stripe billing, staging environment, multi-tenant onboarding tested against Phase 4's blast-radius design.
+- Sub-phase B: Google OAuth verification, hand-rolled public auth/Stripe billing, staging environment, multi-tenant onboarding. (Publish-safety blast-radius design is Extension 1's concern, not a Phase 5 dependency.)
 - **Size: L**, deliberately split into two soak-then-open steps rather than one simultaneous risk surface.
+
+## 4b. Extension 1 — Publish safety & a 3EO-owned CMS (post-Phase-5, deliberately deferred)
+
+Not part of the sequential phase plan above — scoped here so the design work already done isn't lost, but explicitly **not built until "the app" (Phases 1–5) is live and proven.** Johnny's call, 2026-09-25.
+
+**Why it moved:** the original design (PRD §9) assumed publishing *into* each client's own existing CMS — concretely, a GitHub Contents-API commit opening a PR against `edunews.today`'s `main` (Keystatic). That target integration was scoped once and pulled back the same session it was designed ("I just want writing drafts, not wire their publishing," 2026-09-18) — a sign the per-client-CMS-integration shape itself was the wrong scope, not just premature.
+
+**New direction (added 2026-09-25):** instead of integrating with each client's existing CMS one-by-one, build a parallel, barebone CMS that 3EO itself owns and hosts as the publish target. A client points DNS at it (e.g. a CNAME/subdomain onto 3EO-hosted content) rather than 3EO needing bespoke per-client CMS/API integration for every new client. Exact mechanism (how DNS delegation works, how content actually renders/serves, how a client customizes their instance) is **explicitly undecided** — logistics get worked out when this Extension is actually built, not now.
+
+**What carries over unchanged from the original Phase 4 design (PRD §9)** — the safety *mechanism*, not its target: bound hashed publish token (short TTL, single-use), human-visible tenant-named confirm, server-side three-way tenant assertion immediately before the write, a per-tenant daily publish cap, and a DB-enforced immutable `publish_audit_log` (no `UPDATE`/`DELETE` grant, not just convention). First rollout is still a canary: one real, consenting, low-risk client, human-double-checked on the first several publishes.
 
 ## 5. What "done" means
 
