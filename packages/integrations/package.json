@@ -8,8 +8,10 @@
   "dependencies": {
     "@3eo/tasks": "*",
     "@google-analytics/data": "^7.0.0",
+    "@mozilla/readability": "^0.6.0",
     "cheerio": "^1.2.0",
     "googleapis": "^178.0.0",
+    "linkedom": "^0.16.11",
     "playwright": "^1.63.0",
     "robots-parser": "^3.0.1",
     "vitest": "4.1.11"

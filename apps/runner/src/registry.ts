@@ -27,6 +27,7 @@ import {
   internalLinkingRemediationTask,
   backlinkListTask,
   altTextGenerationTask,
+  aiCitationSetupSuggestionTask,
 } from "@3eo/tasks";
 
 export interface TaskRegistryEntry {
@@ -147,6 +148,18 @@ async function requireCompetitorDomains(
   tenantId: string
 ): Promise<string[]> {
   const prop = await getProperty(trx, tenantId, "seo", "competitor_domains");
+  if (!prop) return [];
+  return prop.property_id.split(",").map((d) => d.trim()).filter(Boolean);
+}
+
+/**
+ * Competitor names for text-mention matching.
+ */
+async function requireCompetitorNames(
+  trx: Kysely<Database>,
+  tenantId: string
+): Promise<string[]> {
+  const prop = await getProperty(trx, tenantId, "seo", "competitor_names");
   if (!prop) return [];
   return prop.property_id.split(",").map((d) => d.trim()).filter(Boolean);
 }
@@ -437,6 +450,20 @@ export function createDefaultRegistry(): TaskRegistry {
         return { keywords, locationCode, languageCode, siteDomain, runId };
       },
     },
+    "ai-citation-setup-suggestion": {
+      module: aiCitationSetupSuggestionTask,
+      prepareInput: async (trx, tenantId, runId) => {
+        const baseUrl = await requireBaseUrl(trx, tenantId, "ai-citation-setup-suggestion");
+
+        let brandName: string | undefined;
+        const brandProp = await getProperty(trx, tenantId, "brand", "name");
+        if (brandProp) {
+           brandName = brandProp.property_id.split(",")[0].trim();
+        }
+
+        return { baseUrl, brandName, runId };
+      },
+    },
     "ai-citation-tracking": {
       module: aiCitationTrackingTask,
       prepareInput: async (trx, tenantId, runId) => {
@@ -446,9 +473,10 @@ export function createDefaultRegistry(): TaskRegistry {
         const baseUrl = await requireBaseUrl(trx, tenantId, "ai-citation-tracking");
         const siteDomain = new URL(baseUrl).hostname;
         const competitorDomains = await requireCompetitorDomains(trx, tenantId);
+        const competitorNames = await requireCompetitorNames(trx, tenantId);
         const brandNames = await requireBrandNames(trx, tenantId);
 
-        return { platforms, prompts, siteDomain, competitorDomains, brandNames, runId };
+        return { platforms, prompts, siteDomain, competitorDomains, competitorNames, brandNames, runId };
       },
     },
     "competitor-serp-benchmark": {

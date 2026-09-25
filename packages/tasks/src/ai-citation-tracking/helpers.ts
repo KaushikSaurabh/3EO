@@ -2,7 +2,7 @@ import type { Kysely } from "kysely";
 import type { Database } from "@3eo/db";
 import type { ScrapeResult } from "@3eo/integrations";
 
-function stripWww(domain: string): string {
+export function stripWww(domain: string): string {
   return domain.replace(/^www\./, "").toLowerCase();
 }
 
@@ -10,6 +10,7 @@ export function toVisibilityMetrics(
   captures: Array<{ platform: string; prompt: string; result?: ScrapeResult; error?: string }>,
   siteDomain: string,
   competitorDomains: string[],
+  competitorNames: string[],
   brandNames: string[],
   ctx: { tenantId: string; taskId: string; runId: string; periodDate: string }
 ) {
@@ -44,10 +45,11 @@ export function toVisibilityMetrics(
       brandMentionsByPlatform[platform] = (brandMentionsByPlatform[platform] || 0) + 1;
     }
 
-    // Check competitor mention (citations only)
+    // Check competitor mention (both citations and text)
     const hasCompetitorCitation = citations.some((c) => normalizedCompetitors.includes(stripWww(c.domain)));
+    const hasCompetitorTextMention = competitorNames.some((name) => textContent.toLowerCase().includes(name.toLowerCase()));
 
-    if (hasCompetitorCitation) {
+    if (hasCompetitorCitation || hasCompetitorTextMention) {
       competitorMentions++;
     }
   }
@@ -168,4 +170,138 @@ export async function toFindingsRows(
   }
 
   return findings;
+}
+
+export interface FullPromptRun {
+  promptId: string;
+  promptValue: string;
+  brandMentioned: boolean;
+  competitorsMentioned: string[];
+  webQueries: string[];
+  textContent: string;
+  model: string;
+}
+
+export interface ContentGap {
+  promptValue: string;
+  promptId: string;
+  competitorsMentioned: string[];
+  competitorCount: number;
+}
+
+export interface WebQueryInsight {
+  query: string;
+  count: number;
+  brandMentionRate: number;
+}
+
+export interface SelectedPrompt {
+  promptId: string;
+  category: "strength" | "opportunity";
+  sov: number | null;
+}
+
+export function findContentGaps(runs: FullPromptRun[], maxResults = 5): ContentGap[] {
+  const byPrompt = new Map<string, FullPromptRun[]>();
+  for (const run of runs) {
+    if (!byPrompt.has(run.promptId)) byPrompt.set(run.promptId, []);
+    byPrompt.get(run.promptId)!.push(run);
+  }
+
+  const gaps: ContentGap[] = [];
+
+  for (const [promptId, promptRuns] of byPrompt) {
+    const hasBrandMention = promptRuns.some((r) => r.brandMentioned);
+    if (hasBrandMention) continue;
+
+    const allCompetitors = new Set<string>();
+    for (const run of promptRuns) {
+      for (const comp of run.competitorsMentioned) {
+        allCompetitors.add(comp);
+      }
+    }
+
+    if (allCompetitors.size === 0) continue;
+
+    gaps.push({
+      promptValue: promptRuns[0].promptValue,
+      promptId,
+      competitorsMentioned: [...allCompetitors],
+      competitorCount: allCompetitors.size,
+    });
+  }
+
+  return gaps.sort((a, b) => b.competitorCount - a.competitorCount).slice(0, maxResults);
+}
+
+export function analyzeWebQueries(runs: FullPromptRun[], maxResults = 10): WebQueryInsight[] {
+  const queryStats = new Map<string, { count: number; brandMentions: number }>();
+
+  for (const run of runs) {
+    if (!run.webQueries) continue;
+    for (const query of run.webQueries) {
+      const normalized = query.toLowerCase().trim();
+      if (!normalized || normalized.length < 3) continue;
+      if (!queryStats.has(normalized)) {
+        queryStats.set(normalized, { count: 0, brandMentions: 0 });
+      }
+      const stats = queryStats.get(normalized)!;
+      stats.count++;
+      if (run.brandMentioned) stats.brandMentions++;
+    }
+  }
+
+  return [...queryStats.entries()]
+    .map(([query, stats]) => ({
+      query,
+      count: stats.count,
+      brandMentionRate: stats.count > 0 ? Math.round((stats.brandMentions / stats.count) * 100) : 0,
+    }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, maxResults);
+}
+
+export function selectRepresentativePrompts(
+  promptSoVs: Array<{ promptId: string, sov: number | null, totalCompetitorMentions: number }>,
+  isBrandedFn: (promptId: string) => boolean,
+  maxSelected = 4
+): SelectedPrompt[] {
+  const nonBranded = promptSoVs.filter((p) => !isBrandedFn(p.promptId));
+  const pool = nonBranded.length >= maxSelected ? nonBranded : promptSoVs;
+
+  const strengths = pool.filter((p) => p.sov !== null && p.sov > 0).sort((a, b) => (b.sov || 0) - (a.sov || 0));
+  const contested = pool.filter((p) => p.totalCompetitorMentions > 0);
+  const opportunities = contested.filter((p) => (p.sov || 0) < 50).sort((a, b) => (a.sov || 0) - (b.sov || 0));
+
+  const selection = { selected: [] as SelectedPrompt[], seen: new Set<string>() };
+
+  const MAX_PER_CATEGORY = 2;
+
+  function take(poolSrc: typeof strengths, category: "strength" | "opportunity", limit = MAX_PER_CATEGORY) {
+    let remaining = limit;
+    for (const p of poolSrc) {
+      if (remaining <= 0) break;
+      if (selection.seen.has(p.promptId)) continue;
+      selection.seen.add(p.promptId);
+      selection.selected.push({ promptId: p.promptId, category, sov: p.sov });
+      remaining--;
+    }
+  }
+
+  take(strengths, "strength");
+  take(opportunities, "opportunity");
+
+  // Fill up if one category was short
+  let remaining = maxSelected - selection.selected.length;
+  for (const p of [...strengths, ...opportunities]) {
+    if (remaining <= 0) break;
+    if (selection.seen.has(p.promptId)) continue;
+    selection.seen.add(p.promptId);
+    // Determine category based on SOV for fallback
+    const category = (p.sov || 0) >= 50 ? "strength" : "opportunity";
+    selection.selected.push({ promptId: p.promptId, category, sov: p.sov });
+    remaining--;
+  }
+
+  return selection.selected;
 }

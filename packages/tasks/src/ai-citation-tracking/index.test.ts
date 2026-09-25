@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { aiCitationTrackingTask } from "./index.js";
-import { toFindingsRows, toVisibilityMetrics } from "./helpers.js";
+import { toFindingsRows, toVisibilityMetrics, findContentGaps, analyzeWebQueries } from "./helpers.js";
 import type { StepContext } from "../types.js";
 
 
@@ -38,7 +38,17 @@ describe("ai-citation-tracking", () => {
             rawOutput: {}, webQueries: []
           }
         },
-        // 4. Neither brand nor competitor
+        // 4. Competitor text match only
+        {
+          platform: "claude",
+          prompt: "Competitors text?",
+          result: {
+            textContent: "I prefer to use comp2 for everything.",
+            citations: [],
+            rawOutput: {}, webQueries: []
+          }
+        },
+        // 5. Neither brand nor competitor
         {
           platform: "claude",
           prompt: "Random",
@@ -48,7 +58,7 @@ describe("ai-citation-tracking", () => {
             rawOutput: {}, webQueries: []
           }
         },
-        // 5. Error capture (should be ignored)
+        // 6. Error capture (should be ignored)
         {
           platform: "chatgpt",
           prompt: "Fail",
@@ -56,20 +66,45 @@ describe("ai-citation-tracking", () => {
         }
       ];
 
+      const fullRuns = [
+        {
+          promptId: "prompt1", promptValue: "prompt1",
+          brandMentioned: false,
+          competitorsMentioned: ["comp1"],
+          webQueries: ["query1"],
+          textContent: "", model: "chatgpt"
+        },
+        {
+          promptId: "prompt1", promptValue: "prompt1",
+          brandMentioned: false,
+          competitorsMentioned: ["comp1", "comp2"],
+          webQueries: ["query1"],
+          textContent: "", model: "claude"
+        },
+        {
+          promptId: "prompt2", promptValue: "prompt2",
+          brandMentioned: true,
+          competitorsMentioned: ["comp1"],
+          webQueries: ["query2"],
+          textContent: "", model: "chatgpt"
+        }
+      ];
+
       const metrics = toVisibilityMetrics(
         captures,
         "www.mysite.com", // Should match 'mysite.com'
-        ["comp1.com", "comp2.com"],
+        ["comp1.com"],
+        ["comp2"],
         ["3eo", "3eo.ai"],
         { tenantId: "t-1", taskId: "t", runId: "r", periodDate: "2024-01-01" }
       );
 
       // We expect:
-      // Total successful captures: 4
+      // Total successful captures: 5
       // Brand mentions: 2 (1 from citation, 1 from text)
-      // Competitor mentions: 1 (from citation)
-      // Visibility = 2 / 4 = 0.5
-      // SOV = 2 / (2 + 1) = 2/3 = 0.666...
+      // Competitor mentions: 2 (1 from citation, 1 from text match of 'comp2')
+      // Visibility = 2 / 5 = 0.4
+      // SOV = 2 / (2 + 2) = 0.5
       // chatgpt total: 2, chatgpt brand mentions: 2 => chatgpt visibility: 1.0
       // claude total: 2, claude brand mentions: 0 => claude visibility: 0.0
 
@@ -78,11 +113,11 @@ describe("ai-citation-tracking", () => {
 
       const visibility = findMetric("ai_citation_visibility");
       expect(visibility).toBeDefined();
-      expect(visibility!.value).toBe(0.5);
+      expect(visibility!.value).toBe(0.4);
 
       const sov = findMetric("ai_citation_share_of_voice");
       expect(sov).toBeDefined();
-      expect(sov!.value).toBeCloseTo(0.66666);
+      expect(sov!.value).toBeCloseTo(0.5);
 
       const chatgptVis = findMetric("ai_citation_visibility_by_model", "chatgpt");
       expect(chatgptVis).toBeDefined();
@@ -90,7 +125,22 @@ describe("ai-citation-tracking", () => {
 
       const claudeVis = findMetric("ai_citation_visibility_by_model", "claude");
       expect(claudeVis).toBeDefined();
+      // Claude has 3 runs, 0 brand mentions
       expect(claudeVis!.value).toBe(0.0);
+
+      const gaps = findContentGaps(fullRuns);
+      expect(gaps).toHaveLength(1);
+      expect(gaps[0].promptId).toBe("prompt1");
+      expect(gaps[0].competitorCount).toBe(2);
+
+      const wq = analyzeWebQueries(fullRuns);
+      expect(wq).toHaveLength(2);
+      const q1 = wq.find(q => q.query === "query1");
+      expect(q1!.count).toBe(2);
+      expect(q1!.brandMentionRate).toBe(0);
+
+      const q2 = wq.find(q => q.query === "query2");
+      expect(q2!.brandMentionRate).toBe(100);
     });
   });
   describe("toFindingsRows", () => {
@@ -132,7 +182,7 @@ describe("ai-citation-tracking", () => {
         clients: {},
       } as unknown as StepContext;
 
-      await expect(step.run(ctx, { platforms: ["chatgpt"], prompts: ["hello"], siteDomain: "site.com", competitorDomains: [], brandNames: [], runId: "r-1" })).rejects.toThrow("Client 'cdpCapture' is not configured on ctx.clients");
+      await expect(step.run(ctx, { platforms: ["chatgpt"], prompts: ["hello"], siteDomain: "site.com", competitorDomains: [], competitorNames: [], brandNames: [], runId: "r-1" })).rejects.toThrow("Client 'cdpCapture' is not configured on ctx.clients");
     });
 
     it("fetches via cdpCapture", async () => {
@@ -146,7 +196,7 @@ describe("ai-citation-tracking", () => {
         logger: { info: vi.fn(), warn: vi.fn() },
       } as unknown as StepContext;
 
-      const result = await step.run(ctx, { platforms: ["chatgpt"], prompts: ["hello"], siteDomain: "site.com", competitorDomains: [], brandNames: [], runId: "r-1" });
+      const result = await step.run(ctx, { platforms: ["chatgpt"], prompts: ["hello"], siteDomain: "site.com", competitorDomains: [], competitorNames: [], brandNames: [], runId: "r-1" });
 
       expect(runMock).toHaveBeenCalledWith("chatgpt", "hello", { webSearch: true });
       expect(result.captures).toHaveLength(1);
