@@ -25,3 +25,5 @@ export { pageSpeedRecommendationsTask, type PageSpeedRecommendationsInput } from
 export { internalLinkingRemediationTask, type InternalLinkingRemediationInput } from "./internal-linking-remediation/index.js";
 export { backlinkListTask, type BacklinkListStepInput } from "./backlink-list/index.js";
 export { altTextGenerationTask, type AltTextGenerationInput } from "./alt-text-generation/index.js";
+export { aiCitationSetupSuggestionTask, type AiCitationSetupSuggestionInput } from "./ai-citation-setup-suggestion/index.js";
+export * from "./bulk-prompts.js";

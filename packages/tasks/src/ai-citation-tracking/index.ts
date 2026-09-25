@@ -1,12 +1,13 @@
 import type { StepContext, TaskModule } from "../types.js";
 import { sql } from "kysely";
-import { toFindingsRows, toVisibilityMetrics } from "./helpers.js";
+import { toFindingsRows, toVisibilityMetrics, findContentGaps, analyzeWebQueries, selectRepresentativePrompts, type FullPromptRun } from "./helpers.js";
 
 export interface AiCitationTrackingStepInput {
   platforms: string[];
   prompts: string[];
   siteDomain: string;
   competitorDomains: string[];
+  competitorNames: string[];
   brandNames: string[];
   runId: string;
 }
@@ -44,6 +45,7 @@ export const aiCitationTrackingTask: TaskModule = {
           captures,
           siteDomain: input.siteDomain,
           competitorDomains: input.competitorDomains,
+          competitorNames: input.competitorNames,
           brandNames: input.brandNames,
           runId: input.runId
         };
@@ -51,7 +53,7 @@ export const aiCitationTrackingTask: TaskModule = {
     },
     {
       name: "write",
-      run: async (ctx: StepContext, input: { captures: any[]; siteDomain: string; competitorDomains: string[]; brandNames: string[]; runId: string }) => {
+      run: async (ctx: StepContext, input: { captures: any[]; siteDomain: string; competitorDomains: string[]; competitorNames: string[]; brandNames: string[]; runId: string }) => {
         const findingsRows = await toFindingsRows(input.captures, {
           tenantId: ctx.tenantId,
           taskId: "ai-citation-tracking",
@@ -132,12 +134,13 @@ export const aiCitationTrackingTask: TaskModule = {
     },
     {
       name: "rollup",
-      run: async (ctx: StepContext, input: { captures: any[]; siteDomain: string; competitorDomains: string[]; brandNames: string[]; runId: string }) => {
+      run: async (ctx: StepContext, input: { captures: any[]; siteDomain: string; competitorDomains: string[]; competitorNames: string[]; brandNames: string[]; runId: string }) => {
         const periodDate = new Date().toISOString().slice(0, 10);
         const metricsRows = toVisibilityMetrics(
           input.captures,
           input.siteDomain,
           input.competitorDomains,
+          input.competitorNames,
           input.brandNames,
           {
             tenantId: ctx.tenantId,
@@ -171,11 +174,107 @@ export const aiCitationTrackingTask: TaskModule = {
           )
           .execute();
 
-        ctx.logger.info("ai-citation-tracking: metrics rollup complete", {
-          written: metricsRows.length
+        const fullRuns: FullPromptRun[] = input.captures
+          .filter(c => c.result)
+          .map(c => {
+            const citations = c.result.citations || [];
+            const textContent = c.result.textContent || "";
+            const normCompetitors = input.competitorDomains.map(d => d.replace(/^www\./, "").toLowerCase());
+
+            const hasBrandCitation = citations.some((cit: any) => cit.domain.replace(/^www\./, "").toLowerCase() === input.siteDomain.replace(/^www\./, "").toLowerCase());
+            const hasBrandTextMention = input.brandNames.some((name) => textContent.toLowerCase().includes(name.toLowerCase()));
+            const isBrandMentioned = hasBrandCitation || hasBrandTextMention;
+
+            const competitorsMentioned = new Set<string>();
+            for (const cit of citations) {
+                const normCit = cit.domain.replace(/^www\./, "").toLowerCase();
+                if (normCompetitors.includes(normCit)) competitorsMentioned.add(normCit);
+            }
+            for (const cName of input.competitorNames) {
+                if (textContent.toLowerCase().includes(cName.toLowerCase())) competitorsMentioned.add(cName);
+            }
+
+            return {
+              promptId: c.prompt, // using prompt as promptId
+              promptValue: c.prompt,
+              brandMentioned: isBrandMentioned,
+              competitorsMentioned: Array.from(competitorsMentioned),
+              webQueries: c.result.webQueries || [],
+              textContent,
+              model: c.platform
+            };
+          });
+
+        const contentGaps = findContentGaps(fullRuns);
+        const webQueryInsights = analyzeWebQueries(fullRuns);
+
+        // Compute prompt SoVs for selectRepresentativePrompts
+        const promptSoVs = Array.from(new Set(fullRuns.map(r => r.promptId))).map(promptId => {
+           const pruns = fullRuns.filter(r => r.promptId === promptId);
+           const bm = pruns.filter(r => r.brandMentioned).length;
+           let cm = 0;
+           for(const r of pruns) cm += r.competitorsMentioned.length; // rough
+           const sov = (bm + cm) === 0 ? null : Math.round((bm / (bm + cm)) * 100);
+           return { promptId, sov, totalCompetitorMentions: cm };
         });
 
-        return { written: metricsRows.length };
+        // isBrandedFn simply checks if any brand name is a substring of the prompt
+        const isBrandedFn = (promptId: string) => input.brandNames.some(bn => promptId.toLowerCase().includes(bn.toLowerCase()));
+
+        const representativePrompts = selectRepresentativePrompts(promptSoVs, isBrandedFn);
+
+        const extraFindings = [];
+
+        for (const gap of contentGaps) {
+           extraFindings.push({
+             finding_type: "ai_citation_content_gap",
+             severity: "info",
+             entity_url: gap.promptValue,
+             detail: gap
+           });
+        }
+
+        for (const wq of webQueryInsights) {
+           extraFindings.push({
+             finding_type: "ai_citation_web_query_insight",
+             severity: "info",
+             entity_url: wq.query,
+             detail: wq
+           });
+        }
+
+        for (const rp of representativePrompts) {
+           extraFindings.push({
+             finding_type: "ai_citation_prompt_highlights",
+             severity: "info",
+             entity_url: rp.promptId,
+             detail: rp
+           });
+        }
+
+        if (extraFindings.length > 0) {
+           await ctx.db
+             .insertInto("findings")
+             .values(extraFindings.map(ef => ({
+                tenant_id: ctx.tenantId,
+                task_id: "ai-citation-tracking",
+                run_id: input.runId,
+                finding_type: ef.finding_type,
+                severity: ef.severity,
+                entity_url: ef.entity_url,
+                detail: JSON.stringify(ef.detail),
+                first_seen_at: new Date(),
+                last_seen_at: new Date()
+             })))
+             .execute();
+        }
+
+        ctx.logger.info("ai-citation-tracking: metrics rollup complete", {
+          written: metricsRows.length,
+          extraFindings: extraFindings.length
+        });
+
+        return { written: metricsRows.length, findingsWritten: extraFindings.length };
       }
     }
   ],
