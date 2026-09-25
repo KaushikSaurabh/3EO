@@ -171,6 +171,31 @@ export async function runSeed(
           .execute();
       }
 
+      await trx
+        .deleteFrom("tenant_properties")
+        .where("tenant_id", "=", tenantId)
+        .where("provider", "=", "ai")
+        .where("property_type", "in", ["tracked_platforms", "tracked_prompts"])
+        .execute();
+
+      await trx
+        .insertInto("tenant_properties")
+        .values([
+          {
+            tenant_id: tenantId,
+            provider: "ai",
+            property_type: "tracked_platforms",
+            property_id: "chatgpt, claude, perplexity, google-ai-mode",
+          },
+          {
+            tenant_id: tenantId,
+            provider: "ai",
+            property_type: "tracked_prompts",
+            property_id: "What is the best seo software?, Review 3eo",
+          }
+        ])
+        .execute();
+
       // 3. Ensure all 13 tasks exist in tasks table (comment previously said
       // "11" and was already stale before this addition - never updated when
       // blog-post-draft became the 12th; fixed now while touching this list.

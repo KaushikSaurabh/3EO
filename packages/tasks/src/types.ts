@@ -306,6 +306,7 @@ export interface StepContext {
     llm?: LlmClient;
     dataforseo?: DataforseoClient;
     elmo?: ElmoClient;
+    cdpCapture?: import("@3eo/integrations").Provider;
   };
 }
 

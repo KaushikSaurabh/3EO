@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createGscClient, createGa4Client, createPsiClient, createCruxClient, createCrawlerClient, createLlmClient, createDataforseoClient, createLlmRouter, createElmoClient } from "@3eo/integrations";
+import { createGscClient, createGa4Client, createPsiClient, createCruxClient, createCrawlerClient, createLlmClient, createDataforseoClient, createLlmRouter, createElmoClient, cdpCapture } from "@3eo/integrations";
 import type { LlmRouterEntry } from "@3eo/integrations";
 import type { StepContext, Logger, LlmClient } from "@3eo/tasks";
 
@@ -158,7 +158,16 @@ export function buildClients(env = process.env, logger?: Logger): StepContext["c
     missing.push("elmo not configured - set ELMO_API_KEY and ELMO_BASE_URL");
   }
 
-  // 7. Summarize
+  // 7. CDP Capture (no API key needed, just URL)
+  const cdpCaptureUrl = env.CDP_CAPTURE_URL;
+  if (cdpCaptureUrl) {
+    clients.cdpCapture = cdpCapture;
+    ready.push("cdpCapture");
+  } else {
+    missing.push("cdpCapture not configured - set CDP_CAPTURE_URL");
+  }
+
+  // 8. Summarize
   const readyStr = ready.join(", ");
   const missingStr = missing.length > 0 ? ` (${missing.join(", ")})` : "";
   const summaryMsg = `clients ready: ${readyStr}${missingStr}`;
