@@ -1,10 +1,13 @@
 import type { StepContext, TaskModule } from "../types.js";
 import { sql } from "kysely";
-import { toFindingsRows } from "./helpers.js";
+import { toFindingsRows, toVisibilityMetrics } from "./helpers.js";
 
 export interface AiCitationTrackingStepInput {
   platforms: string[];
   prompts: string[];
+  siteDomain: string;
+  competitorDomains: string[];
+  brandNames: string[];
   runId: string;
 }
 
@@ -37,12 +40,18 @@ export const aiCitationTrackingTask: TaskModule = {
           captures: captures.length
         });
 
-        return { captures, runId: input.runId };
+        return {
+          captures,
+          siteDomain: input.siteDomain,
+          competitorDomains: input.competitorDomains,
+          brandNames: input.brandNames,
+          runId: input.runId
+        };
       },
     },
     {
       name: "write",
-      run: async (ctx: StepContext, input: { captures: any[]; runId: string }) => {
+      run: async (ctx: StepContext, input: { captures: any[]; siteDomain: string; competitorDomains: string[]; brandNames: string[]; runId: string }) => {
         const findingsRows = await toFindingsRows(input.captures, {
           tenantId: ctx.tenantId,
           taskId: "ai-citation-tracking",
@@ -114,11 +123,60 @@ export const aiCitationTrackingTask: TaskModule = {
         });
 
         return {
+          ...input,
           processed: findingsRows.length,
           updated: updatedCount,
           inserted: insertedCount,
         };
       },
     },
+    {
+      name: "rollup",
+      run: async (ctx: StepContext, input: { captures: any[]; siteDomain: string; competitorDomains: string[]; brandNames: string[]; runId: string }) => {
+        const periodDate = new Date().toISOString().slice(0, 10);
+        const metricsRows = toVisibilityMetrics(
+          input.captures,
+          input.siteDomain,
+          input.competitorDomains,
+          input.brandNames,
+          {
+            tenantId: ctx.tenantId,
+            taskId: "ai-citation-tracking",
+            runId: input.runId,
+            periodDate,
+          }
+        );
+
+        if (metricsRows.length === 0) {
+          ctx.logger.info("ai-citation-tracking: no metrics to write");
+          return { written: 0 };
+        }
+
+        await ctx.db
+          .insertInto("metrics")
+          .values(
+            metricsRows.map((r) => ({
+              ...r,
+              value: String(r.value),
+              dimensions: JSON.stringify(r.dimensions),
+            }))
+          )
+          .onConflict((oc) =>
+            oc
+              .columns(["tenant_id", "metric_key", "dimensions_hash", "period_date"])
+              .doUpdateSet((eb) => ({
+                value: eb.ref("excluded.value"),
+                observed_at: new Date(),
+              }))
+          )
+          .execute();
+
+        ctx.logger.info("ai-citation-tracking: metrics rollup complete", {
+          written: metricsRows.length
+        });
+
+        return { written: metricsRows.length };
+      }
+    }
   ],
 };
