@@ -19,10 +19,13 @@ function makeMigrationsDir(files: Record<string, string>): string {
   return dir;
 }
 
-function makeMockPool(appliedNames: string[] = [], opts: { migrationsTableExists?: boolean } = {}) {
-  const { migrationsTableExists = true } = opts;
+function makeMockPool(appliedNames: string[] = [], opts: { migrationsTableExists?: boolean; failOnMigrationBody?: string } = {}) {
+  const { migrationsTableExists = true, failOnMigrationBody } = opts;
   const queries: string[] = [];
   const query = vi.fn((sql: string) => {
+    if (failOnMigrationBody && sql.includes(failOnMigrationBody)) {
+      return Promise.reject(new Error(`Simulated migration failure for ${failOnMigrationBody}`));
+    }
     queries.push(sql);
     if (sql.includes("to_regclass")) {
       return Promise.resolve({ rows: [{ exists: migrationsTableExists }] });
@@ -111,5 +114,28 @@ describe("applyMigrations", () => {
     await applyMigrations(pool, { migrationsDir: dir });
 
     expect(queries.some((q) => q.includes("CREATE TABLE") && q.includes("_migrations"))).toBe(true);
+  });
+
+  it("aborts cleanly on migration failure, surfaces the error, and does not record the failed migration", async () => {
+    dir = makeMigrationsDir({
+      "0001_first.sql": "-- first",
+      "0002_second.sql": "-- syntax error here",
+      "0003_third.sql": "-- third",
+    });
+    const { pool, queries } = makeMockPool([], { failOnMigrationBody: "-- syntax error here" });
+
+    await expect(applyMigrations(pool, { migrationsDir: dir })).rejects.toThrow("Simulated migration failure for -- syntax error here");
+
+    // The first migration should have been applied and recorded
+    expect(queries.some((q) => q.includes("-- first"))).toBe(true);
+    expect(queries.some((q) => q.includes("INSERT INTO _migrations (name) VALUES ($1)"))).toBe(true);
+
+    // The second migration's body threw (it's not in `queries` because our mock throws before pushing to `queries`),
+    // and it shouldn't have been recorded
+    const inserts = queries.filter((q) => q.includes("INSERT INTO _migrations"));
+    expect(inserts.length).toBe(1); // Only 0001 was inserted
+
+    // The third migration shouldn't have been attempted at all
+    expect(queries.some((q) => q.includes("-- third"))).toBe(false);
   });
 });
