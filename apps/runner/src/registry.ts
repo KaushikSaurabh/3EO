@@ -28,6 +28,7 @@ import {
   backlinkListTask,
   altTextGenerationTask,
   aiCitationSetupSuggestionTask,
+  healthScoreTask,
 } from "@3eo/tasks";
 
 export interface TaskRegistryEntry {
@@ -224,6 +225,12 @@ function previousMonthRange(): { periodStart: string; periodEnd: string } {
 
 export function createDefaultRegistry(): TaskRegistry {
   return {
+    "health-score": {
+      module: healthScoreTask,
+      prepareInput: async (_trx, _tenantId, runId) => {
+        return { runId, ...previousMonthRange() };
+      },
+    },
     "gsc-health": {
       module: gscHealthTask,
       prepareInput: async (trx, tenantId, runId) => {
