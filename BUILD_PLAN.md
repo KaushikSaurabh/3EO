@@ -193,6 +193,10 @@ Not part of the sequential phase plan above — scoped here so the design work a
 
 **UI treatment while unbuilt** (Johnny's call, 2026-09-26): whatever client-facing product UI Phase 5 builds should still show this feature as a visible, disabled "coming soon" surface — greyed out, not simply absent — rather than omitting it entirely. Sets real expectation with clients without needing the feature to exist yet.
 
+## 4c. Extension 2 — Feature backlog from OSS/competitor research (post-nav-lock, not yet built)
+
+Same deliberate-deferral shape as Extension 1: real, scoped candidates, not built now, greyed/coming-soon in the UI rather than omitted. Sourced from researching 7 real OSS AI-visibility/AEO/GEO tools (GetCito, Canonry, Gego, Lettertrace, OpenGEO Platform, geo-aeo-tracker, Genwolf) plus GSC/GA4/Elmo's own precedent — full detail, per-item sourcing, and status lives in **`UI_PRODUCTIZATION_PLAN.md` §5**, mirrored into `3EO_Progress_vs_Plan.xlsx`'s **"Feature Backlog (OSS Research)"** sheet so it's visible from the tracker, not just one planning doc. Two items (Opportunities view, Query Fan-out) are approved to build now, ahead of the rest — everything else (Persona Fan-Out, Competitor Battlecards, a composite health score, agent-first/MCP data access, a custom explore/pivot builder, PostHog-based behavioral analytics) waits on the nav lock.
+
 ## 5. What "done" means
 
 Not "the code exists" — "it ran unattended against a real client for real weeks and nothing silently broke, including nothing that simply stopped happening without an alert." Phase 1 isn't done when the last Tier A module is written; it's done when a report shipped correctly, unattended, for three consecutive weeks, with the heartbeat confirming the runner never silently stopped. Same bar every phase after — the standard this whole plan holds every OSS tool claim to, applied to our own code and our own scoping decisions alike.

@@ -8,10 +8,16 @@ their scope, and cross-cutting productization decisions made outside a single ph
 | Doc | Owns |
 |---|---|
 | `PRD.md` | Product scope, decisions log |
-| `BUILD_PLAN.md` | Infra, data model, phases |
-| `3EO_Progress_vs_Plan.xlsx` | Task-level tracking, tracker cross-reference |
+| `BUILD_PLAN.md` | Infra, data model, phases — §4c points here for Extension 2 |
+| `3EO_Progress_vs_Plan.xlsx` | Task-level tracking; **"Feature Backlog (OSS Research)" sheet mirrors every §5 item below as its own row** — this doc owns the full detail, the tracker must never be blind to the item existing |
 | System Blueprint (HTML artifact) | Live system snapshot — what's running right now |
-| **This doc** | UI/IA, OSS research, Extension 2 scope, cross-phase infra evaluations |
+| **This doc** | UI/IA, OSS research (full detail), Extension 2 scope, cross-phase infra evaluations |
+
+**Standing rule, added 2026-09-27 after a real miss**: any new scoped item written into this
+doc (§5 especially) gets a matching one-line row in the xlsx tracker in the *same* editing
+pass, not deferred to "later" — a full research pass landed here once without that mirror
+step and went invisible to the tracker Johnny actually checks. Detail lives here; existence
+must be visible there too.
 
 ---
 
