@@ -17,19 +17,17 @@ their scope, and cross-cutting productization decisions made outside a single ph
 
 ## Current status (read this first when resuming)
 
-**As of 2026-09-27.** Two things are genuinely still open, not yet locked:
+**As of 2026-09-27.**
 
-1. **AI-citation data source (Hetzner vs Bright Data vs DataForSEO)** — under active,
-   evidence-based comparison. See "Infra: AI-citation data source" below. **Not decided yet.**
-   Next step: fair, cost-matched comparison across a real CDP baseline (never actually run),
-   Bright Data's Browser API (env var `BRIGHTDATA_BROWSER_WSS_ENDPOINT` added to `.env`,
-   awaiting value), and a cheaper DataForSEO model (`o4-mini`/`gpt-5-nano` instead of the
-   `gpt-5.4` used in the first test, which cost $0.07/call — too expensive to assume as the
-   production default without a cheaper-tier comparison).
+1. **AI-citation data source: LOCKED.** DataForSEO `llm_responses` (`model_name: gpt-5-mini`,
+   `web_search: true`) is the primary path — Johnny's decision, 2026-09-27. See "Infra:
+   AI-citation data source" below for the full evidence trail. **CDP capture is not
+   deprecated** — repurposed into a client-run capture tool, see §8 (new). Hetzner is no
+   longer needed for anything in current scope.
 2. **Deployment platform for the future client-facing app** — Vercel recommended, not locked.
 
 Everything else below (nav/IA, pillar retagging, OSS feature scope) reflects real discussion
-and is ready to build against once we return to it — it is NOT blocked on the infra question.
+and is ready to build against — it was never blocked on the infra question.
 
 ---
 
@@ -187,7 +185,9 @@ applied properly — kept here as a record of the correction, not a live open it
 
 ## 6. Infra: AI-citation data source (Hetzner vs Bright Data vs DataForSEO)
 
-**Status: unresolved, comparison in progress.** Do not treat any of this as locked.
+**Status: LOCKED, 2026-09-27 (Johnny's decision).** DataForSEO `llm_responses`
+(`model_name: "gpt-5-mini"`, `web_search: true`) is the primary AI-citation data source.
+CDP capture is not deprecated — see §8. Hetzner is not needed for anything in current scope.
 
 **Why this matters beyond one task**: the *only* reason a persistent VPS (Hetzner) was ever
 planned was to hold a persistent logged-in Chrome session for CDP capture — Postgres is
@@ -198,16 +198,25 @@ entire Hetzner line item in Platform Infrastructure becomes unnecessary, not jus
 
 **Findings — all three now actually tested live, same prompt, 2026-09-27**:
 
-- **DataForSEO** (`llm_responses` live endpoint):
-  - `gpt-5.4` + `web_search: true` — **22 real citation annotations**, genuine URLs/titles,
-    OpenAI's own `?utm_source=openai` attribution tag confirmed. Cost: **$0.07/call**.
-  - `gpt-5-nano` + `web_search: true` (cheaper tier) — **17 real citation annotations**
-    across 6 diverse domains, still genuine. Cost: **$0.011/call** — ~6x cheaper, quality
-    held up. This is the realistic production cost tier, not the $0.07 one.
-  - Endpoints confirmed to exist (not citation-quality-verified beyond ChatGPT) for Claude
-    (14 models), Perplexity (3 models), Gemini (12 models); Google AI Mode covered by a
-    separate, already-confirmed SERP endpoint. Already a working, billed account — zero
-    new vendor, zero session/browser maintenance burden.
+- **DataForSEO** (`llm_responses` live endpoint) — every web-search-capable model actually
+  tested live, same prompt, not trusted from the models-list flag alone (several "supports
+  web_search" models silently didn't honor it — real, only caught by testing):
+
+  | Model | Cost/call | Real web search | Citations | Unique domains |
+  |---|---|---|---|---|
+  | `o4-mini`, `gpt-4o-mini`, `gpt-4o` | $0.0003–0.008 | **No** (silently ignored) | 0 | 0 |
+  | `gpt-5-nano` | $0.011 | Yes | 17 | 6 |
+  | `gpt-5.4-nano` | $0.024 | Yes | 19 | — |
+  | `gpt-4.1-mini` | $0.029 | Yes | 10 | 7 |
+  | **`gpt-5-mini` (chosen)** | **$0.016** | **Yes** | **22** | **9** |
+  | `gpt-5.4` | $0.070 | Yes | 22 | — |
+
+  `gpt-5-mini` matches `gpt-5.4`'s citation richness at under a quarter of the cost —
+  the best cost/quality tier found, and what's now locked in as the production default.
+  Endpoints confirmed to exist (not citation-quality-verified beyond ChatGPT) for Claude
+  (14 models), Perplexity (3 models), Gemini (12 models); Google AI Mode covered by a
+  separate, already-confirmed SERP endpoint. Already a working, billed account — zero
+  new vendor, zero session/browser maintenance burden.
 - **Bright Data, Datasets API** (`/datasets/v3/trigger`) — blocked: `"Customer is not
   active"` (HTTP 400), a KYC/business-verification gate, not a technical failure.
 - **Bright Data, Browser API** (remote CDP browser) — connection itself works once the
@@ -252,21 +261,57 @@ entire Hetzner line item in Platform Infrastructure becomes unnecessary, not jus
   Zero marginal per-call cost, but carries the full session-maintenance/UI-fragility burden
   that motivated Hetzner in the first place.
 
-**Reading, not a locked decision**: DataForSEO (`gpt-5-nano` tier) is the strongest
-candidate on the evidence so far — cheapest, most citations, zero new infra, zero
-session-maintenance burden. Our own CDP capture works but costs real ongoing maintenance
-for fewer citations. Bright Data's Browser API is the *least* proven of the three right
-now — genuinely interesting as an alternative to self-hosting, but not a free win; it
-surfaced new problems (locale, session persistence, our own detection gap) that need real
-work before it's viable, not just a config change.
+**Decision (2026-09-27)**: DataForSEO (`gpt-5-mini`) is primary. Bright Data's Browser API
+is parked, not pursued further — it needed real, unresolved work (persistent auth blocked
+at the protocol level, see above) that DataForSEO's zero-new-infra path made unnecessary
+to chase. CDP capture is **not deprecated** — repurposed, see §8.
 
-**Next step** (not yet executed, decision still Johnny's to make): decide whether to lock
-DataForSEO now, or invest in fixing Bright Data's Browser API session/locale/detection
-gaps first for a fuller comparison. Either way, the `LOGIN_REQUIRED`/degraded-state
-detection gap in `cdp-capture.ts` is a real bug worth fixing regardless of which path wins,
-since it currently masks a real failure as a false "success."
+**Still a real bug, independent of this decision**: the `LOGIN_REQUIRED`/degraded-state
+detection gap in `cdp-capture.ts` masks a real failure as a false "success" (confirmed via
+the Bright Data anonymous-session test). Now *more* important to fix, not less — §8's
+client-run tool hits this exact failure mode whenever a client's own session expires
+mid-capture, and it needs to fail loudly for them too, not silently return empty data.
 
-## 7. Deployment platform (tentative, not locked)
+## 8. CDP capture, repurposed: client-run capture tool
+
+**Decision (2026-09-27, Johnny's call)**: instead of deprecating `cdp-capture.ts` now that
+DataForSEO is primary, repurpose it — ship it as a small downloadable script/applet a
+*client* runs on their own machine, using their own already-logged-in ChatGPT/Claude/
+Perplexity browser sessions. This sidesteps the entire session-hosting problem (no
+Hetzner, no Bright Data, no server-side persistent login) by moving capture to where a
+real, already-authenticated human already exists.
+
+**Flow**: client downloads/runs the tool locally → it connects to their own browser via
+CDP (same `chromium.connectOverCDP` mechanism already in `cdp-capture.ts`, pointed at
+`localhost` instead of a remote/hosted endpoint) → captures citations exactly like the
+server-side path does today → packages the result as JSON → uploads it to a new 3EO API
+endpoint → that endpoint writes into the *same* `findings`/`metrics` pipeline
+`ai-citation-tracking`'s `write`/`rollup` steps already use, so nothing downstream changes.
+
+**What's actually new work** (the capture logic itself barely changes):
+- Packaging as a distributable script/CLI the client can realistically run (needs to be
+  genuinely simple — a `Chrome already open with debugging on` + one command is the bar,
+  not a multi-step technical setup)
+- A new upload API endpoint + auth (the client needs a way to authenticate the upload to
+  their own tenant, not yet designed)
+- Trust/transparency documentation: the tool must be clearly, verifiably documented as
+  reading only visible page content, never harvesting credentials/cookies/session tokens —
+  important given this runs with the client's own real login, not a throwaway account
+- **Fix the `LOGIN_REQUIRED`/degraded-state detection bug first** — a client silently
+  getting an empty "success" instead of a clear "please log in and retry" is a much worse
+  experience for them than it was for us internally
+
+**Cadence**: this is inherently manual/client-triggered (a human has to run it), not
+auto-scheduled — same precedent as `blog-post-draft`'s permanently-manual design. A client
+could self-schedule it on their own machine if they want recurring automation, but that's
+their choice, not something 3EO's own runner drives.
+
+**Not yet scoped**: exact packaging format (plain Node script vs. a packaged binary),
+upload endpoint auth design, and how this appears in the GEO pillar's nav (likely a
+distinct "Upload capture" action alongside the Citations/Visibility/Opportunities tabs,
+not folded into any of them).
+
+## 9. Deployment platform (tentative, not locked)
 
 - **Vercel** recommended for the future client-facing app — matches the Next.js plan already
   in `BUILD_PLAN.md`, zero-config, fits our already-serverless/tick-based architecture.
