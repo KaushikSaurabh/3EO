@@ -30,7 +30,13 @@ must be visible there too.
    AI-citation data source" below for the full evidence trail. **CDP capture is not
    deprecated** — repurposed into a client-run capture tool, see §8 (new). Hetzner is no
    longer needed for anything in current scope.
-2. **Deployment platform for the future client-facing app** — Vercel recommended, not locked.
+2. **7 Jules sessions fired 2026-09-27** against the §5 feature backlog, deliberately scoped
+   to avoid file collisions (a bundle for `ai-citation-tracking`'s shared files, isolated
+   new files for the rest). Tracked with session IDs in the xlsx "Feature Backlog (OSS
+   Research)" sheet, not just here. Not yet reviewed/merged — check `jules` skill or
+   `mcp__jules__list_sessions` on resume. Backend-only work, running in parallel with UI/IA
+   discussion by design (see §5 for why this doesn't block productization).
+3. **Deployment platform for the future client-facing app** — Vercel recommended, not locked.
 
 Everything else below (nav/IA, pillar retagging, OSS feature scope) reflects real discussion
 and is ready to build against — it was never blocked on the infra question.
