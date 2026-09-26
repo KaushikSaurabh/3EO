@@ -67,6 +67,8 @@ describe("cdpCapture", () => {
 			cdpCapture.validateTarget?.({ provider: "cdp-capture", model: "google-ai-mode" }),
 		).toBeNull();
 		expect(cdpCapture.validateTarget?.({ provider: "cdp-capture", model: "perplexity" })).toBeNull();
+		expect(cdpCapture.validateTarget?.({ provider: "cdp-capture", model: "copilot" })).toBeNull();
+		expect(cdpCapture.validateTarget?.({ provider: "cdp-capture", model: "grok" })).toBeNull();
 	});
 
 	it("validateTarget returns error for unsupported models", () => {
@@ -213,11 +215,11 @@ describe("cdpCapture", () => {
 			expect(mockPage.goto).toHaveBeenCalledWith("https://www.google.com/search?udm=50&aep=11&atvm=2");
 		});
 
-		it("chatgpt, claude, and perplexity URLs are completely unaffected by CDP_CAPTURE_GL/HL being set", async () => {
+		it("chatgpt, claude, perplexity, copilot, and grok URLs are completely unaffected by CDP_CAPTURE_GL/HL being set", async () => {
 			process.env.CDP_CAPTURE_GL = "IN";
 			process.env.CDP_CAPTURE_HL = "en";
 
-			for (const model of ["chatgpt", "claude", "perplexity"]) {
+			for (const model of ["chatgpt", "claude", "perplexity", "copilot", "grok"]) {
 				const mockPage = await setupMock();
 
 				vi.useFakeTimers();
@@ -231,7 +233,9 @@ describe("cdpCapture", () => {
 					chatgpt: "https://chatgpt.com",
 					claude: "https://claude.ai",
 					perplexity: "https://www.perplexity.ai",
-				}[model as "chatgpt" | "claude" | "perplexity"];
+					copilot: "https://copilot.microsoft.com",
+					grok: "https://grok.com",
+				}[model as "chatgpt" | "claude" | "perplexity" | "copilot" | "grok"];
 
 				expect(mockPage.goto).toHaveBeenCalledWith(expectedUrl);
 			}
@@ -307,6 +311,36 @@ describe("cdpCapture", () => {
 			expect(mockPage.addStyleTag).toHaveBeenCalledWith({
 				content:
 					'#gb, #ogb, #appbar, #top_nav, header, [jsname="oEQ3x"], .qEn1od, [aria-label="Settings"], [aria-label="Settings for AI mode history"], [aria-label*="Google Account"] { display: none !important; }',
+			});
+		});
+
+		it("injects hide chrome CSS rule for copilot", async () => {
+			const mockPage = await setupMock();
+			vi.useFakeTimers();
+			const runPromise = cdpCapture.run("copilot", "prompt");
+			await vi.advanceTimersByTimeAsync(10000);
+			await vi.advanceTimersByTimeAsync(1500 * 60);
+			await runPromise;
+			vi.useRealTimers();
+
+			expect(mockPage.addStyleTag).toHaveBeenCalledWith({
+				content:
+					'header, #b_header, .cib-serp-main, [aria-label="Account menu"], #side-pane { display: none !important; }',
+			});
+		});
+
+		it("injects hide chrome CSS rule for grok", async () => {
+			const mockPage = await setupMock();
+			vi.useFakeTimers();
+			const runPromise = cdpCapture.run("grok", "prompt");
+			await vi.advanceTimersByTimeAsync(10000);
+			await vi.advanceTimersByTimeAsync(1500 * 60);
+			await runPromise;
+			vi.useRealTimers();
+
+			expect(mockPage.addStyleTag).toHaveBeenCalledWith({
+				content:
+					'header, nav, [aria-label="Profile"], aside, .sidebar { display: none !important; }',
 			});
 		});
 	});
