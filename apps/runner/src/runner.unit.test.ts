@@ -191,4 +191,78 @@ describe("runTick unit / workflow tests", () => {
 
     vi.unstubAllGlobals();
   });
+
+  it("propagates unhandled errors outside per-step catch and ensures lock is released", async () => {
+    const tenant = await testDb.db
+      .insertInto("tenants")
+      .values({ name: "Fatal Error Tenant" })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    await testDb.db
+      .insertInto("tasks")
+      .values({ task_id: "fatal-task", tracker_id: "TSK-FATAL", tier: "A", pillar: "SEO" })
+      .onConflict((oc) => oc.column("task_id").doNothing())
+      .execute();
+
+    const pastDate = new Date("2026-09-01T00:00:00Z");
+    await withTenant(testDb.db, tenant.id, (trx) =>
+      trx
+        .insertInto("tenant_task_schedules")
+        .values({
+          tenant_id: tenant.id,
+          task_id: "fatal-task",
+          cadence: "daily",
+          next_run_at: pastDate,
+        })
+        .execute()
+    );
+
+    const testModule: TaskModule = {
+      taskId: "fatal-task",
+      steps: [{ name: "step1", run: vi.fn() }],
+    };
+
+    const fatalError = new Error("DB Connection Lost / prepareInput Fatal Crash");
+
+    // We make prepareInput throw synchronously or asynchronously to simulate
+    // a fatal failure outside the per-step try/catch boundary
+    const registry: TaskRegistry = {
+      "fatal-task": {
+        module: testModule,
+        prepareInput: async () => {
+          throw fatalError;
+        },
+      },
+    };
+
+    const runTickPromise = runTick({
+      db: testDb.db,
+      registry,
+      now: new Date("2026-09-02T12:00:00Z"),
+    });
+
+    await expect(runTickPromise).rejects.toThrow(fatalError);
+
+    // We also want to verify the lock is released.
+    // Since prepareInput throws, the finally block in runTick should have run.
+
+    const registrySuccess: TaskRegistry = {
+      "fatal-task": {
+        module: testModule,
+        prepareInput: async () => ({ ok: true }),
+      },
+    };
+
+    // Re-run it with successful prepareInput to see if it processes
+    const res = await runTick({
+      db: testDb.db,
+      registry: registrySuccess,
+      now: new Date("2026-09-02T12:00:00Z"),
+    });
+
+    expect(res.processedCount).toBe(1);
+    expect(res.succeededCount).toBe(1);
+  });
+
 });
