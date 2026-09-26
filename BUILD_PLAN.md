@@ -1,6 +1,6 @@
 # Build Plan — Technical, Deployment, Schedule
 
-Status: Draft v3 · 2026-09-02 · Companion to `PRD.md` (read that first, especially §4–§8 and §13 — this doc assumes the pilot/external split and the adversarial-review fixes explained there)
+Status: Draft v3 · 2026-09-02 · Companion to `PRD.md` (read that first, especially §4–§8 and §13 — this doc assumes the pilot/external split and the adversarial-review fixes explained there) and to `UI_PRODUCTIZATION_PLAN.md` (client-facing UI/IA, OSS feature-research scope, and the in-progress AI-citation data-source evaluation — read its own "Current status" section first when resuming)
 
 Rendered version: `docs/build-plan.html`
 
