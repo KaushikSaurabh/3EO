@@ -96,10 +96,10 @@ export const keywordResearchTask: TaskModule = {
           await ctx.db
             .insertInto("metrics")
             .values(metricsRows)
-            .onConflict((oc: any) =>
+            .onConflict((oc) =>
               oc
                 .columns(["tenant_id", "metric_key", "dimensions_hash", "period_date"])
-                .doUpdateSet((eb: any) => ({ value: eb.ref("excluded.value"), observed_at: new Date() }))
+                .doUpdateSet((eb) => ({ value: eb.ref("excluded.value"), observed_at: new Date() }))
             )
             .execute();
           metricsWritten = metricsRows.length;
