@@ -386,4 +386,113 @@ describe("Status app integration tests", () => {
 
     expect(html).toContain("0 Open Findings");
   });
+
+  it("handles GET /healthz db failure correctly", async () => {
+    const failingDb = testDb.db.withoutPlugins();
+    (failingDb as any).getExecutor = () => ({
+      executeQuery: () => Promise.reject(new Error("Connection failed"))
+    });
+
+    const server = createStatusServer(failingDb as any);
+
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve),
+    );
+    const address = server.address();
+    const port =
+      typeof address === "object" && address !== null ? address.port : 0;
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    try {
+      const healthRes = await fetch(`${baseUrl}/healthz`);
+      expect(healthRes.status).toBe(500);
+      const healthBody = await healthRes.text();
+      expect(healthBody).toContain("Database connection failure");
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it("handles artifacts listing and approval route edge cases (404 and 500)", async () => {
+    // We add a dummy tenant so db.selectFrom("tenants") yields results,
+    // which pushes the handler past the initial tenant fetch and into the withTenant update loop.
+    await testDb.db
+      .insertInto("tenants")
+      .values({ name: "Dummy Tenant for 404 test" })
+      .execute();
+
+    const server = createStatusServer(testDb.db);
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve),
+    );
+    const address = server.address();
+    const port =
+      typeof address === "object" && address !== null ? address.port : 0;
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    try {
+      // 404 Case: non-existent id
+      const approveRes404 = await fetch(
+        `${baseUrl}/artifacts/00000000-0000-0000-0000-000000000000/approve`,
+        { method: "POST", redirect: "manual" },
+      );
+      expect(approveRes404.status).toBe(404);
+      const notFoundBody = await approveRes404.text();
+      expect(notFoundBody).toContain("Artifact not found");
+
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it("handles artifacts approval route db failure (500)", async () => {
+    // 500 Case: simulated DB failure.
+    // We add a dummy tenant first so the loop executes.
+    await testDb.db
+      .insertInto("tenants")
+      .values({ name: "Dummy Tenant for 500 test" })
+      .execute();
+
+    // Clone DB instance and override getExecutor to reject executions.
+    // In index.ts the db call starts with `await db.selectFrom("tenants")` before withTenant
+    // so we need this level of executeQuery to fail.
+    const failingDb = testDb.db.withoutPlugins();
+    const originalExecutor = failingDb.getExecutor();
+    (failingDb as any).getExecutor = () => ({
+      ...originalExecutor,
+      executeQuery: (args: any) => {
+        // We reject the query so that the 500 route is hit
+        return Promise.reject(new Error("Simulated DB Failure"));
+      }
+    });
+
+    // Also, if withTenant throws it might be caught differently, but returning a Promise.reject
+    // at the query execution level will surface to the main catch block.
+    // For good measure, we can just replace selectFrom directly.
+    failingDb.selectFrom = () => {
+      throw new Error("Simulated DB Failure");
+    }
+
+    // Make sure we pass the customized DB instance
+    const server = createStatusServer(failingDb as any);
+    await new Promise<void>((resolve) =>
+      server.listen(0, "127.0.0.1", resolve),
+    );
+    const address = server.address();
+    const port =
+      typeof address === "object" && address !== null ? address.port : 0;
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    try {
+      const approveRes500 = await fetch(
+        `${baseUrl}/artifacts/00000000-0000-0000-0000-000000000000/approve`,
+        { method: "POST", redirect: "manual" },
+      );
+      expect(approveRes500.status).toBe(500);
+      const failBody = await approveRes500.text();
+      expect(failBody).toContain("Failed to approve artifact: Simulated DB Failure");
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
 });

@@ -54,6 +54,17 @@ export async function startTestDb(port = 25432): Promise<TestDb> {
     const migrationFiles = readdirSync(migrationsDir)
       .filter((f) => f.endsWith(".sql"))
       .sort();
+
+    // _migrations table does not natively exist in the test DB until it runs
+    // via kysely migrator, but we run SQL sequentially so we must create it here
+    // for 0011 to not fail.
+    await superPool.query(`
+      CREATE TABLE IF NOT EXISTS _migrations (
+        name TEXT PRIMARY KEY,
+        applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      );
+    `);
+
     for (const file of migrationFiles) {
       const sqlContent = readFileSync(path.join(migrationsDir, file), "utf-8");
       await superPool.query(sqlContent);
