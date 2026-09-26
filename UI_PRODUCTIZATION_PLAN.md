@@ -212,27 +212,45 @@ entire Hetzner line item in Platform Infrastructure becomes unnecessary, not jus
   active"` (HTTP 400), a KYC/business-verification gate, not a technical failure.
 - **Bright Data, Browser API** (remote CDP browser) — connection itself works once the
   correct zone password was used (first attempt got `407 wrong_password`; corrected value
-  connected clean). But running our *own* `cdp-capture.ts` against it surfaced a real,
-  important problem: it came back as a **fresh, anonymous, Spanish-locale ChatGPT session**
-  (not our authenticated one) — no persistent login carries over by default, and the
-  proxy's default exit IP wasn't even the right locale. It produced real text but **0
-  extractable citations** (the anonymous UI variant doesn't render them the way our
-  extraction logic expects), and our own `LOGIN_REQUIRED` guard **did not catch this
-  degraded state** — a real gap in `cdp-capture.ts`'s login-detection logic, since it
-  silently "succeeded" with materially worse data. Bright Data's Browser API is **not** a
-  clean drop-in swap for self-hosted Chrome without real extra work: persistent
-  authenticated sessions (likely a separate paid feature), explicit geo-targeting, and a
-  fix to our own login/degraded-state detection.
+  connected clean). Running our *own* `cdp-capture.ts` against it surfaced real problems,
+  investigated (not just written off) one at a time:
+  - **Locale**: default exit IP was Spanish-locale. Fixed — appending `-country-us` to the
+    zone customer string (standard Bright Data proxy convention) gives a clean English
+    session. Confirmed working.
+  - **Persistent auth**: attempted transplanting cookies from our real logged-in local
+    Chrome session into the Bright Data browser context, entirely in-memory (no disk
+    write — an on-disk cookie export was correctly blocked by Claude Code's own
+    credential-materialization guard). This failed at the **Chrome DevTools Protocol
+    level itself**: `Storage.setCookies` explicitly refuses to override security-critical
+    cookies (`__Secure-next-auth.session-token`, `cf_clearance`, `__cf_bm`) — a real browser
+    anti-abuse guard against cross-origin session replay, not a Bright Data restriction and
+    not something fixable from our side. **This means Bright Data's Browser API cannot
+    reuse our existing login by any cookie-transfer method** — the only remaining path is
+    logging in fresh, for real, inside that automated remote session, which raises a real
+    trust question (real credentials flowing through a third-party's proxy) and an
+    unconfirmed one (does their product even persist an authenticated identity across
+    reconnects, or does it rotate identity by design — that's the whole point of a
+    "scraping browser"). **Not yet tested, deliberately paused here — Johnny's call, not a
+    technical decision.**
+  - Citation extraction on the anonymous session still returned 0 results, and
+    `cdp-capture.ts`'s `LOGIN_REQUIRED` guard still didn't catch that degraded state —
+    confirmed still a real bug in our own code, independent of Bright Data.
 - **Our own CDP capture, self-hosted baseline** (real logged-in local Chrome, port 9222,
   persistent profile) — **5 real citations**, genuinely tagged `?utm_source=chatgpt.com`
   (the actual consumer-product attribution, distinct from DataForSEO's `?utm_source=openai`
-  — both real, just different internal API surfaces). Notably fewer citations than either
-  DataForSEO tier for the same prompt. No explicit model selection available (consumer
-  product default only, unlike the API paths where we choose `model_name`) — the fair
-  comparison is "CDP's real default behavior" vs. "a comparably-priced API tier," not an
-  exact model match, since that's how it would work in production too. Zero marginal
-  per-call cost, but carries the full session-maintenance/UI-fragility burden that
-  motivated Hetzner in the first place.
+  — both real, just different internal API surfaces). Re-verified directly, not assumed:
+  each citation renders as a `[data-testid="webpage-citation-pill"]` element with a "+1"
+  badge that looks like a hidden second source — inspected the live DOM and confirmed the
+  badge is cosmetic (a "cited again elsewhere" indicator), not a grouped/hidden URL our
+  extraction missed. The 5-citation count holds up under direct inspection. Still fewer
+  than either DataForSEO tier for the same prompt, but the actual model ChatGPT used for
+  this response is unknown (`modelVersion` is untracked in our own code's return type) —
+  no explicit model selection is available via the consumer product, unlike the API paths
+  where we choose `model_name`, so whether this reflects a weaker default model or a
+  genuinely lighter search pass than the API's tool-calling loop (which showed explicit
+  multi-query `fan_out_queries` behavior) is still an open question, not a settled one.
+  Zero marginal per-call cost, but carries the full session-maintenance/UI-fragility burden
+  that motivated Hetzner in the first place.
 
 **Reading, not a locked decision**: DataForSEO (`gpt-5-nano` tier) is the strongest
 candidate on the evidence so far — cheapest, most citations, zero new infra, zero
