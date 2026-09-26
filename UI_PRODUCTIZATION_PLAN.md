@@ -196,38 +196,57 @@ deployed persistently either. If a managed API fully replaces self-hosted CDP ca
 entire Hetzner line item in Platform Infrastructure becomes unnecessary, not just deferred.
 **This is conditional on the actual decision below, not yet a fact.**
 
-**Findings so far**:
-- **DataForSEO** (`llm_responses` live endpoint) — real test call, `gpt-5.4` +
-  `web_search: true`, produced **22 real citation annotations** with genuine URLs/titles,
-  including OpenAI's own `?utm_source=openai` attribution tag — confirmed this is the real
-  ChatGPT product's citation mechanism, not a synthetic approximation. Cost: **$0.07/call**
-  at this model tier — too expensive to assume as the production default without testing a
-  cheaper tier (`o4-mini`/`gpt-5-nano`, both confirmed to support `web_search`). Endpoints
-  confirmed to exist (not yet citation-quality-verified like ChatGPT was) for Claude (14
-  models), Perplexity (3 models), Gemini (12 models); Google AI Mode covered by a separate,
-  already-confirmed SERP endpoint (`serp/google/ai_mode/live/advanced`, explicitly returns
-  citations). Already have a working, billed DataForSEO account — zero new vendor.
-- **Bright Data, Datasets API** (`/datasets/v3/trigger`, dataset-based scraping) — real test
-  attempted, blocked: `"Customer is not active"` (HTTP 400) — a KYC/business-verification
-  gate, not a technical failure. Real friction DataForSEO didn't have.
-  we don't need it for its own sake — it was just the access mechanism (Johnny, 2026-09-26).
-- **Bright Data, Browser API** (Puppeteer/Playwright/Selenium-compatible remote Chrome) —
-  **not yet tested.** `BRIGHTDATA_BROWSER_WSS_ENDPOINT` added to `.env` (empty, awaiting
-  value from the dashboard's Browser API zone Overview tab — exact connection-string format
-  not independently verified via docs fetch, should be copied directly from the dashboard,
-  not reconstructed from memory). This could let our *own* already-built CDP capture code
-  run against a remote, unblocked browser instead of self-hosting one on Hetzner — a
-  meaningfully different option than either the Datasets API or DataForSEO's text-only API.
-- **Our own CDP capture (self-hosted baseline)** — **never actually run live for this
-  comparison.** Real gap flagged directly (Johnny, 2026-09-26): declaring any winner without
-  this baseline is premature. Needs a real headless-disabled/CDP-debug Chrome instance
-  (headless mode confirmed insufficient for this — noted directly), same test prompt, and a
-  cost/model tier matched to whatever we test on the API side, for a fair comparison.
+**Findings — all three now actually tested live, same prompt, 2026-09-27**:
 
-**Next step** (not yet executed): run all three — DataForSEO on a cheaper model, Bright
-Data's Browser API once the endpoint value is in `.env`, and our own CDP capture on a real
-debug-mode Chrome instance — on the *same* prompt, at a *matched* cost/model tier, before
-deciding anything.
+- **DataForSEO** (`llm_responses` live endpoint):
+  - `gpt-5.4` + `web_search: true` — **22 real citation annotations**, genuine URLs/titles,
+    OpenAI's own `?utm_source=openai` attribution tag confirmed. Cost: **$0.07/call**.
+  - `gpt-5-nano` + `web_search: true` (cheaper tier) — **17 real citation annotations**
+    across 6 diverse domains, still genuine. Cost: **$0.011/call** — ~6x cheaper, quality
+    held up. This is the realistic production cost tier, not the $0.07 one.
+  - Endpoints confirmed to exist (not citation-quality-verified beyond ChatGPT) for Claude
+    (14 models), Perplexity (3 models), Gemini (12 models); Google AI Mode covered by a
+    separate, already-confirmed SERP endpoint. Already a working, billed account — zero
+    new vendor, zero session/browser maintenance burden.
+- **Bright Data, Datasets API** (`/datasets/v3/trigger`) — blocked: `"Customer is not
+  active"` (HTTP 400), a KYC/business-verification gate, not a technical failure.
+- **Bright Data, Browser API** (remote CDP browser) — connection itself works once the
+  correct zone password was used (first attempt got `407 wrong_password`; corrected value
+  connected clean). But running our *own* `cdp-capture.ts` against it surfaced a real,
+  important problem: it came back as a **fresh, anonymous, Spanish-locale ChatGPT session**
+  (not our authenticated one) — no persistent login carries over by default, and the
+  proxy's default exit IP wasn't even the right locale. It produced real text but **0
+  extractable citations** (the anonymous UI variant doesn't render them the way our
+  extraction logic expects), and our own `LOGIN_REQUIRED` guard **did not catch this
+  degraded state** — a real gap in `cdp-capture.ts`'s login-detection logic, since it
+  silently "succeeded" with materially worse data. Bright Data's Browser API is **not** a
+  clean drop-in swap for self-hosted Chrome without real extra work: persistent
+  authenticated sessions (likely a separate paid feature), explicit geo-targeting, and a
+  fix to our own login/degraded-state detection.
+- **Our own CDP capture, self-hosted baseline** (real logged-in local Chrome, port 9222,
+  persistent profile) — **5 real citations**, genuinely tagged `?utm_source=chatgpt.com`
+  (the actual consumer-product attribution, distinct from DataForSEO's `?utm_source=openai`
+  — both real, just different internal API surfaces). Notably fewer citations than either
+  DataForSEO tier for the same prompt. No explicit model selection available (consumer
+  product default only, unlike the API paths where we choose `model_name`) — the fair
+  comparison is "CDP's real default behavior" vs. "a comparably-priced API tier," not an
+  exact model match, since that's how it would work in production too. Zero marginal
+  per-call cost, but carries the full session-maintenance/UI-fragility burden that
+  motivated Hetzner in the first place.
+
+**Reading, not a locked decision**: DataForSEO (`gpt-5-nano` tier) is the strongest
+candidate on the evidence so far — cheapest, most citations, zero new infra, zero
+session-maintenance burden. Our own CDP capture works but costs real ongoing maintenance
+for fewer citations. Bright Data's Browser API is the *least* proven of the three right
+now — genuinely interesting as an alternative to self-hosting, but not a free win; it
+surfaced new problems (locale, session persistence, our own detection gap) that need real
+work before it's viable, not just a config change.
+
+**Next step** (not yet executed, decision still Johnny's to make): decide whether to lock
+DataForSEO now, or invest in fixing Bright Data's Browser API session/locale/detection
+gaps first for a fuller comparison. Either way, the `LOGIN_REQUIRED`/degraded-state
+detection gap in `cdp-capture.ts` is a real bug worth fixing regardless of which path wins,
+since it currently masks a real failure as a false "success."
 
 ## 7. Deployment platform (tentative, not locked)
 
