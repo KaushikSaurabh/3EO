@@ -39,7 +39,14 @@ must be visible there too.
    reviewed/merged — check `jules` skill or `mcp__jules__list_sessions` on resume.
    Backend-only work, running in parallel with UI/IA discussion by design (see §5 for why
    this doesn't block productization).
-3. **Deployment platform for the future client-facing app** — Vercel recommended, not locked.
+3. **Deployment platform: LOCKED — Railway**, for both the future client-facing app and
+   (eventually, as a deliberate later step) the runner tick. Reached after a full evidence
+   sweep across Vercel/Cloudflare/AWS/Azure/Oracle/raw-VPS/Fly.io — see §9 for the full
+   comparison table and reasoning; don't re-litigate without new evidence.
+4. **Pillar re-tag applied to production** — `ai-citation-tracking`/`ai-citation-setup-suggestion`
+   → GEO, `backlink-list` → SEO (migration `0017`). Watch for a migration-number collision
+   with the `competitor-battlecards` Jules session (also told to pick "the next free number"
+   before this one existed) — check at merge review.
 
 Everything else below (nav/IA, pillar retagging, OSS feature scope) reflects real discussion
 and is ready to build against — it was never blocked on the infra question.
@@ -349,12 +356,53 @@ upload endpoint auth design, and how this appears in the GEO pillar's nav (likel
 distinct "Upload capture" action alongside the Citations/Visibility/Opportunities tabs,
 not folded into any of them).
 
-## 9. Deployment platform (tentative, not locked)
+## 9. Deployment platform — LOCKED: Railway
 
-- **Vercel** recommended for the future client-facing app — matches the Next.js plan already
-  in `BUILD_PLAN.md`, zero-config, fits our already-serverless/tick-based architecture.
-- Keep **GitLab CI** for the runner — already proven, no reason to move it.
-- **Cloudflare** Pages/Workers — legitimate cheaper alternative, worth weighing when actually
-  building the app, not urgent now.
-- **GoDaddy/Hostinger** — explicitly not recommended. Consumer/shared hosting, not built for
-  a TypeScript monorepo with real CI/CD and preview deployments.
+**Status: LOCKED, 2026-09-27 (Johnny's decision, after a full real-evidence sweep — not a
+default pick).** Both the future client-facing app and the runner tick will run on
+**Railway**. GoDaddy/Hostinger were ruled out immediately (consumer/shared hosting, wrong
+shape for a TypeScript monorepo with real CI/CD).
+
+**The real constraint that shaped this whole decision, confirmed directly**: 3EO is **never
+public-facing except a small number of controlled demo accounts** — no open signup, no
+public routes at volume. This single fact ruled out most of the platforms' actual selling
+points (global edge performance for public traffic, viral-scale reliability) and ruled *in*
+the risk category that matters for an authenticated B2B tool: unpredictable, usage-metered
+billing with no natural ceiling.
+
+**Full comparison, in the order actually evaluated:**
+
+| Platform | Verdict | Why |
+|---|---|---|
+| Vercel | Rejected | Hobby tier explicitly bans commercial use (broad definition — any paid work counts), so Pro ($20/seat) is the real floor. Real documented bill-shock pattern from uncapped bandwidth/function-invocation metering (cases from $700 to $23,000), mitigable with spend caps but still an ongoing risk surface for a multi-year bet. Best Next.js DX and AI SDK depth of any option — the one real thing given up. |
+| Cloudflare Pages/Workers | Rejected | No commercial-use restriction, cheap at low traffic — but Cloudflare itself is mid-transition on its own recommended Next.js path (pushing new projects to `vinext`, a from-scratch reimplementation, while the more mature `OpenNext` adapter is third-party-maintained). Real documented App Router bugs (CSS/cascade regressions) on the newer path. 128MB per-isolate memory ceiling is tight for real server-side work. |
+| AWS Amplify | Rejected | Hybrid Next.js SSR is still in **preview**, not GA, as of 2026 — a bad foundation for a multi-year bet. Real hard ceilings baked into the product (220MB build cap, 5.72MB max SSR response before a 504). Multi-dimensional billing (build minutes + storage + transfer + SSR requests + SSR compute, separately metered) is harder to predict than Vercel's, not easier. |
+| Azure App Service | Rejected | Real SSR needs a full App Service Plan at minimum S1 — ~$70+/month, more expensive than every other option evaluated. Independently described by multiple sources as built for teams with dedicated DevOps, a poor fit for a small team. |
+| Oracle Cloud Always Free | Rejected — **reconfirms a decision this project already made** | `PRD.md`'s own adversarial review demoted this months ago over reclamation risk; 2026 evidence shows it's gotten worse, not better (documented cases of 1,500 failed launch attempts, silently-halved ARM allowances, "no automated backups on the free tier — if Oracle terminates your instance, your data is gone"). Directly violates the project's own core bar: "ran unattended for weeks, nothing silently broke." |
+| Raw VPS (Hetzner-style) | Rejected | Real cost-per-resource advantage, but conflates development with ops (OS patching, process supervision, security updates) — real engineering-hours cost for a team of one person plus AI, not a free lunch. |
+| Fly.io | Rejected | Cheapest raw compute, but a well-documented pattern of per-resource metrics (IP address fee, always-billed persistent volumes, bandwidth) compounding into bills reported as "2-4x higher than expected" — a smaller-scale version of the same unpredictability problem that ruled out Vercel. |
+| **Railway** | **LOCKED** | See below. |
+
+**Why Railway, specifically for our shape**:
+- **A near-drop-in home for the runner we already built.** Railway's own documented cron
+  pattern is *"the service starts on schedule, executes your task, and shuts down"* — exactly
+  what `apps/runner/src/index.ts` already does today. No artificial execution-time ceiling
+  (unlike Vercel Cron's 300s cap), no rebuild-per-invocation mismatch to solve.
+- **Solves the app-hosting decision and the "GitHub/GitLab CI long-term cron trouble"
+  question in one move** — both the app and the runner tick live on one platform, one bill,
+  rather than treating cron migration as a permanently-separate concern.
+- **Captures real VPS-like economics** (a genuine persistent process, no 128MB/1024MB-style
+  edge-function ceilings) **without VPS-like operational burden** (managed deploys, no OS
+  patching, auto-restart) — realistically under $40/month at our scale.
+- **Given "never public," Vercel's main advantages (global edge network, viral-scale
+  reliability) don't apply to us**, while its main risk (unpredictable bandwidth billing)
+  would have remained a background exposure regardless of guardrails.
+
+**What we're honestly giving up**: Vercel's Next.js-specific polish and AI SDK ecosystem
+depth. Not a large loss — that ecosystem is built around AI *chat* products, and we already
+have our own working LLM router; we're not losing tooling we'd actually use.
+
+**Runner migration (GitLab CI → Railway cron) is a deliberate later step**, not bundled into
+the initial app build — see §6's already-agreed sequencing. GitLab CI keeps running until
+that migration is scoped and proven, same pattern as keeping GitHub Actions'
+`workflow_dispatch` alive after the original GitLab cutover.
