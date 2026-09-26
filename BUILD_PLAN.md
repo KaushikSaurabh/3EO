@@ -169,14 +169,16 @@ Sized in relative effort, not calendar dates. Phase 1 is larger than v2 implied 
 - DataForSEO integration, Standard queue as the code default.
 - Elmo deployed on its **own database** (not schema) with its own per-provider API keys.
 - `usage_ledger` writes from the first call, with real decimal precision — validates PRD §10's estimate against reality, including whether Elmo's own cost figure needed the dedicated-keys workaround decided in Phase 0.
+- **DataForSEO stays in sandbox mode (`DATAFORSEO_SANDBOX=true`) through the rest of the pilot** (Johnny's call, 2026-09-26) — already proven against the sandbox's real endpoint shape; flipping to live, real-spend data is deliberately deferred until commercial launch, not a readiness gap.
 - **Size: M.**
 
 ### Phase 4 — moved. See "Extension 1" below.
 Originally "Publish safety," slotted here between Phase 3 and Phase 5. **Johnny's call, 2026-09-25:** the whole "publish on behalf of a client" scope is too wide and too speculative to lock down before the core app is actually built — pulled out of the sequential phase order entirely and deferred to Extension 1, positioned *after* Phase 5, not before it. Phase 5 no longer waits on it.
 
 ### Phase 5 — External productization (only after Phases 1–3 have run against real clients)
-- Sub-phase A: stand up and soak Open Connector, real `oauth_grants`, BullMQ (same step-array task contract, now scheduled as Flow Producer DAGs), Infisical, GlitchTip/Prometheus/Grafana, WAL-G — before any public traffic touches them.
-- Sub-phase B: Google OAuth verification, hand-rolled public auth/Stripe billing, staging environment, multi-tenant onboarding. (Publish-safety blast-radius design is Extension 1's concern, not a Phase 5 dependency.)
+- Sub-phase A: **nothing below is committed** (Johnny's call, 2026-09-26 — every item here still needs its own discussion and weighing before being locked, this list is a candidate set from the original plan, not a decision). Candidates: Open Connector, real `oauth_grants`, BullMQ (same step-array task contract, now scheduled as Flow Producer DAGs), Infisical, GlitchTip/Prometheus/Grafana, WAL-G.
+- Sub-phase B: Google OAuth verification, hand-rolled public auth/Stripe billing, staging environment, multi-tenant onboarding + billing model — scope deferred until the relevant UI/product discussions (Johnny's call, 2026-09-26), not designed yet.
+- **`apps/status` stays internal-only permanently** (Johnny's call, 2026-09-26) — it does not evolve into the client-facing product surface. Whatever Phase 5's client-facing UI turns out to be, it is a separate build, not `apps/status` extended outward.
 - **Size: L**, deliberately split into two soak-then-open steps rather than one simultaneous risk surface.
 
 ## 4b. Extension 1 — Publish safety & a 3EO-owned CMS (post-Phase-5, deliberately deferred)
@@ -188,6 +190,8 @@ Not part of the sequential phase plan above — scoped here so the design work a
 **New direction (added 2026-09-25):** instead of integrating with each client's existing CMS one-by-one, build a parallel, barebone CMS that 3EO itself owns and hosts as the publish target. A client points DNS at it (e.g. a CNAME/subdomain onto 3EO-hosted content) rather than 3EO needing bespoke per-client CMS/API integration for every new client. Exact mechanism (how DNS delegation works, how content actually renders/serves, how a client customizes their instance) is **explicitly undecided** — logistics get worked out when this Extension is actually built, not now.
 
 **What carries over unchanged from the original Phase 4 design (PRD §9)** — the safety *mechanism*, not its target: bound hashed publish token (short TTL, single-use), human-visible tenant-named confirm, server-side three-way tenant assertion immediately before the write, a per-tenant daily publish cap, and a DB-enforced immutable `publish_audit_log` (no `UPDATE`/`DELETE` grant, not just convention). First rollout is still a canary: one real, consenting, low-risk client, human-double-checked on the first several publishes.
+
+**UI treatment while unbuilt** (Johnny's call, 2026-09-26): whatever client-facing product UI Phase 5 builds should still show this feature as a visible, disabled "coming soon" surface — greyed out, not simply absent — rather than omitting it entirely. Sets real expectation with clients without needing the feature to exist yet.
 
 ## 5. What "done" means
 
