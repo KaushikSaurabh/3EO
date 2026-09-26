@@ -24,7 +24,7 @@ export const AI_DISCOVERY_FILES = [
   "/ai/service.json",
 ];
 
-export type CheckStatus = "present" | "missing" | "malformed_json" | "fetch_failed";
+export type CheckStatus = "present" | "missing" | "malformed_json" | "fetch_failed" | "empty_or_implausible";
 
 export interface FileCheckResult {
   path: string;
@@ -55,6 +55,13 @@ export const aiDiscoveryFilesAuditTask: TaskModule = {
                   results.push({ path, url, status: "present" });
                 } catch (e) {
                   results.push({ path, url, status: "malformed_json" });
+                }
+              } else if (path === "/llms.txt" || path === "/llms-full.txt") {
+                const text = await res.text();
+                if (text.trim().length < 50) {
+                  results.push({ path, url, status: "empty_or_implausible" });
+                } else {
+                  results.push({ path, url, status: "present" });
                 }
               } else {
                 results.push({ path, url, status: "present" });
@@ -91,14 +98,25 @@ export const aiDiscoveryFilesAuditTask: TaskModule = {
 
         for (const result of input.results) {
           if (result.status === "missing") {
+            const isLlmsTxt = result.path === "/llms.txt" || result.path === "/llms-full.txt";
             findingsToInsert.push({
               tenant_id: ctx.tenantId,
               task_id: "ai-discovery-files-audit",
               run_id: input.runId,
               finding_type: "ai_discovery_file_missing",
-              severity: "warning",
+              severity: isLlmsTxt ? "medium" : "warning",
               entity_url: result.url,
               detail: { message: `AI discovery file is missing: ${result.path}` },
+            });
+          } else if (result.status === "empty_or_implausible") {
+            findingsToInsert.push({
+              tenant_id: ctx.tenantId,
+              task_id: "ai-discovery-files-audit",
+              run_id: input.runId,
+              finding_type: "ai_discovery_file_implausible",
+              severity: "medium",
+              entity_url: result.url,
+              detail: { message: `AI discovery file is present but appears empty or implausible: ${result.path}` },
             });
           } else if (result.status === "malformed_json") {
             findingsToInsert.push({

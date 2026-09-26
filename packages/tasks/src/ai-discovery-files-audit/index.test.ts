@@ -36,7 +36,7 @@ describe("aiDiscoveryFilesAuditTask", () => {
       if (urlStr.endsWith(".json")) {
         return new Response('{"valid": true}', { status: 200 });
       }
-      return new Response("content", { status: 200 });
+      return new Response("this is a long enough content string to pass the sanity check for llms.txt files", { status: 200 });
     });
 
     const result = await fetchStep.run(mockCtx, {
@@ -50,7 +50,7 @@ describe("aiDiscoveryFilesAuditTask", () => {
 
   it("fetch step: normalizes trailing slash", async () => {
     const mockFetch = vi.mocked(global.fetch);
-    mockFetch.mockResolvedValue(new Response("content", { status: 200 }));
+    mockFetch.mockResolvedValue(new Response("this is a long enough content string to pass the sanity check for llms.txt files", { status: 200 }));
 
     await fetchStep.run(mockCtx, {
       baseUrl: "https://example.com/",
@@ -73,6 +73,29 @@ describe("aiDiscoveryFilesAuditTask", () => {
     expect(result.results.every((r: any) => r.status === "missing")).toBe(true);
   });
 
+  it("fetch step: handles empty or implausible llms.txt", async () => {
+    const mockFetch = vi.mocked(global.fetch);
+    mockFetch.mockImplementation(async (url) => {
+      const urlStr = url.toString();
+      if (urlStr.endsWith("/llms.txt") || urlStr.endsWith("/llms-full.txt")) {
+        return new Response("too short", { status: 200 }); // length 9 < 50
+      }
+      if (urlStr.endsWith(".json")) {
+        return new Response('{"valid": true}', { status: 200 });
+      }
+      return new Response("this is a sufficiently long string so that it will pass any checks that look for minimum character length content and not be marked implausible", { status: 200 });
+    });
+
+    const result = await fetchStep.run(mockCtx, {
+      baseUrl: "https://example.com",
+      runId: "run-1",
+    });
+
+    const llmsFiles = result.results.filter((r: any) => r.path === "/llms.txt" || r.path === "/llms-full.txt");
+    expect(llmsFiles).toHaveLength(2);
+    expect(llmsFiles.every((r: any) => r.status === "empty_or_implausible")).toBe(true);
+  });
+
   it("fetch step: handles malformed json", async () => {
     const mockFetch = vi.mocked(global.fetch);
     mockFetch.mockImplementation(async (url) => {
@@ -80,7 +103,7 @@ describe("aiDiscoveryFilesAuditTask", () => {
       if (urlStr.endsWith(".json")) {
         return new Response("not json", { status: 200 });
       }
-      return new Response("content", { status: 200 });
+      return new Response("this is a long enough content string to pass the sanity check for llms.txt files", { status: 200 });
     });
 
     const result = await fetchStep.run(mockCtx, {
@@ -125,12 +148,45 @@ describe("aiDiscoveryFilesAuditTask", () => {
     expect(mockDb.insertInto).not.toHaveBeenCalled();
   });
 
-  it("write step: writes missing files as warnings", async () => {
+  it("write step: writes missing files as warnings (except llms.txt which is medium)", async () => {
     const input = {
       baseUrl: "https://example.com",
       runId: "run-1",
       results: [
         { path: "/llms.txt", url: "https://example.com/llms.txt", status: "missing" as const },
+        { path: "/ai-agents.json", url: "https://example.com/ai-agents.json", status: "missing" as const },
+      ],
+    };
+
+    const res = await writeStep.run(mockCtx, input);
+
+    expect(res).toEqual({ findingsCount: 2 });
+    expect(mockDb.insertInto).toHaveBeenCalledWith("findings");
+    const valuesCall = mockDb.values as any;
+    const inserted = valuesCall.mock.calls[0][0];
+    expect(inserted).toHaveLength(2);
+
+    const llmsResult = inserted.find((i: any) => i.entity_url === "https://example.com/llms.txt");
+    expect(llmsResult).toMatchObject({
+      tenant_id: "test-tenant",
+      task_id: "ai-discovery-files-audit",
+      run_id: "run-1",
+      finding_type: "ai_discovery_file_missing",
+      severity: "medium",
+    });
+
+    const otherResult = inserted.find((i: any) => i.entity_url === "https://example.com/ai-agents.json");
+    expect(otherResult).toMatchObject({
+      severity: "warning",
+    });
+  });
+
+  it("write step: writes empty_or_implausible as medium severity", async () => {
+    const input = {
+      baseUrl: "https://example.com",
+      runId: "run-1",
+      results: [
+        { path: "/llms.txt", url: "https://example.com/llms.txt", status: "empty_or_implausible" as const },
       ],
     };
 
@@ -145,12 +201,12 @@ describe("aiDiscoveryFilesAuditTask", () => {
       tenant_id: "test-tenant",
       task_id: "ai-discovery-files-audit",
       run_id: "run-1",
-      finding_type: "ai_discovery_file_missing",
-      severity: "warning",
+      finding_type: "ai_discovery_file_implausible",
+      severity: "medium",
       entity_url: "https://example.com/llms.txt",
     });
     const parsedDetail = JSON.parse(inserted[0].detail);
-    expect(parsedDetail.message).toContain("/llms.txt");
+    expect(parsedDetail.message).toContain("empty or implausible");
   });
 
   it("write step: writes malformed json as errors", async () => {
