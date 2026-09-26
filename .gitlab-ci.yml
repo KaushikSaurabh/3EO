@@ -1,0 +1,24 @@
+# Mirrors .github/workflows/runner-tick.yml's job exactly (checkout is
+# implicit on GitLab - the runner clones the repo itself). Cadence lives
+# in the GitLab UI (CI/CD > Schedules), not here - GitLab CI has no
+# `schedule:` keyword in .gitlab-ci.yml, unlike GH Actions.
+#
+# rules: excludes push/merge_request triggers (a code push should never
+# fire a production tick) but allows schedule, web (the "Run pipeline"
+# button - manual triggers per Johnny's ask), api, and trigger-token
+# sources.
+tick:
+  image: node:22
+  timeout: 30m
+  rules:
+    - if: '$CI_PIPELINE_SOURCE != "push" && $CI_PIPELINE_SOURCE != "merge_request_event"'
+  variables:
+    GOOGLE_SERVICE_ACCOUNT_JSON_PATH: /tmp/3eo-sa.json
+    # Sandbox until the pipe is proven end-to-end with free dummy data;
+    # flip to live deliberately, not as a side effect of adding keys.
+    DATAFORSEO_SANDBOX: "true"
+  script:
+    - npm ci
+    - npm run build
+    - echo "$GOOGLE_SERVICE_ACCOUNT_JSON" > /tmp/3eo-sa.json
+    - node --import tsx/esm apps/runner/src/index.ts
