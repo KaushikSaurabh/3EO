@@ -223,7 +223,7 @@ export function createCrawlerClient(
 
         if (robotsRes && robotsRes.ok) {
           const robotsBody = await robotsRes.text();
-          const parserFn = typeof robotsParser === "function" ? robotsParser : (robotsParser as any).default;
+          const parserFn = typeof robotsParser === "function" ? robotsParser : (robotsParser as unknown as { default: (...args: any[]) => any }).default;
           robots = parserFn(robotsUrl, robotsBody);
         }
       } catch {
