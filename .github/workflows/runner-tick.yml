@@ -9,8 +9,11 @@ name: Runner tick
 # point is not stopping silently. Worth remembering if this repo goes quiet
 # for a while during the proof-of-concept period.
 on:
-  schedule:
-    - cron: "0 */6 * * *"
+  # Schedule disabled - the tick now runs on GitLab CI (.gitlab-ci.yml,
+  # every 8h) since GitHub Actions hit a billing outage. Re-enable the
+  # cron below instead of running both scheduled sources at once.
+  # schedule:
+  #   - cron: "0 */6 * * *"
   workflow_dispatch: {} # manual trigger, for testing this workflow itself
 
 jobs:
