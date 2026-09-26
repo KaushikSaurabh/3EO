@@ -26,4 +26,5 @@ export { internalLinkingRemediationTask, type InternalLinkingRemediationInput } 
 export { backlinkListTask, type BacklinkListStepInput } from "./backlink-list/index.js";
 export { altTextGenerationTask, type AltTextGenerationInput } from "./alt-text-generation/index.js";
 export { aiCitationSetupSuggestionTask, type AiCitationSetupSuggestionInput } from "./ai-citation-setup-suggestion/index.js";
+export { competitorBattlecardsTask, type CompetitorBattlecardsInput } from "./competitor-battlecards/index.js";
 export * from "./bulk-prompts.js";
