@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { sendSlackNotification, pingHeartbeat } from "./notifications.js";
+import { sendSlackNotification, sendTelegramNotification, pingHeartbeat } from "./notifications.js";
 
 describe("notifications", () => {
   it("sends Slack POST notification with message", async () => {
@@ -22,6 +22,32 @@ describe("notifications", () => {
     vi.stubGlobal("fetch", fetchSpy);
 
     await sendSlackNotification(undefined, "Task failed!");
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("sends Telegram POST notification with message", async () => {
+    const fetchSpy = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    await sendTelegramNotification("test-bot-token", "test-chat-id", "Task failed!");
+
+    expect(fetchSpy).toHaveBeenCalledWith("https://api.telegram.org/bottest-bot-token/sendMessage", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: "test-chat-id", text: "Task failed!" }),
+    });
+
+    vi.unstubAllGlobals();
+  });
+
+  it("skips Telegram notification when botToken or chatId is unset", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+
+    await sendTelegramNotification(undefined, "test-chat-id", "Task failed!");
+    await sendTelegramNotification("test-bot-token", undefined, "Task failed!");
 
     expect(fetchSpy).not.toHaveBeenCalled();
     vi.unstubAllGlobals();

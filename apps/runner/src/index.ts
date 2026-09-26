@@ -44,6 +44,8 @@ async function main() {
       db,
       config: {
         slackWebhookUrl: process.env.SLACK_WEBHOOK_URL,
+        telegramBotToken: process.env.TELEGRAM_BOT_TOKEN,
+        telegramChatId: process.env.TELEGRAM_CHAT_ID,
         heartbeatUrl: process.env.HEARTBEAT_URL,
       },
       clients,

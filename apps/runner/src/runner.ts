@@ -6,11 +6,13 @@ import { deriveIdempotencyKey } from "@3eo/tasks";
 import { formatLogicalPeriod } from "./logical-period.js";
 import { calculateNextRunAt } from "./next-run.js";
 import { computeLockKey, tryAcquireAdvisoryLock, releaseAdvisoryLock } from "./advisory-lock.js";
-import { sendSlackNotification, pingHeartbeat } from "./notifications.js";
+import { sendSlackNotification, sendTelegramNotification, pingHeartbeat } from "./notifications.js";
 import { createDefaultRegistry, type TaskRegistry } from "./registry.js";
 
 export interface RunnerConfig {
   slackWebhookUrl?: string;
+  telegramBotToken?: string;
+  telegramChatId?: string;
   heartbeatUrl?: string;
 }
 
@@ -245,11 +247,9 @@ export async function runTick(options: RunTickOptions): Promise<RunTickResult> {
             .execute();
         });
 
-        await sendSlackNotification(
-          config.slackWebhookUrl,
-          `Task ${schedule.task_id} failed for tenant ${schedule.tenant_id}: ${taskError?.message}`,
-          logger
-        );
+        const failureMessage = `Task ${schedule.task_id} failed for tenant ${schedule.tenant_id}: ${taskError?.message}`;
+        await sendSlackNotification(config.slackWebhookUrl, failureMessage, logger);
+        await sendTelegramNotification(config.telegramBotToken, config.telegramChatId, failureMessage, logger);
       } else {
         succeededCount++;
         await withTenant(db, schedule.tenant_id, async (trx) => {

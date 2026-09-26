@@ -460,7 +460,7 @@ describe("Status app integration tests", () => {
     const originalExecutor = failingDb.getExecutor();
     (failingDb as any).getExecutor = () => ({
       ...originalExecutor,
-      executeQuery: (args: any) => {
+      executeQuery: () => {
         // We reject the query so that the 500 route is hit
         return Promise.reject(new Error("Simulated DB Failure"));
       }
