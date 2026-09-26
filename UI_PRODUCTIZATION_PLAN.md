@@ -30,12 +30,15 @@ must be visible there too.
    AI-citation data source" below for the full evidence trail. **CDP capture is not
    deprecated** — repurposed into a client-run capture tool, see §8 (new). Hetzner is no
    longer needed for anything in current scope.
-2. **7 Jules sessions fired 2026-09-27** against the §5 feature backlog, deliberately scoped
-   to avoid file collisions (a bundle for `ai-citation-tracking`'s shared files, isolated
-   new files for the rest). Tracked with session IDs in the xlsx "Feature Backlog (OSS
-   Research)" sheet, not just here. Not yet reviewed/merged — check `jules` skill or
-   `mcp__jules__list_sessions` on resume. Backend-only work, running in parallel with UI/IA
-   discussion by design (see §5 for why this doesn't block productization).
+2. **11 Jules sessions fired 2026-09-27** against the §5 feature backlog — all of it now
+   resolved (Niche Explorer merged rather than dropped, Copilot/Grok confirmed CDP-only,
+   composite score + explore builder scoped as backend-only primitives, agent/MCP access and
+   PostHog deliberately deferred). Deliberately scoped to avoid file collisions (a bundle for
+   `ai-citation-tracking`'s shared files, isolated new files for the rest). Tracked with
+   session IDs in the xlsx "Feature Backlog (OSS Research)" sheet, not just here. Not yet
+   reviewed/merged — check `jules` skill or `mcp__jules__list_sessions` on resume.
+   Backend-only work, running in parallel with UI/IA discussion by design (see §5 for why
+   this doesn't block productization).
 3. **Deployment platform for the future client-facing app** — Vercel recommended, not locked.
 
 Everything else below (nav/IA, pillar retagging, OSS feature scope) reflects real discussion
@@ -155,41 +158,64 @@ scrutiny first, unlike our own proven Elmo port.
 - **Query Fan-out** — Elmo already built this (`query-fan-out.tsx` + backend). Likely
   portable, same pattern as how the CDP capture engine itself was ported. Import/develop/merge.
 
-**Existing-feature improvements** (fix/extend what we have, not new task modules):
+**Existing-feature improvements** (fix/extend what we have, not new task modules) — **9 of
+these fired to Jules 2026-09-27**, tracked with session IDs in the xlsx "Feature Backlog
+(OSS Research)" sheet, not just here:
 - `ai-crawler-audit` is static-only (checks robots.txt *permission*). Canonry ingests real
   server logs to confirm GPTBot/ClaudeBot/PerplexityBot actually visited. Stronger claim to
-  make to a client than "not blocked" — bounded addition to an existing task.
+  make to a client than "not blocked" — bounded addition to an existing task. **Not yet
+  fired** — real open question first: how would we even get a client's server logs? No
+  ingestion path exists. Needs scoping, not a blind Jules session.
 - `ai-citation-tracking` only tracks pre-configured competitors. Lettertrace surfaces
-  *unlisted* competitors AI answers already name. Plausible extension to our existing
-  `toVisibilityMetrics`/rollup logic in `helpers.ts`, using data already captured.
-- **`llms.txt`/`llms-full.txt` presence check** — closes a gap already logged as "Scoped, no
-  committed phase" in the Infra Files tracker sheet. Cheap, validated by geo-aeo-tracker's
-  own AEO Audit tab, ready to build into `ai-discovery-files-audit`.
-- **BLUF density** (bottom-line-up-front — does content state its answer immediately) as a
-  scored content-quality signal, from geo-aeo-tracker's AEO Audit. Folds into
-  `on-page-content-health`/`direct-answer-optimization`.
-- **Drift alerts on metric swings**, not just task failures — small extension to the alerting
-  pipeline we already built (Telegram/heartbeat), from geo-aeo-tracker's "drift alerts."
-- **Geo-scoped visibility by country** — we already store `location_code` per tenant for
-  DataForSEO; breaking down citation visibility the same way reuses existing config.
-- **Platform coverage gap**: our CDP capture covers ChatGPT/Claude/Perplexity/Google AI Mode
-  (4). Copilot and Grok appear in nearly every competitor/OSS tool found. Worth checking
-  cost/effort before committing either way — not yet evaluated.
+  *unlisted* competitors AI answers already name. **Fired** (bundled with geo-scoped
+  visibility + outreach briefs, same files, one session — `sessions/17243460277900789633`).
+- **`llms.txt`/`llms-full.txt` presence check** — **fired**, `sessions/15612441900798860347`.
+- **BLUF density** — **fired**, `sessions/13850599695596455779` (instructed to read
+  geo-aeo-tracker's real scoring logic first, not invent one from the concept name alone).
+- **Drift alerts on metric swings** — **fired**, `sessions/13804663059063694213`.
+- **Geo-scoped visibility by country** — **fired**, bundled with the competitor-detection
+  session above (`sessions/17243460277900789633`).
+- **Copilot + Grok platform coverage** — **resolved 2026-09-27**: checked DataForSEO's real
+  docs directly — Copilot and Grok are not supported under any endpoint name there (only
+  ChatGPT/Claude/Gemini/Perplexity documented). CDP capture is the only viable path for
+  these two. **Fired**, `sessions/4501509722445910507` — explicitly instructed that Jules
+  likely can't live-verify selectors the way the existing 4 platforms were, and must flag
+  that honestly in its PR rather than imply verification it didn't do.
 
-**Extension 2** (new scope, genuinely new build — greyed/coming-soon in UI until built):
-- Persona Fan-Out (prompt variants by role — CMO/Founder/etc., from geo-aeo-tracker)
-- Niche Explorer — **check for overlap with `ai-citation-setup-suggestion`'s existing
-  `suggestedPrompts` output before assuming this is new work** — not yet checked
-- Citation Opportunities with outreach briefs (extends the approved Opportunities view
-  with an actionable "what to do about it" layer)
-- Competitor Battlecards (AI-generated side-by-side strengths/weaknesses)
-- Composite 0–100 health/synthesis score (methodology precedent: geo-aeo-tracker's
-  6-stage SRO pipeline) — relevant to the Overview page's "lead with synthesis" design
-- Agent-first / MCP data access (from Canonry — expose a client's own findings/metrics to
-  *their* coding agent directly, not just a dashboard) — genuine differentiation angle
-- Custom explore/pivot builder (GA4's Explore pattern)
-- Behavioral analytics (session replay/heatmaps) — **use OSS (PostHog, self-hostable),
-  do not build in-house**
+**Approved for real build now**, also fired:
+- **Opportunities view** — no code fired (data already exists via
+  `ai-citation-setup-suggestion`; only the not-yet-built app needs to render it).
+- **Query Fan-out** — **fired**, `sessions/8622317017134764898` (port from our own archived
+  elmo fork's real `query-fan-out.tsx`, not reinvented).
+
+**Extension 2** (new build) — **status resolved for all items, 2026-09-27**:
+- **Persona Fan-Out** — **fired**, `sessions/7438568312711449130`, as an isolated new file
+  not yet wired into the main task (avoids colliding with the concurrent
+  `ai-citation-tracking` session).
+- **Niche Explorer — resolved, not dropped.** Checked directly against
+  `ai-citation-setup-suggestion`'s `suggestedPrompts`: not an exact duplicate
+  (`suggestedPrompts` is brand-specific; Niche Explorer is category-wide, independent of
+  whether the brand gets mentioned at all) but close enough to combine rather than build
+  separately — merged as a new `nicheQueries` field in the *same* LLM call, reusing the
+  same brand/site-excerpt context instead of a second task module re-fetching it. **Fired**,
+  `sessions/5965554983942916195`.
+- **Citation Opportunities with outreach briefs** — **fired**, bundled into the same
+  `ai-citation-tracking` session as competitor-detection/geo-visibility above
+  (`sessions/17243460277900789633`).
+- **Competitor Battlecards** — **fired**, `sessions/5925834151302365599`, as a brand-new
+  Tier B/GEO task module.
+- **Composite 0–100 health/synthesis score** — **fired**, `sessions/15784312030515094554`,
+  as backend computation + storage only (writes to the existing `metrics` table) — there is
+  no Overview-page UI to render it in yet, and this doesn't wait on one existing.
+- **Custom explore/pivot builder** — **fired**, `sessions/16364316917311315367`, as a typed
+  backend query primitive (`packages/db/src/explore-query.ts`) only — not an HTTP endpoint,
+  since no app exists yet to host one.
+- **Agent-first / MCP data access** — **Johnny's call, 2026-09-27: Claude builds this
+  directly later, not Jules.** Too architecturally undefined for a bounded session right
+  now; keep scoped, revisit when there's a concrete client-facing surface to attach it to.
+- **Behavioral analytics (PostHog)** — **kept scoped, deliberately deferred** (Johnny's call,
+  2026-09-27) — a deployment/integration task, not a code task, and there's no app yet to
+  instrument. Do not build in-house regardless of when it happens.
 
 **Considered and rejected**: GA4-style Realtime as a *standalone heavyweight feature* was
 initially rejected, then correctly reversed (see §4) once the marginal-cost reasoning was
