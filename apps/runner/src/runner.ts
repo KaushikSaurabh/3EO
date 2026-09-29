@@ -8,6 +8,7 @@ import { calculateNextRunAt } from "./next-run.js";
 import { computeLockKey, tryAcquireAdvisoryLock, releaseAdvisoryLock } from "./advisory-lock.js";
 import { sendSlackNotification, sendTelegramNotification, pingHeartbeat } from "./notifications.js";
 import { createDefaultRegistry, type TaskRegistry } from "./registry.js";
+import { checkDriftAlerts } from "./drift-alerts.js";
 
 export interface RunnerConfig {
   slackWebhookUrl?: string;
@@ -272,6 +273,8 @@ export async function runTick(options: RunTickOptions): Promise<RunTickResult> {
             .where("id", "=", schedule.id)
             .execute();
         });
+
+        await checkDriftAlerts(db, schedule.tenant_id, run.id, config, logger);
       }
     } finally {
       await releaseAdvisoryLock(db, lockKey);
