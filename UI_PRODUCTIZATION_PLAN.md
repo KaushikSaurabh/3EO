@@ -48,6 +48,23 @@ must be visible there too.
    with the `competitor-battlecards` Jules session (also told to pick "the next free number"
    before this one existed) — check at merge review.
 
+**As of 2026-09-29:**
+
+5. **Nav/IA: LOCKED.** §1's pillar-first structure (Overview / SEO / AEO / GEO / Reports,
+   plus Account+Brand settings from §3) is the real spec to build against — Johnny's
+   decision, 2026-09-29. **Scope is explicitly internal/pilot-only for this build**: the new
+   app reads real pilot-client data (same trust boundary as `apps/status` today — no public
+   signup, no Stripe billing, no per-tenant OAuth). BUILD_PLAN.md's Phase 5 gate ("external
+   productization only after Phases 1-3 have run against real clients") stays in place, not
+   pulled forward — this app is pre-Phase-5 scope, not a Phase 5 build.
+6. **Frontend framework/UI kit: OPEN, deliberately not rushed.** Never actually decided
+   anywhere in the docs before now (earlier "Next.js" mentions were casual cost-comparison
+   examples, not a decision). Johnny's own words: "we will be locked on this for many years
+   to come, I want you to be very sure of what we pick" — being researched properly (real
+   2026 landscape check, not a reflexive shadcn/ui default) before the first Jules build
+   session fires. Update this line once locked; nothing gets built against an app scaffold
+   until this is decided.
+
 Everything else below (nav/IA, pillar retagging, OSS feature scope) reflects real discussion
 and is ready to build against — it was never blocked on the infra question.
 
