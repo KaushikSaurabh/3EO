@@ -33,6 +33,13 @@ export function composePromptBrief(
 Identify which pages/topics need a full refresh, which need a light edit, and which are fine as-is.
 Ground your triage entirely in the provided findings and metrics, not invented pages.
 
+As part of your triage, explicitly score each page for "BLUF (Bottom Line Up Front) density" on a 0-100 scale (not just pass/fail).
+Evaluate this by checking whether the first major section directly answers what the content is about.
+Look for:
+- Direct-answer phrases (e.g., "in short", "tl;dr", "summary", "key takeaways", "bottom line", "the answer is", "here is what").
+- Dense formatting in the opening section (e.g., lists, >3 bullet points).
+- Immediate substance (first chunk has substantive length, >100 words, before digging into backstory).
+
 NON-NEGOTIABLE CONTENT STANDARDS:
 1. No em-dash (—) anywhere. Use en-dash (–) only in numeric/time ranges.
 2. No AI-writing tells. Banned vocabulary: delve, tapestry, testament to, underscore, pivotal, boasts, nestled, vibrant, foster, showcasing, highlighting, leverage, crucial, seamless, robust, game-changer, realm, navigating, landscape, multifaceted, nuanced, intricate, elevate, embark, unlock, harness, bustling, meticulous. Do not use moreover/furthermore/additionally as sentence openers. Negative parallelism ("not just X, but Y") is limited to 0-1 max. Copula-opener monotony ("It is", "That is", "There are" to start sentences) is limited to <=3 per piece.
