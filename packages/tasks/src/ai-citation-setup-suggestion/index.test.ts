@@ -36,7 +36,14 @@ describe("ai-citation-setup-suggestion", () => {
           additionalDomains: [],
           aliases: ["Example"],
           competitors: [{ name: "Comp", domains: ["comp.com"], aliases: [] }],
-          suggestedPrompts: [{ prompt: "best example", tags: ["A Tag"] }]
+          suggestedPrompts: [{ prompt: "best example", tags: ["A Tag"] }],
+          nicheQueries: [
+            { query: "how to do example thing", intent: "informational" },
+            { query: "buy example product", intent: "commercial" },
+            { query: "example vs comp", intent: "comparison" },
+            { query: "invalid query without intent" }, // Intent defaults to informational
+            { intent: "commercial" } // Missing query, dropped
+          ]
         })
       })
     };
@@ -62,5 +69,11 @@ describe("ai-citation-setup-suggestion", () => {
     expect(res.suggestion).toBeDefined();
     expect(res.suggestion.brandName).toBe("Example Inc");
     expect(res.suggestion.suggestedPrompts[0].tags).toEqual(["a-tag"]); // kebab cased
+
+    // Check niche queries
+    expect(res.suggestion.nicheQueries).toBeDefined();
+    expect(res.suggestion.nicheQueries).toHaveLength(4); // the one missing 'query' should be dropped
+    expect(res.suggestion.nicheQueries[0]).toEqual({ query: "how to do example thing", intent: "informational" });
+    expect(res.suggestion.nicheQueries[3]).toEqual({ query: "invalid query without intent", intent: "informational" });
   });
 });

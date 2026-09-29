@@ -30,7 +30,49 @@ must be visible there too.
    AI-citation data source" below for the full evidence trail. **CDP capture is not
    deprecated** — repurposed into a client-run capture tool, see §8 (new). Hetzner is no
    longer needed for anything in current scope.
-2. **Deployment platform for the future client-facing app** — Vercel recommended, not locked.
+2. **11 Jules sessions fired 2026-09-27** against the §5 feature backlog — all of it now
+   resolved (Niche Explorer merged rather than dropped, Copilot/Grok confirmed CDP-only,
+   composite score + explore builder scoped as backend-only primitives, agent/MCP access and
+   PostHog deliberately deferred). Deliberately scoped to avoid file collisions (a bundle for
+   `ai-citation-tracking`'s shared files, isolated new files for the rest). Tracked with
+   session IDs in the xlsx "Feature Backlog (OSS Research)" sheet, not just here. Not yet
+   reviewed/merged — check `jules` skill or `mcp__jules__list_sessions` on resume.
+   Backend-only work, running in parallel with UI/IA discussion by design (see §5 for why
+   this doesn't block productization).
+3. **Deployment platform: LOCKED — Railway**, for both the future client-facing app and
+   (eventually, as a deliberate later step) the runner tick. Reached after a full evidence
+   sweep across Vercel/Cloudflare/AWS/Azure/Oracle/raw-VPS/Fly.io — see §9 for the full
+   comparison table and reasoning; don't re-litigate without new evidence.
+4. **Pillar re-tag applied to production** — `ai-citation-tracking`/`ai-citation-setup-suggestion`
+   → GEO, `backlink-list` → SEO (migration `0017`). Watch for a migration-number collision
+   with the `competitor-battlecards` Jules session (also told to pick "the next free number"
+   before this one existed) — check at merge review.
+
+**As of 2026-09-29:**
+
+5. **Nav/IA: LOCKED.** §1's pillar-first structure (Overview / SEO / AEO / GEO / Reports,
+   plus Account+Brand settings from §3) is the real spec to build against — Johnny's
+   decision, 2026-09-29. **Scope is explicitly internal/pilot-only for this build**: the new
+   app reads real pilot-client data (same trust boundary as `apps/status` today — no public
+   signup, no Stripe billing, no per-tenant OAuth). BUILD_PLAN.md's Phase 5 gate ("external
+   productization only after Phases 1-3 have run against real clients") stays in place, not
+   pulled forward — this app is pre-Phase-5 scope, not a Phase 5 build.
+6. **Frontend framework/UI kit: LOCKED — Next.js (App Router) + shadcn/ui + Tremor + TanStack
+   Table.** Johnny's decision, 2026-09-29, after a real 2026-landscape research pass (not a
+   reflexive default — see sources below). shadcn/ui for app chrome/nav/forms (you own the
+   component source, smallest bundles, Radix-based). Tremor for KPI cards/charts (same
+   Radix+Tailwind foundation as shadcn, purpose-built to sit next to it, Vercel-backed) — use
+   **"Tremor Raw"** (copy-paste distribution), NOT the `@tremor/react` npm package (stale,
+   last published 2 years ago). TanStack Table for the findings/data-table views.
+   Runner-up considered and rejected: Ant Design Pro — heaviest dependency tree (48 direct
+   deps) of any option compared, CSS-in-JS runtime perf cost, hard to reskin away from its
+   house look — poor fit for a codebase that's been deliberately lean everywhere else.
+   **Known risk to actively avoid, not just note**: Next.js on Railway (not Vercel-hosted)
+   has real documented 2026 friction concentrated in ISR/edge-caching and heavy
+   Server-Action-driven mutation flows — this app doesn't need either yet (no public
+   traffic, plain DB reads), so the mitigation is simply not reaching for those features,
+   not avoiding Next.js. Sources: stackandsails.substack.com/p/railway-reliable-for-nextjs-2026,
+   github.com/tremorlabs/tremor, shadcnstudio.com/blog/ant-design-vs-shadcn.
 
 Everything else below (nav/IA, pillar retagging, OSS feature scope) reflects real discussion
 and is ready to build against — it was never blocked on the infra question.
@@ -149,41 +191,64 @@ scrutiny first, unlike our own proven Elmo port.
 - **Query Fan-out** — Elmo already built this (`query-fan-out.tsx` + backend). Likely
   portable, same pattern as how the CDP capture engine itself was ported. Import/develop/merge.
 
-**Existing-feature improvements** (fix/extend what we have, not new task modules):
+**Existing-feature improvements** (fix/extend what we have, not new task modules) — **9 of
+these fired to Jules 2026-09-27**, tracked with session IDs in the xlsx "Feature Backlog
+(OSS Research)" sheet, not just here:
 - `ai-crawler-audit` is static-only (checks robots.txt *permission*). Canonry ingests real
   server logs to confirm GPTBot/ClaudeBot/PerplexityBot actually visited. Stronger claim to
-  make to a client than "not blocked" — bounded addition to an existing task.
+  make to a client than "not blocked" — bounded addition to an existing task. **Not yet
+  fired** — real open question first: how would we even get a client's server logs? No
+  ingestion path exists. Needs scoping, not a blind Jules session.
 - `ai-citation-tracking` only tracks pre-configured competitors. Lettertrace surfaces
-  *unlisted* competitors AI answers already name. Plausible extension to our existing
-  `toVisibilityMetrics`/rollup logic in `helpers.ts`, using data already captured.
-- **`llms.txt`/`llms-full.txt` presence check** — closes a gap already logged as "Scoped, no
-  committed phase" in the Infra Files tracker sheet. Cheap, validated by geo-aeo-tracker's
-  own AEO Audit tab, ready to build into `ai-discovery-files-audit`.
-- **BLUF density** (bottom-line-up-front — does content state its answer immediately) as a
-  scored content-quality signal, from geo-aeo-tracker's AEO Audit. Folds into
-  `on-page-content-health`/`direct-answer-optimization`.
-- **Drift alerts on metric swings**, not just task failures — small extension to the alerting
-  pipeline we already built (Telegram/heartbeat), from geo-aeo-tracker's "drift alerts."
-- **Geo-scoped visibility by country** — we already store `location_code` per tenant for
-  DataForSEO; breaking down citation visibility the same way reuses existing config.
-- **Platform coverage gap**: our CDP capture covers ChatGPT/Claude/Perplexity/Google AI Mode
-  (4). Copilot and Grok appear in nearly every competitor/OSS tool found. Worth checking
-  cost/effort before committing either way — not yet evaluated.
+  *unlisted* competitors AI answers already name. **Fired** (bundled with geo-scoped
+  visibility + outreach briefs, same files, one session — `sessions/17243460277900789633`).
+- **`llms.txt`/`llms-full.txt` presence check** — **fired**, `sessions/15612441900798860347`.
+- **BLUF density** — **fired**, `sessions/13850599695596455779` (instructed to read
+  geo-aeo-tracker's real scoring logic first, not invent one from the concept name alone).
+- **Drift alerts on metric swings** — **fired**, `sessions/13804663059063694213`.
+- **Geo-scoped visibility by country** — **fired**, bundled with the competitor-detection
+  session above (`sessions/17243460277900789633`).
+- **Copilot + Grok platform coverage** — **resolved 2026-09-27**: checked DataForSEO's real
+  docs directly — Copilot and Grok are not supported under any endpoint name there (only
+  ChatGPT/Claude/Gemini/Perplexity documented). CDP capture is the only viable path for
+  these two. **Fired**, `sessions/4501509722445910507` — explicitly instructed that Jules
+  likely can't live-verify selectors the way the existing 4 platforms were, and must flag
+  that honestly in its PR rather than imply verification it didn't do.
 
-**Extension 2** (new scope, genuinely new build — greyed/coming-soon in UI until built):
-- Persona Fan-Out (prompt variants by role — CMO/Founder/etc., from geo-aeo-tracker)
-- Niche Explorer — **check for overlap with `ai-citation-setup-suggestion`'s existing
-  `suggestedPrompts` output before assuming this is new work** — not yet checked
-- Citation Opportunities with outreach briefs (extends the approved Opportunities view
-  with an actionable "what to do about it" layer)
-- Competitor Battlecards (AI-generated side-by-side strengths/weaknesses)
-- Composite 0–100 health/synthesis score (methodology precedent: geo-aeo-tracker's
-  6-stage SRO pipeline) — relevant to the Overview page's "lead with synthesis" design
-- Agent-first / MCP data access (from Canonry — expose a client's own findings/metrics to
-  *their* coding agent directly, not just a dashboard) — genuine differentiation angle
-- Custom explore/pivot builder (GA4's Explore pattern)
-- Behavioral analytics (session replay/heatmaps) — **use OSS (PostHog, self-hostable),
-  do not build in-house**
+**Approved for real build now**, also fired:
+- **Opportunities view** — no code fired (data already exists via
+  `ai-citation-setup-suggestion`; only the not-yet-built app needs to render it).
+- **Query Fan-out** — **fired**, `sessions/8622317017134764898` (port from our own archived
+  elmo fork's real `query-fan-out.tsx`, not reinvented).
+
+**Extension 2** (new build) — **status resolved for all items, 2026-09-27**:
+- **Persona Fan-Out** — **fired**, `sessions/7438568312711449130`, as an isolated new file
+  not yet wired into the main task (avoids colliding with the concurrent
+  `ai-citation-tracking` session).
+- **Niche Explorer — resolved, not dropped.** Checked directly against
+  `ai-citation-setup-suggestion`'s `suggestedPrompts`: not an exact duplicate
+  (`suggestedPrompts` is brand-specific; Niche Explorer is category-wide, independent of
+  whether the brand gets mentioned at all) but close enough to combine rather than build
+  separately — merged as a new `nicheQueries` field in the *same* LLM call, reusing the
+  same brand/site-excerpt context instead of a second task module re-fetching it. **Fired**,
+  `sessions/5965554983942916195`.
+- **Citation Opportunities with outreach briefs** — **fired**, bundled into the same
+  `ai-citation-tracking` session as competitor-detection/geo-visibility above
+  (`sessions/17243460277900789633`).
+- **Competitor Battlecards** — **fired**, `sessions/5925834151302365599`, as a brand-new
+  Tier B/GEO task module.
+- **Composite 0–100 health/synthesis score** — **fired**, `sessions/15784312030515094554`,
+  as backend computation + storage only (writes to the existing `metrics` table) — there is
+  no Overview-page UI to render it in yet, and this doesn't wait on one existing.
+- **Custom explore/pivot builder** — **fired**, `sessions/16364316917311315367`, as a typed
+  backend query primitive (`packages/db/src/explore-query.ts`) only — not an HTTP endpoint,
+  since no app exists yet to host one.
+- **Agent-first / MCP data access** — **Johnny's call, 2026-09-27: Claude builds this
+  directly later, not Jules.** Too architecturally undefined for a bounded session right
+  now; keep scoped, revisit when there's a concrete client-facing surface to attach it to.
+- **Behavioral analytics (PostHog)** — **kept scoped, deliberately deferred** (Johnny's call,
+  2026-09-27) — a deployment/integration task, not a code task, and there's no app yet to
+  instrument. Do not build in-house regardless of when it happens.
 
 **Considered and rejected**: GA4-style Realtime as a *standalone heavyweight feature* was
 initially rejected, then correctly reversed (see §4) once the marginal-cost reasoning was
@@ -317,12 +382,53 @@ upload endpoint auth design, and how this appears in the GEO pillar's nav (likel
 distinct "Upload capture" action alongside the Citations/Visibility/Opportunities tabs,
 not folded into any of them).
 
-## 9. Deployment platform (tentative, not locked)
+## 9. Deployment platform — LOCKED: Railway
 
-- **Vercel** recommended for the future client-facing app — matches the Next.js plan already
-  in `BUILD_PLAN.md`, zero-config, fits our already-serverless/tick-based architecture.
-- Keep **GitLab CI** for the runner — already proven, no reason to move it.
-- **Cloudflare** Pages/Workers — legitimate cheaper alternative, worth weighing when actually
-  building the app, not urgent now.
-- **GoDaddy/Hostinger** — explicitly not recommended. Consumer/shared hosting, not built for
-  a TypeScript monorepo with real CI/CD and preview deployments.
+**Status: LOCKED, 2026-09-27 (Johnny's decision, after a full real-evidence sweep — not a
+default pick).** Both the future client-facing app and the runner tick will run on
+**Railway**. GoDaddy/Hostinger were ruled out immediately (consumer/shared hosting, wrong
+shape for a TypeScript monorepo with real CI/CD).
+
+**The real constraint that shaped this whole decision, confirmed directly**: 3EO is **never
+public-facing except a small number of controlled demo accounts** — no open signup, no
+public routes at volume. This single fact ruled out most of the platforms' actual selling
+points (global edge performance for public traffic, viral-scale reliability) and ruled *in*
+the risk category that matters for an authenticated B2B tool: unpredictable, usage-metered
+billing with no natural ceiling.
+
+**Full comparison, in the order actually evaluated:**
+
+| Platform | Verdict | Why |
+|---|---|---|
+| Vercel | Rejected | Hobby tier explicitly bans commercial use (broad definition — any paid work counts), so Pro ($20/seat) is the real floor. Real documented bill-shock pattern from uncapped bandwidth/function-invocation metering (cases from $700 to $23,000), mitigable with spend caps but still an ongoing risk surface for a multi-year bet. Best Next.js DX and AI SDK depth of any option — the one real thing given up. |
+| Cloudflare Pages/Workers | Rejected | No commercial-use restriction, cheap at low traffic — but Cloudflare itself is mid-transition on its own recommended Next.js path (pushing new projects to `vinext`, a from-scratch reimplementation, while the more mature `OpenNext` adapter is third-party-maintained). Real documented App Router bugs (CSS/cascade regressions) on the newer path. 128MB per-isolate memory ceiling is tight for real server-side work. |
+| AWS Amplify | Rejected | Hybrid Next.js SSR is still in **preview**, not GA, as of 2026 — a bad foundation for a multi-year bet. Real hard ceilings baked into the product (220MB build cap, 5.72MB max SSR response before a 504). Multi-dimensional billing (build minutes + storage + transfer + SSR requests + SSR compute, separately metered) is harder to predict than Vercel's, not easier. |
+| Azure App Service | Rejected | Real SSR needs a full App Service Plan at minimum S1 — ~$70+/month, more expensive than every other option evaluated. Independently described by multiple sources as built for teams with dedicated DevOps, a poor fit for a small team. |
+| Oracle Cloud Always Free | Rejected — **reconfirms a decision this project already made** | `PRD.md`'s own adversarial review demoted this months ago over reclamation risk; 2026 evidence shows it's gotten worse, not better (documented cases of 1,500 failed launch attempts, silently-halved ARM allowances, "no automated backups on the free tier — if Oracle terminates your instance, your data is gone"). Directly violates the project's own core bar: "ran unattended for weeks, nothing silently broke." |
+| Raw VPS (Hetzner-style) | Rejected | Real cost-per-resource advantage, but conflates development with ops (OS patching, process supervision, security updates) — real engineering-hours cost for a team of one person plus AI, not a free lunch. |
+| Fly.io | Rejected | Cheapest raw compute, but a well-documented pattern of per-resource metrics (IP address fee, always-billed persistent volumes, bandwidth) compounding into bills reported as "2-4x higher than expected" — a smaller-scale version of the same unpredictability problem that ruled out Vercel. |
+| **Railway** | **LOCKED** | See below. |
+
+**Why Railway, specifically for our shape**:
+- **A near-drop-in home for the runner we already built.** Railway's own documented cron
+  pattern is *"the service starts on schedule, executes your task, and shuts down"* — exactly
+  what `apps/runner/src/index.ts` already does today. No artificial execution-time ceiling
+  (unlike Vercel Cron's 300s cap), no rebuild-per-invocation mismatch to solve.
+- **Solves the app-hosting decision and the "GitHub/GitLab CI long-term cron trouble"
+  question in one move** — both the app and the runner tick live on one platform, one bill,
+  rather than treating cron migration as a permanently-separate concern.
+- **Captures real VPS-like economics** (a genuine persistent process, no 128MB/1024MB-style
+  edge-function ceilings) **without VPS-like operational burden** (managed deploys, no OS
+  patching, auto-restart) — realistically under $40/month at our scale.
+- **Given "never public," Vercel's main advantages (global edge network, viral-scale
+  reliability) don't apply to us**, while its main risk (unpredictable bandwidth billing)
+  would have remained a background exposure regardless of guardrails.
+
+**What we're honestly giving up**: Vercel's Next.js-specific polish and AI SDK ecosystem
+depth. Not a large loss — that ecosystem is built around AI *chat* products, and we already
+have our own working LLM router; we're not losing tooling we'd actually use.
+
+**Runner migration (GitLab CI → Railway cron) is a deliberate later step**, not bundled into
+the initial app build — see §6's already-agreed sequencing. GitLab CI keeps running until
+that migration is scoped and proven, same pattern as keeping GitHub Actions'
+`workflow_dispatch` alive after the original GitLab cutover.
