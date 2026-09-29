@@ -17,6 +17,11 @@ tick:
     # Sandbox until the pipe is proven end-to-end with free dummy data;
     # flip to live deliberately, not as a side effect of adding keys.
     DATAFORSEO_SANDBOX: "true"
+    # Public Supabase root CA (packages/db/supabase-ca.crt, checked into the
+    # repo - it's a public cert, no secret) - closes the "TLS encrypted but
+    # unverified" gap packages/db/src/migrate.ts warns about on every tick
+    # when this isn't set.
+    SUPABASE_CA_CERT_PATH: $CI_PROJECT_DIR/packages/db/supabase-ca.crt
   script:
     - npm ci
     - npm run build

@@ -12,7 +12,7 @@ export function toVisibilityMetrics(
   competitorDomains: string[],
   competitorNames: string[],
   brandNames: string[],
-  ctx: { tenantId: string; taskId: string; runId: string; periodDate: string }
+  ctx: { tenantId: string; taskId: string; runId: string; periodDate: string; locationCode?: number }
 ) {
   let successfulCaptures = 0;
   let brandMentions = 0;
@@ -63,13 +63,16 @@ export function toVisibilityMetrics(
     period_date: ctx.periodDate,
   };
 
+  const baseDimensions = ctx.locationCode ? { location: ctx.locationCode } : {};
+  const baseDimensionsHash = ctx.locationCode ? `loc:${ctx.locationCode}` : "none";
+
   // 1. ai_citation_visibility
   const visibility = successfulCaptures > 0 ? brandMentions / successfulCaptures : 0;
   metricsRows.push({
     ...common,
     metric_key: "ai_citation_visibility",
-    dimensions: {},
-    dimensions_hash: "none",
+    dimensions: { ...baseDimensions },
+    dimensions_hash: baseDimensionsHash,
     value: visibility,
   });
 
@@ -79,8 +82,8 @@ export function toVisibilityMetrics(
   metricsRows.push({
     ...common,
     metric_key: "ai_citation_share_of_voice",
-    dimensions: {},
-    dimensions_hash: "none",
+    dimensions: { ...baseDimensions },
+    dimensions_hash: baseDimensionsHash,
     value: shareOfVoice,
   });
 
@@ -92,8 +95,8 @@ export function toVisibilityMetrics(
     metricsRows.push({
       ...common,
       metric_key: "ai_citation_visibility_by_model",
-      dimensions: { model: platform },
-      dimensions_hash: platform,
+      dimensions: { ...baseDimensions, model: platform },
+      dimensions_hash: ctx.locationCode ? `loc:${ctx.locationCode}|${platform}` : platform,
       value: platformVisibility,
     });
   }
@@ -180,6 +183,7 @@ export interface FullPromptRun {
   webQueries: string[];
   textContent: string;
   model: string;
+  rawCitations?: any[];
 }
 
 export interface ContentGap {
@@ -187,6 +191,7 @@ export interface ContentGap {
   promptId: string;
   competitorsMentioned: string[];
   competitorCount: number;
+  outreachBrief?: string;
 }
 
 export interface WebQueryInsight {
@@ -199,6 +204,43 @@ export interface SelectedPrompt {
   promptId: string;
   category: "strength" | "opportunity";
   sov: number | null;
+}
+
+export interface DiscoveredCompetitor {
+  domain: string;
+  count: number;
+}
+
+export function findDiscoveredCompetitors(
+  runs: FullPromptRun[],
+  siteDomain: string,
+  competitorDomains: string[],
+  minMentions = 2
+): DiscoveredCompetitor[] {
+  const normSiteDomain = stripWww(siteDomain);
+  const normCompetitors = competitorDomains.map(stripWww);
+
+  const domainCounts = new Map<string, number>();
+
+  for (const run of runs) {
+    if (run.rawCitations) {
+      for (const cit of run.rawCitations) {
+        const normDomain = stripWww(cit.domain);
+        if (normDomain !== normSiteDomain && !normCompetitors.includes(normDomain)) {
+          domainCounts.set(normDomain, (domainCounts.get(normDomain) || 0) + 1);
+        }
+      }
+    }
+  }
+
+  const discovered: DiscoveredCompetitor[] = [];
+  for (const [domain, count] of domainCounts) {
+    if (count >= minMentions) {
+      discovered.push({ domain, count });
+    }
+  }
+
+  return discovered.sort((a, b) => b.count - a.count);
 }
 
 export function findContentGaps(runs: FullPromptRun[], maxResults = 5): ContentGap[] {

@@ -81,13 +81,16 @@ Use web search to verify facts. Never invent information — return empty arrays
 
 You MUST return the structured JSON object — even if you can find nothing about this brand. In that case set brandName to the likely name above and return empty arrays for every other field. Refusing to produce JSON, or replying with prose explaining what you don't know, is a failure mode; an object with mostly-empty arrays is the correct answer when information is genuinely unavailable.
 
+For "nicheQueries", list high-intent, category-level queries a potential customer in this space might ask an AI engine, independent of the specific brand. The "intent" should be a short label like "informational", "commercial", or "comparison".
+
 Generate a JSON object with the following schema:
 {
   "brandName": "string",
   "additionalDomains": ["string"],
   "aliases": ["string"],
   "competitors": [{ "name": "string", "domains": ["string"], "aliases": ["string"] }],
-  "suggestedPrompts": [{ "prompt": "string", "tags": ["string"] }]
+  "suggestedPrompts": [{ "prompt": "string", "tags": ["string"] }],
+  "nicheQueries": [{ "query": "string", "intent": "string" }]
 }`;
 
         ctx.logger.info("ai-citation-setup-suggestion: generating suggestions", { baseUrl, runId });
@@ -145,13 +148,37 @@ Generate a JSON object with the following schema:
           });
         }
 
+        const nicheQueries = [];
+        const seenNicheQueries = new Set<string>();
+        for (const nq of raw.nicheQueries ?? []) {
+          if (nicheQueries.length >= 30) break;
+          if (typeof nq?.query !== "string") continue;
+          const q = nq.query.trim().toLowerCase();
+          if (!q || seenNicheQueries.has(q)) continue;
+
+          let intentLabel = "informational";
+          if (typeof nq.intent === "string") {
+            const trimmedIntent = nq.intent.trim().toLowerCase();
+            if (trimmedIntent) {
+               intentLabel = trimmedIntent;
+            }
+          }
+
+          seenNicheQueries.add(q);
+          nicheQueries.push({
+            query: q,
+            intent: intentLabel
+          });
+        }
+
         const suggestion = {
           brandName: finalBrandName,
           website: trackedDomain,
           additionalDomains,
           aliases,
           competitors,
-          suggestedPrompts
+          suggestedPrompts,
+          nicheQueries
         };
 
         await ctx.db

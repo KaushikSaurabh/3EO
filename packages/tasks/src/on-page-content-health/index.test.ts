@@ -18,6 +18,9 @@ describe("onPageContentHealthTask pure composition logic", () => {
     expect(brief).toContain("image.png");
     expect(brief).toContain("gsc_clicks (2026-08-30): 100");
     expect(brief).toContain("Please provide a content-health TRIAGE based on the findings and metrics above.");
+    expect(brief).toContain("BLUF (Bottom Line Up Front) density");
+    expect(brief).toContain("0-100 scale");
+    expect(brief).toContain("tl;dr");
     expect(brief).toContain("NON-NEGOTIABLE CONTENT STANDARDS:");
     expect(brief).toContain("No em-dash (—) anywhere");
   });

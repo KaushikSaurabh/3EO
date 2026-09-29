@@ -51,6 +51,9 @@ jobs:
           # Sandbox until the pipe is proven end-to-end with free dummy data;
           # flip to live deliberately, not as a side effect of adding keys.
           DATAFORSEO_SANDBOX: "true"
+          # Public Supabase root CA (packages/db/supabase-ca.crt, checked
+          # into the repo - it's a public cert, no secret).
+          SUPABASE_CA_CERT_PATH: ${{ github.workspace }}/packages/db/supabase-ca.crt
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}

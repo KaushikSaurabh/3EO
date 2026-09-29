@@ -19,6 +19,8 @@ const TARGET_URLS: Record<string, string> = {
 	claude: "https://claude.ai",
 	perplexity: "https://www.perplexity.ai",
 	"google-ai-mode": "https://www.google.com/search?udm=50&aep=11&atvm=2",
+	copilot: "https://copilot.microsoft.com",
+	grok: "https://grok.com",
 };
 
 // Connecting over CDP attaches to whatever window the human already has open,
@@ -47,6 +49,10 @@ const CHROME_SELECTORS: Record<string, string> = {
 	// same caveat.
 	"google-ai-mode":
 		'#gb, #ogb, #appbar, #top_nav, header, [jsname="oEQ3x"], .qEn1od, [aria-label="Settings"], [aria-label="Settings for AI mode history"], [aria-label*="Google Account"]',
+	// Note: Copilot and Grok selectors are best-effort guesses not yet live-verified
+	// in a real browser session. They need verification before being fully trusted.
+	copilot: 'header, #b_header, .cib-serp-main, [aria-label="Account menu"], #side-pane',
+	grok: 'header, nav, [aria-label="Profile"], aside, .sidebar',
 };
 
 async function hideChrome(page: Page, model: string): Promise<void> {
@@ -94,6 +100,8 @@ const INPUT_SELECTORS: Record<string, string[]> = {
 	claude: ['div[contenteditable="true"]', "textarea", '[role="textbox"]'],
 	perplexity: ["textarea", 'div[contenteditable="true"]'],
 	"google-ai-mode": ["textarea", 'input[type="text"]'],
+	copilot: ['#searchbox', 'textarea', 'input[type="text"]'],
+	grok: ['textarea', 'div[contenteditable="true"]', 'input[type="text"]'],
 };
 
 async function findVisibleInput(page: Page, selectors: string[]) {
@@ -226,6 +234,11 @@ async function extractCitations(page: Page): Promise<Citation[]> {
 				!urlObj.hostname.includes("claude.ai") &&
 				!urlObj.hostname.includes("anthropic.com") &&
 				!urlObj.hostname.includes("perplexity.ai") &&
+				!urlObj.hostname.includes("microsoft.com") &&
+				!urlObj.hostname.includes("bing.com") &&
+				!urlObj.hostname.includes("grok.com") &&
+				!urlObj.hostname.includes("x.ai") &&
+				!urlObj.hostname.includes("x.com") &&
 				// Google has a self-link on every country TLD (google.co.in,
 				// google.de, ...), not just google.com.
 				!/(^|\.)google\.[a-z.]{2,}$/i.test(urlObj.hostname)
