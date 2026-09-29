@@ -101,4 +101,57 @@ describe("generatePersonaVariants", () => {
       expect.stringContaining("Do NOT include AI-writing tells")
     );
   });
+
+  it("should skip empty or purely whitespace outputs", async () => {
+    const mockLlmClient: LlmClient = {
+      draftWithLintGate: vi.fn().mockResolvedValue({
+        content: "   ",
+        attempts: 1,
+        lintPassed: true,
+        lintOutput: "",
+      }),
+    };
+    const results = await generatePersonaVariants(mockLlmClient, "prompt", ["A"]);
+    expect(results).toHaveLength(0);
+  });
+
+  it("should skip outputs that are overly long (>250 chars)", async () => {
+    const longString = "A".repeat(251);
+    const mockLlmClient: LlmClient = {
+      draftWithLintGate: vi.fn().mockResolvedValue({
+        content: longString,
+        attempts: 1,
+        lintPassed: true,
+        lintOutput: "",
+      }),
+    };
+    const results = await generatePersonaVariants(mockLlmClient, "prompt", ["A"]);
+    expect(results).toHaveLength(0);
+  });
+
+  it("should gracefully handle LLM client errors and continue to the next persona", async () => {
+    const mockLlmClient: LlmClient = {
+      draftWithLintGate: vi.fn().mockImplementation(async (prompt: string) => {
+        if (prompt.includes("Fail Persona")) {
+          throw new Error("LLM failure");
+        }
+        return { content: "Success variant", attempts: 1, lintPassed: true, lintOutput: "" };
+      }),
+    };
+
+    const results = await generatePersonaVariants(mockLlmClient, "prompt", ["Fail Persona", "Success Persona"]);
+    expect(results).toHaveLength(1);
+    expect(results[0].persona).toBe("Success Persona");
+    expect(results[0].variant).toBe("Success variant");
+  });
+
+  it("should return an empty array if the prompt is empty after sanitization", async () => {
+    const mockLlmClient: LlmClient = {
+      draftWithLintGate: vi.fn().mockResolvedValue({ content: "Valid variant", attempts: 1, lintPassed: true, lintOutput: "" }),
+    };
+    // Testing control characters and spaces
+    const results = await generatePersonaVariants(mockLlmClient, "   \n \t \x1B  ", ["A"]);
+    expect(results).toHaveLength(0);
+    expect(mockLlmClient.draftWithLintGate).not.toHaveBeenCalled();
+  });
 });
