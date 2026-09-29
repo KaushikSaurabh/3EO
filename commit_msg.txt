@@ -1,0 +1,13 @@
+feat(runner): implement drift alerts for AI citation metrics
+
+Extended the runner to compare new ai_citation_visibility and
+ai_citation_share_of_voice values against the previous period for the
+same tenant. If the swing exceeds the 20% absolute threshold (as configured),
+it triggers Slack and Telegram alerts via the existing notification system.
+Added a robust unit test suite to verify the logic and safe cleanup.
+
+Deleted leftover test-debug.ts scratch file at repo root.
+Ensured drift-alerts.unit.test.ts beforeEach uses the FK-safe delete
+order (metrics, then findings/artifacts/tenant_task_schedules/
+job_run_steps/runs/tenant_properties/usage_ledger, then tenants, then tasks)
+rather than relying on CASCADE.
