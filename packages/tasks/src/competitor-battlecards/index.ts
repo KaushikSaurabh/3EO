@@ -7,6 +7,7 @@ export interface CompetitorBattlecardsInput {
   brandNames: string[];
   competitorDomains: string[];
   competitorNames: string[];
+  siteDomain: string;
 }
 
 interface CompetitorData {
@@ -66,7 +67,7 @@ export const competitorBattlecardsTask: TaskModule = {
           .select(["value"])
           .where("tenant_id", "=", ctx.tenantId)
           .where("metric_key", "=", "ai_citation_share_of_voice")
-          .where(sql`dimensions->>'domain'`, "=", "brand") // Assumes brand is stored this way, or we could just skip brand SOV if not easily identifiable
+          .where(sql`dimensions->>'domain'`, "=", input.siteDomain)
           .where("period_date", ">=", thirtyDaysAgo!)
           .orderBy("period_date", "desc")
           .limit(1)

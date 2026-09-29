@@ -15,7 +15,8 @@ describe("competitor-battlecards", () => {
         runId: "run-1",
         brandNames: ["Acme"],
         competitorDomains: [],
-        competitorNames: []
+        competitorNames: [],
+        siteDomain: "acme.com"
       });
 
       expect(logger.info).toHaveBeenCalledWith("competitor-battlecards: no competitor domains configured, skipping");
@@ -48,7 +49,8 @@ describe("competitor-battlecards", () => {
         runId: "run-1",
         brandNames: ["Acme"],
         competitorDomains: ["comp1.com", "comp2.com"],
-        competitorNames: ["Comp 1", "Comp 2"]
+        competitorNames: ["Comp 1", "Comp 2"],
+        siteDomain: "acme.com"
       });
 
       expect(logger.info).toHaveBeenCalledWith("competitor-battlecards: gathered competitors", { count: 2 });

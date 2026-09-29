@@ -532,8 +532,10 @@ export function createDefaultRegistry(): TaskRegistry {
         const brandNames = await requireBrandNames(trx, tenantId);
         const competitorDomains = await requireCompetitorDomains(trx, tenantId);
         const competitorNames = await requireCompetitorNames(trx, tenantId);
+        const baseUrl = await requireBaseUrl(trx, tenantId, "competitor-battlecards");
+        const siteDomain = new URL(baseUrl).hostname;
 
-        return { brandNames, competitorDomains, competitorNames, runId };
+        return { brandNames, competitorDomains, competitorNames, siteDomain, runId };
       },
     },
   };
