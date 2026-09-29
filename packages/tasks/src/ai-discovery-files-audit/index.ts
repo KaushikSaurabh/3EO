@@ -1,4 +1,5 @@
 import type { StepContext, TaskModule } from "../types.js";
+import { fetchWithSsrfValidation, RateLimiter } from "@3eo/integrations";
 
 export interface AiDiscoveryFilesAuditInput {
   baseUrl: string;
@@ -41,11 +42,21 @@ export const aiDiscoveryFilesAuditTask: TaskModule = {
         const baseUrl = input.baseUrl.endsWith("/") ? input.baseUrl.slice(0, -1) : input.baseUrl;
         const results: FileCheckResult[] = [];
 
+        const limiter = new RateLimiter(1, 1);
+        const expectedOrigin = new URL(baseUrl).origin;
+
         for (const path of AI_DISCOVERY_FILES) {
           const url = `${baseUrl}${path}`;
           try {
-            const res = await fetch(url);
-            if (!res.ok) {
+            const { response: res } = await fetchWithSsrfValidation(
+              url,
+              expectedOrigin,
+              "3eoBot/1.0 (+https://3eo.app)",
+              limiter,
+              globalThis.fetch
+            );
+
+            if (!res || !res.ok) {
               results.push({ path, url, status: "missing" });
             } else {
               if (path.endsWith(".json")) {
@@ -57,8 +68,9 @@ export const aiDiscoveryFilesAuditTask: TaskModule = {
                   results.push({ path, url, status: "malformed_json" });
                 }
               } else if (path === "/llms.txt" || path === "/llms-full.txt") {
+                const contentType = res.headers.get("content-type") || "";
                 const text = await res.text();
-                if (text.trim().length < 50) {
+                if (contentType.includes("text/html") || text.trim().length < 50) {
                   results.push({ path, url, status: "empty_or_implausible" });
                 } else {
                   results.push({ path, url, status: "present" });

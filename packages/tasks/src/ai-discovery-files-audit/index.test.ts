@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { aiDiscoveryFilesAuditTask, AI_DISCOVERY_FILES } from "./index.js";
 import type { StepContext } from "../types.js";
+import * as integrations from "@3eo/integrations";
 
 const mockLogger = {
   info: vi.fn(),
@@ -21,22 +22,23 @@ const mockCtx = {
 } as unknown as StepContext;
 
 describe("aiDiscoveryFilesAuditTask", () => {
+  let mockFetchWithSsrfValidation: any;
+
   beforeEach(() => {
     vi.clearAllMocks();
     global.fetch = vi.fn();
+    mockFetchWithSsrfValidation = vi.spyOn(integrations, 'fetchWithSsrfValidation');
   });
 
   const fetchStep = aiDiscoveryFilesAuditTask.steps[0]!;
   const writeStep = aiDiscoveryFilesAuditTask.steps[1]!;
 
   it("fetch step: handles all present and valid files", async () => {
-    const mockFetch = vi.mocked(global.fetch);
-    mockFetch.mockImplementation(async (url) => {
-      const urlStr = url.toString();
-      if (urlStr.endsWith(".json")) {
-        return new Response('{"valid": true}', { status: 200 });
+    mockFetchWithSsrfValidation.mockImplementation(async (url: string) => {
+      if (url.endsWith(".json")) {
+        return { response: new Response('{"valid": true}', { status: 200 }) };
       }
-      return new Response("this is a long enough content string to pass the sanity check for llms.txt files", { status: 200 });
+      return { response: new Response("this is a long enough content string to pass the sanity check for llms.txt files", { status: 200 }) };
     });
 
     const result = await fetchStep.run(mockCtx, {
@@ -49,20 +51,28 @@ describe("aiDiscoveryFilesAuditTask", () => {
   });
 
   it("fetch step: normalizes trailing slash", async () => {
-    const mockFetch = vi.mocked(global.fetch);
-    mockFetch.mockResolvedValue(new Response("this is a long enough content string to pass the sanity check for llms.txt files", { status: 200 }));
+    mockFetchWithSsrfValidation.mockResolvedValue({
+      response: new Response("this is a long enough content string to pass the sanity check for llms.txt files", { status: 200 })
+    });
 
     await fetchStep.run(mockCtx, {
       baseUrl: "https://example.com/",
       runId: "run-1",
     });
 
-    expect(mockFetch).toHaveBeenCalledWith("https://example.com/llms.txt");
+    expect(mockFetchWithSsrfValidation).toHaveBeenCalledWith(
+      "https://example.com/llms.txt",
+      expect.any(String),
+      expect.any(String),
+      expect.any(Object),
+      expect.any(Function)
+    );
   });
 
   it("fetch step: handles missing files", async () => {
-    const mockFetch = vi.mocked(global.fetch);
-    mockFetch.mockResolvedValue(new Response("not found", { status: 404 }));
+    mockFetchWithSsrfValidation.mockResolvedValue({
+      response: new Response("not found", { status: 404 })
+    });
 
     const result = await fetchStep.run(mockCtx, {
       baseUrl: "https://example.com",
@@ -74,16 +84,41 @@ describe("aiDiscoveryFilesAuditTask", () => {
   });
 
   it("fetch step: handles empty or implausible llms.txt", async () => {
-    const mockFetch = vi.mocked(global.fetch);
-    mockFetch.mockImplementation(async (url) => {
-      const urlStr = url.toString();
-      if (urlStr.endsWith("/llms.txt") || urlStr.endsWith("/llms-full.txt")) {
-        return new Response("too short", { status: 200 }); // length 9 < 50
+    mockFetchWithSsrfValidation.mockImplementation(async (url: string) => {
+      if (url.endsWith("/llms.txt") || url.endsWith("/llms-full.txt")) {
+        return { response: new Response("too short", { status: 200 }) }; // length 9 < 50
       }
-      if (urlStr.endsWith(".json")) {
-        return new Response('{"valid": true}', { status: 200 });
+      if (url.endsWith(".json")) {
+        return { response: new Response('{"valid": true}', { status: 200 }) };
       }
-      return new Response("this is a sufficiently long string so that it will pass any checks that look for minimum character length content and not be marked implausible", { status: 200 });
+      return { response: new Response("this is a sufficiently long string so that it will pass any checks that look for minimum character length content and not be marked implausible", { status: 200 }) };
+    });
+
+    const result = await fetchStep.run(mockCtx, {
+      baseUrl: "https://example.com",
+      runId: "run-1",
+    });
+
+    const llmsFiles = result.results.filter((r: any) => r.path === "/llms.txt" || r.path === "/llms-full.txt");
+    expect(llmsFiles).toHaveLength(2);
+    expect(llmsFiles.every((r: any) => r.status === "empty_or_implausible")).toBe(true);
+  });
+
+  it("fetch step: handles html content-type as implausible for llms.txt", async () => {
+    mockFetchWithSsrfValidation.mockImplementation(async (url: string) => {
+      if (url.endsWith("/llms.txt") || url.endsWith("/llms-full.txt")) {
+        // Return a long string but with text/html content-type (simulating a soft 404/redirect)
+        return {
+          response: new Response("this is a sufficiently long string so that it would otherwise pass length checks but it is html", {
+            status: 200,
+            headers: { "content-type": "text/html; charset=utf-8" }
+          })
+        };
+      }
+      if (url.endsWith(".json")) {
+        return { response: new Response('{"valid": true}', { status: 200 }) };
+      }
+      return { response: new Response("this is a sufficiently long string", { status: 200 }) };
     });
 
     const result = await fetchStep.run(mockCtx, {
@@ -97,13 +132,11 @@ describe("aiDiscoveryFilesAuditTask", () => {
   });
 
   it("fetch step: handles malformed json", async () => {
-    const mockFetch = vi.mocked(global.fetch);
-    mockFetch.mockImplementation(async (url) => {
-      const urlStr = url.toString();
-      if (urlStr.endsWith(".json")) {
-        return new Response("not json", { status: 200 });
+    mockFetchWithSsrfValidation.mockImplementation(async (url: string) => {
+      if (url.endsWith(".json")) {
+        return { response: new Response("not json", { status: 200 }) };
       }
-      return new Response("this is a long enough content string to pass the sanity check for llms.txt files", { status: 200 });
+      return { response: new Response("this is a long enough content string to pass the sanity check for llms.txt files", { status: 200 }) };
     });
 
     const result = await fetchStep.run(mockCtx, {
@@ -119,8 +152,7 @@ describe("aiDiscoveryFilesAuditTask", () => {
   });
 
   it("fetch step: handles fetch failure", async () => {
-    const mockFetch = vi.mocked(global.fetch);
-    mockFetch.mockRejectedValue(new Error("network error"));
+    mockFetchWithSsrfValidation.mockRejectedValue(new Error("network error"));
 
     const result = await fetchStep.run(mockCtx, {
       baseUrl: "https://example.com",
