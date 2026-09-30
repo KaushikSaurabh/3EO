@@ -2,6 +2,7 @@ import type { StepContext, TaskModule } from "../types.js";
 import { sql } from "kysely";
 import { toFindingsRows, toVisibilityMetrics, findContentGaps, analyzeWebQueries, selectRepresentativePrompts, findDiscoveredCompetitors, type FullPromptRun } from "./helpers.js";
 import { analyzeQueryFanOut } from "./query-fan-out.js";
+import { generatePersonaVariants } from "./persona-fanout.js";
 
 export interface AiCitationTrackingStepInput {
   platforms: string[];
@@ -299,6 +300,27 @@ export const aiCitationTrackingTask: TaskModule = {
             entity_url: "query-fan-out",
             detail: fanOutAnalysis
           });
+        }
+
+        // Persona fan-out: bounded to the same representative prompts already
+        // selected above, not every prompt - keeps LLM cost proportional to
+        // what selectRepresentativePrompts already decided is worth surfacing.
+        if (ctx.clients.llm) {
+          for (const rp of representativePrompts) {
+            try {
+              const variants = await generatePersonaVariants(ctx.clients.llm, rp.promptId);
+              if (variants.length > 0) {
+                extraFindings.push({
+                  finding_type: "ai_citation_persona_variants",
+                  severity: "info",
+                  entity_url: rp.promptId,
+                  detail: { promptId: rp.promptId, variants }
+                });
+              }
+            } catch (err) {
+              ctx.logger.warn("ai-citation-tracking: persona fan-out failed", { err: String(err), promptId: rp.promptId });
+            }
+          }
         }
 
         if (extraFindings.length > 0) {
