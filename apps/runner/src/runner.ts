@@ -197,7 +197,23 @@ export async function runTick(options: RunTickOptions): Promise<RunTickResult> {
               tenantId: schedule.tenant_id,
               db: trx,
               logger,
-              usage,
+              usage: {
+                record: async (source, costUsd) => {
+                  if (costUsd > 0) {
+                    await trx
+                      .insertInto("usage_ledger")
+                      .values({
+                        tenant_id: schedule.tenant_id,
+                        source,
+                        cost_usd: costUsd.toString(),
+                      })
+                      .execute();
+                  }
+                  if (usage && usage !== defaultUsageRecorder) {
+                    await usage.record(source, costUsd);
+                  }
+                },
+              },
               clients,
             };
             return step.run(stepCtx, currentInput);
