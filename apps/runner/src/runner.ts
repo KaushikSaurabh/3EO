@@ -117,21 +117,23 @@ export async function runTick(options: RunTickOptions): Promise<RunTickResult> {
 
       const logicalPeriod = formatLogicalPeriod(schedule.cadence, schedule.next_run_at);
 
-      // Prepare initial step input
-      let currentInput = await withTenant(db, schedule.tenant_id, async (trx) => {
-        return entry.prepareInput(trx, schedule.tenant_id, run.id);
-      });
-
+      let currentInput: unknown;
       let taskFailed = false;
       let taskError: Error | null = null;
 
-      for (const step of entry.module.steps) {
-        const idempotencyKey = deriveIdempotencyKey({
-          tenantId: schedule.tenant_id,
-          taskId: schedule.task_id,
-          logicalPeriod,
-          stepName: step.name,
+      try {
+        // Prepare initial step input
+        currentInput = await withTenant(db, schedule.tenant_id, async (trx) => {
+          return entry.prepareInput(trx, schedule.tenant_id, run.id);
         });
+
+        for (const step of entry.module.steps) {
+          const idempotencyKey = deriveIdempotencyKey({
+            tenantId: schedule.tenant_id,
+            taskId: schedule.task_id,
+            logicalPeriod,
+            stepName: step.name,
+          });
 
         // Check/Insert job_run_steps using withTenant
         const stepRecord = await withTenant(db, schedule.tenant_id, async (trx) => {
@@ -233,6 +235,11 @@ export async function runTick(options: RunTickOptions): Promise<RunTickResult> {
 
           break; // Stop running further steps for this task
         }
+      }
+      } catch (err: unknown) {
+        const errMsg = err instanceof Error ? err.message : String(err);
+        taskFailed = true;
+        taskError = err instanceof Error ? err : new Error(errMsg);
       }
 
       if (taskFailed) {
