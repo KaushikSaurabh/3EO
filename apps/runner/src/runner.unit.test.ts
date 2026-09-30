@@ -246,10 +246,16 @@ describe("runTick unit / workflow tests", () => {
     vi.unstubAllGlobals();
   });
 
-  it("propagates unhandled errors outside per-step catch and ensures lock is released", async () => {
-    const tenant = await testDb.db
+  it("catches prepareInput exceptions, marks run failed, isolates failure, and alerts", async () => {
+    const tenantA = await testDb.db
       .insertInto("tenants")
-      .values({ name: "Fatal Error Tenant" })
+      .values({ name: "Failing PrepareInput Tenant A" })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    const tenantB = await testDb.db
+      .insertInto("tenants")
+      .values({ name: "Succeeding PrepareInput Tenant B" })
       .returningAll()
       .executeTakeFirstOrThrow();
 
@@ -260,11 +266,24 @@ describe("runTick unit / workflow tests", () => {
       .execute();
 
     const pastDate = new Date("2026-09-01T00:00:00Z");
-    await withTenant(testDb.db, tenant.id, (trx) =>
+
+    await withTenant(testDb.db, tenantA.id, (trx) =>
       trx
         .insertInto("tenant_task_schedules")
         .values({
-          tenant_id: tenant.id,
+          tenant_id: tenantA.id,
+          task_id: "fatal-task",
+          cadence: "daily",
+          next_run_at: pastDate,
+        })
+        .execute()
+    );
+
+    await withTenant(testDb.db, tenantB.id, (trx) =>
+      trx
+        .insertInto("tenant_task_schedules")
+        .values({
+          tenant_id: tenantB.id,
           task_id: "fatal-task",
           cadence: "daily",
           next_run_at: pastDate,
@@ -274,49 +293,70 @@ describe("runTick unit / workflow tests", () => {
 
     const testModule: TaskModule = {
       taskId: "fatal-task",
-      steps: [{ name: "step1", run: vi.fn() }],
+      steps: [{ name: "step1", run: vi.fn().mockResolvedValue({ ok: true }) }],
     };
 
-    const fatalError = new Error("DB Connection Lost / prepareInput Fatal Crash");
+    const fatalError = new Error("Tenant A missing base_url");
 
-    // We make prepareInput throw synchronously or asynchronously to simulate
-    // a fatal failure outside the per-step try/catch boundary
     const registry: TaskRegistry = {
       "fatal-task": {
         module: testModule,
-        prepareInput: async () => {
-          throw fatalError;
+        prepareInput: async (_trx, tenantId) => {
+          if (tenantId === tenantA.id) {
+            throw fatalError;
+          }
+          return { ok: true };
         },
       },
     };
 
-    const runTickPromise = runTick({
-      db: testDb.db,
-      registry,
-      now: new Date("2026-09-02T12:00:00Z"),
-    });
+    const fetchSpy = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal("fetch", fetchSpy);
 
-    await expect(runTickPromise).rejects.toThrow(fatalError);
-
-    // We also want to verify the lock is released.
-    // Since prepareInput throws, the finally block in runTick should have run.
-
-    const registrySuccess: TaskRegistry = {
-      "fatal-task": {
-        module: testModule,
-        prepareInput: async () => ({ ok: true }),
-      },
-    };
-
-    // Re-run it with successful prepareInput to see if it processes
     const res = await runTick({
       db: testDb.db,
-      registry: registrySuccess,
+      registry,
+      config: {
+        slackWebhookUrl: "https://slack.example.com/webhook",
+        telegramBotToken: "bot123",
+        telegramChatId: "chat123",
+      },
       now: new Date("2026-09-02T12:00:00Z"),
     });
 
-    expect(res.processedCount).toBe(1);
+    // The tick completes normally rather than rejecting
+    expect(res.processedCount).toBe(2);
+    expect(res.failedCount).toBe(1);
     expect(res.succeededCount).toBe(1);
+
+    // Tenant A's run is marked failed
+    const runsA = await withTenant(testDb.db, tenantA.id, (trx) =>
+      trx.selectFrom("runs").selectAll().where("tenant_id", "=", tenantA.id).execute()
+    );
+    expect(runsA).toHaveLength(1);
+    expect(runsA[0].status).toBe("failed");
+    expect(runsA[0].finished_at).not.toBeNull();
+
+    // Tenant B's run is marked succeeded
+    const runsB = await withTenant(testDb.db, tenantB.id, (trx) =>
+      trx.selectFrom("runs").selectAll().where("tenant_id", "=", tenantB.id).execute()
+    );
+    expect(runsB).toHaveLength(1);
+    expect(runsB[0].status).toBe("succeeded");
+    expect(runsB[0].finished_at).not.toBeNull();
+
+    // Slack and Telegram notifications were correctly fired for Tenant A
+    expect(fetchSpy).toHaveBeenCalledWith("https://slack.example.com/webhook", expect.objectContaining({
+      method: "POST",
+      body: expect.stringContaining(`Task fatal-task failed for tenant ${tenantA.id}: Tenant A missing base_url`)
+    }));
+
+    expect(fetchSpy).toHaveBeenCalledWith("https://api.telegram.org/botbot123/sendMessage", expect.objectContaining({
+      method: "POST",
+      body: expect.stringContaining(`Task fatal-task failed for tenant ${tenantA.id}: Tenant A missing base_url`)
+    }));
+
+    vi.unstubAllGlobals();
   });
 
 });

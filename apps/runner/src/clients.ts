@@ -145,16 +145,16 @@ export function buildClients(env = process.env, logger?: Logger): StepContext["c
 
   // 5. DataForSEO (login + password, Basic auth) - Tier C only, so missing
   // is expected and quiet until a tenant schedules a task that needs it.
-  // DATAFORSEO_SANDBOX=true points at DataForSEO's real sandbox host
-  // (same creds, same response shape, free, dummy data) instead of the
-  // live API - for exercising the client against a real endpoint before
-  // spending real credits.
+  // Fail-safe default: sandbox unless DATAFORSEO_SANDBOX is explicitly
+  // "false". The inverse (only "true" means sandbox) was a real-money
+  // footgun - an empty string, a typo ("TRUE"/"1"/"yes"), or the var simply
+  // not being set all fell through to the live, billed API by default.
   const dataforseoLogin = env.DATAFORSEO_LOGIN;
   const dataforseoPassword = env.DATAFORSEO_PASSWORD;
   if (dataforseoLogin && dataforseoPassword) {
-    const baseUrl = env.DATAFORSEO_SANDBOX === "true"
-      ? "https://sandbox.dataforseo.com/v3"
-      : undefined; // undefined -> createDataforseoClient's own live default
+    const baseUrl = env.DATAFORSEO_SANDBOX === "false"
+      ? undefined // explicit opt-out -> createDataforseoClient's own live default
+      : "https://sandbox.dataforseo.com/v3";
     clients.dataforseo = baseUrl
       ? createDataforseoClient(dataforseoLogin, dataforseoPassword, undefined, undefined, baseUrl)
       : createDataforseoClient(dataforseoLogin, dataforseoPassword);

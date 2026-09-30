@@ -259,6 +259,94 @@ describe("Status app integration tests", () => {
     }
   });
 
+  it("rejects the approve route without the correct x-status-secret header when STATUS_APPROVE_SECRET is set", async () => {
+    const tenant = await testDb.db
+      .insertInto("tenants")
+      .values({ name: "Secret Gate Test Tenant" })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    const run = await withTenant(testDb.db, tenant.id, (trx) =>
+      trx
+        .insertInto("runs")
+        .values({ tenant_id: tenant.id, cadence: "monthly", trigger_source: "cron", status: "succeeded" })
+        .returningAll()
+        .executeTakeFirstOrThrow(),
+    );
+
+    const artifact = await withTenant(testDb.db, tenant.id, (trx) =>
+      trx
+        .insertInto("artifacts")
+        .values({
+          tenant_id: tenant.id,
+          run_id: run.id,
+          kind: "test_report",
+          period_start: "2026-09-01",
+          period_end: "2026-09-30",
+          storage_ref: "inline",
+          status: "pending_review",
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow(),
+    );
+
+    const previousSecret = process.env.STATUS_APPROVE_SECRET;
+    process.env.STATUS_APPROVE_SECRET = "test-shared-secret";
+    try {
+      const server = createStatusServer(testDb.db);
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      const address = server.address();
+      const port = typeof address === "object" && address !== null ? address.port : 0;
+      const baseUrl = `http://127.0.0.1:${port}`;
+
+      try {
+        // No header at all -> 401, and the artifact must NOT be approved
+        const noHeaderRes = await fetch(`${baseUrl}/artifacts/${artifact.id}/approve`, {
+          method: "POST",
+          redirect: "manual",
+        });
+        expect(noHeaderRes.status).toBe(401);
+
+        // Wrong header value -> also 401
+        const wrongHeaderRes = await fetch(`${baseUrl}/artifacts/${artifact.id}/approve`, {
+          method: "POST",
+          redirect: "manual",
+          headers: { "x-status-secret": "not-the-right-secret" },
+        });
+        expect(wrongHeaderRes.status).toBe(401);
+
+        const stillPending = await withTenant(testDb.db, tenant.id, (trx) =>
+          trx.selectFrom("artifacts").where("id", "=", artifact.id).selectAll().executeTakeFirstOrThrow(),
+        );
+        expect(stillPending.status).toBe("pending_review");
+
+        // Correct header -> succeeds exactly like the unsecured case
+        const correctHeaderRes = await fetch(`${baseUrl}/artifacts/${artifact.id}/approve`, {
+          method: "POST",
+          redirect: "manual",
+          headers: { "x-status-secret": "test-shared-secret" },
+        });
+        expect(correctHeaderRes.status).toBe(302);
+
+        const nowApproved = await withTenant(testDb.db, tenant.id, (trx) =>
+          trx.selectFrom("artifacts").where("id", "=", artifact.id).selectAll().executeTakeFirstOrThrow(),
+        );
+        expect(nowApproved.status).toBe("approved");
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+      }
+    } finally {
+      // process.env coerces undefined to the STRING "undefined" (truthy) on
+      // direct assignment - delete when it was unset, or the auth gate
+      // leaks into every test that runs after this one in the same file.
+      if (previousSecret === undefined) {
+        delete process.env.STATUS_APPROVE_SECRET;
+      } else {
+        process.env.STATUS_APPROVE_SECRET = previousSecret;
+      }
+    }
+  });
+
   it("filters by tenant_id and renders summary strip", async () => {
     const tenant1 = await testDb.db
       .insertInto("tenants")

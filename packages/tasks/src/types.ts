@@ -184,7 +184,12 @@ export interface BacklinkItem {
 
 export interface KeywordVolume {
   keyword: string;
-  searchVolume: number;
+  // DataForSEO legitimately returns null for low-traffic/long-tail keywords
+  // with no volume data - not an edge case, a common one. Was typed as a
+  // bare `number` (a lie about what the mapping layer actually returns),
+  // which let `String(kv.searchVolume)` write the literal "null" into
+  // metrics.value NUMERIC(20,6) and fail the whole batch insert.
+  searchVolume: number | null;
   competition: string;
   cpc: number;
 }
