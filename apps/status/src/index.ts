@@ -14,9 +14,20 @@ const DATABASE_URL =
   process.env.SUPABASE_DATABASE_URL ||
   "postgres://app_user:app_user@localhost:5432/threeeo";
 const PORT = parseInt(process.env.PORT || "8080", 10);
-const HOST = "0.0.0.0"; // Bound to 0.0.0.0 for LAN availability during local testing.
+// Default localhost-only, matching BUILD_PLAN.md's posture ("apps/status
+// stays internal-only permanently" - SSH tunnel/VPN, not a public bind).
+// STATUS_HOST is the explicit, deliberate opt-in for anyone who really does
+// need LAN/container-network access.
+const HOST = process.env.STATUS_HOST || "127.0.0.1";
 
 export function createStatusServer(db: ReturnType<typeof createDb>) {
+  // Shared-secret gate on the one mutating route (POST .../approve) - defense
+  // in depth for a deployment that does set STATUS_HOST wider than localhost.
+  // Read per-server-creation (not module load) so it reflects the env at the
+  // time the caller actually stood the server up. Left unset, the route
+  // stays open (matches this app's pre-existing local/tunnel-only trust
+  // model and the existing integration tests).
+  const approveSecret = process.env.STATUS_APPROVE_SECRET;
   return http.createServer(async (req, res) => {
     const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
 
@@ -25,6 +36,11 @@ export function createStatusServer(db: ReturnType<typeof createDb>) {
     // the path avoids needing a body parser (raw node:http has none).
     const artifactMatch = url.pathname.match(/^\/artifacts\/([0-9a-fA-F-]{36})\/approve$/);
     if (req.method === "POST" && artifactMatch) {
+      if (approveSecret && req.headers["x-status-secret"] !== approveSecret) {
+        res.writeHead(401, { "Content-Type": "text/plain" });
+        res.end("Unauthorized");
+        return;
+      }
       const artifactId = artifactMatch[1]!;
       try {
         // artifacts has a real per-tenant RLS policy (unlike tenants/tasks,
