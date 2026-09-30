@@ -6,18 +6,13 @@ describe("toMetricsRows", () => {
   it("produces correctly formatted metric rows", () => {
     const data = [
       { keyword: "seo tools", rankAbsolute: 5 },
-      { keyword: "marketing strategy", rankAbsolute: "not_ranked" as const },
     ];
     const out = toMetricsRows(data, { tenantId: "t1", taskId: "rank-tracking", runId: "r1" });
     
-    expect(out).toHaveLength(2);
+    expect(out).toHaveLength(1);
     expect(out[0]!.metric_key).toBe("serp_rank_position");
     expect(out[0]!.value).toBe("5");
     expect(out[0]!.dimensions).toEqual(JSON.stringify({ keyword: "seo tools" }));
-    
-    expect(out[1]!.metric_key).toBe("serp_rank_position");
-    expect(out[1]!.value).toBe("not_ranked");
-    expect(out[1]!.dimensions).toEqual(JSON.stringify({ keyword: "marketing strategy" }));
   });
 });
 
@@ -45,8 +40,12 @@ describe("rankTrackingTask.steps[0]", () => {
       }),
     });
     
+    const valuesFindings = vi.fn().mockReturnValue({
+      execute: vi.fn().mockResolvedValue(undefined),
+    });
     const insertInto = vi.fn((table: string) => {
       if (table === "metrics") return { values: valuesMetrics };
+      if (table === "findings") return { values: valuesFindings };
       throw new Error(`Unexpected table: ${table}`);
     });
     
@@ -62,7 +61,7 @@ describe("rankTrackingTask.steps[0]", () => {
       clients: { dataforseo: { postSerpTask, isSerpTaskReady, getSerpResult } as any },
     };
 
-    return { ctx, postSerpTask, isSerpTaskReady, getSerpResult, insertInto, recordUsage, logger, valuesMetrics };
+    return { ctx, postSerpTask, isSerpTaskReady, getSerpResult, insertInto, recordUsage, logger, valuesMetrics, valuesFindings };
   };
 
   it("happy path: finds ranked domain and writes metric", async () => {
@@ -98,8 +97,8 @@ describe("rankTrackingTask.steps[0]", () => {
     expect(insertedRows[0].value).toBe("2");
   });
 
-  it("not-ranked path: returns domains but no match, writes 'not_ranked'", async () => {
-    const { ctx, isSerpTaskReady, getSerpResult, valuesMetrics } = setupMocks();
+  it("not-ranked path: returns domains but no match, writes finding instead of metric", async () => {
+    const { ctx, isSerpTaskReady, getSerpResult, valuesFindings, insertInto } = setupMocks();
     
     isSerpTaskReady.mockResolvedValueOnce({ data: true, costUsd: 0.01 });
 
@@ -119,9 +118,11 @@ describe("rankTrackingTask.steps[0]", () => {
     await vi.runAllTimersAsync();
     const result = await promise;
 
-    expect(result).toEqual({ metricsWritten: 1, costUsd: 0.16 });
-    const insertedRows = valuesMetrics.mock.calls[0][0];
-    expect(insertedRows[0].value).toBe("not_ranked");
+    expect(result).toEqual({ metricsWritten: 0, costUsd: 0.16 });
+    expect(insertInto).toHaveBeenCalledWith("findings");
+    const findingRows = valuesFindings.mock.calls[0][0];
+    expect(findingRows[0].finding_type).toBe("keyword_not_ranked");
+    expect(findingRows[0].detail).toBe(JSON.stringify({ keyword: "seo" }));
   });
 
   it("timeout path: task never ready, skips keyword and logs warning", async () => {

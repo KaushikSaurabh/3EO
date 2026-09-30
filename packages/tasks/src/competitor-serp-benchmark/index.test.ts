@@ -26,8 +26,12 @@ describe("competitorSerpBenchmarkTask.steps[0]", () => {
       }),
     });
 
+    const valuesFindings = vi.fn().mockReturnValue({
+      execute: vi.fn().mockResolvedValue(undefined),
+    });
     const insertInto = vi.fn((table: string) => {
       if (table === "metrics") return { values: valuesMetrics };
+      if (table === "findings") return { values: valuesFindings };
       throw new Error(`Unexpected table: ${table}`);
     });
 
@@ -43,11 +47,11 @@ describe("competitorSerpBenchmarkTask.steps[0]", () => {
       clients: { dataforseo: { postSerpTask, isSerpTaskReady, getSerpResult } as any },
     };
 
-    return { ctx, postSerpTask, isSerpTaskReady, getSerpResult, insertInto, recordUsage, logger, valuesMetrics };
+    return { ctx, postSerpTask, isSerpTaskReady, getSerpResult, insertInto, recordUsage, logger, valuesMetrics, valuesFindings };
   };
 
   it("happy path: ranks own and competitor domains correctly and computes share of voice", async () => {
-    const { ctx, isSerpTaskReady, getSerpResult, insertInto, recordUsage, valuesMetrics } = setupMocks();
+    const { ctx, isSerpTaskReady, getSerpResult, insertInto, recordUsage, valuesMetrics, valuesFindings } = setupMocks();
 
     isSerpTaskReady
       .mockResolvedValueOnce({ data: false, costUsd: 0.01 })
@@ -82,14 +86,14 @@ describe("competitorSerpBenchmarkTask.steps[0]", () => {
     // serp_rank_position rows: 1 keyword * 3 domains = 3 rows
     // serp_share_of_voice rows: 3 domains = 3 rows
     // Total: 6 rows
-    expect(result).toEqual({ metricsWritten: 6, costUsd: 0.17 });
+    expect(result).toEqual({ metricsWritten: 5, costUsd: 0.17 });
 
     // Grab the actual inserted rows argument
     const insertedRows = valuesMetrics.mock.calls[0][0];
 
     // serp_rank_position checks
     const rankRows = insertedRows.filter((r: any) => r.metric_key === "serp_rank_position");
-    expect(rankRows).toHaveLength(3);
+    expect(rankRows).toHaveLength(2);
 
     const mysiteRank = rankRows.find((r: any) => JSON.parse(r.dimensions).domain === "mysite.com");
     expect(mysiteRank.value).toBe("2");
@@ -99,8 +103,11 @@ describe("competitorSerpBenchmarkTask.steps[0]", () => {
     expect(comp1Rank.value).toBe("3");
     expect(JSON.parse(comp1Rank.dimensions).isOwnSite).toBe(false);
 
-    const comp2Rank = rankRows.find((r: any) => JSON.parse(r.dimensions).domain === "comp2.com");
-    expect(comp2Rank.value).toBe("not_ranked");
+    expect(insertInto).toHaveBeenCalledWith("findings");
+    const findingRows = valuesFindings.mock.calls[0][0];
+    expect(findingRows).toHaveLength(1);
+    expect(findingRows[0].finding_type).toBe("keyword_not_ranked");
+    expect(findingRows[0].detail).toBe(JSON.stringify({ keyword: "seo", domain: "comp2.com" }));
 
     // serp_share_of_voice checks
     const sovRows = insertedRows.filter((r: any) => r.metric_key === "serp_share_of_voice");
@@ -119,8 +126,8 @@ describe("competitorSerpBenchmarkTask.steps[0]", () => {
     expect(comp2Sov.value).toBe("0");
   });
 
-  it("not-ranked path: returns domains but no match, writes 'not_ranked' and 0 share of voice", async () => {
-    const { ctx, isSerpTaskReady, getSerpResult, valuesMetrics } = setupMocks();
+  it("not-ranked path: returns domains but no match, writes finding and 0 share of voice", async () => {
+    const { ctx, isSerpTaskReady, getSerpResult, valuesMetrics, valuesFindings, insertInto } = setupMocks();
 
     isSerpTaskReady.mockResolvedValueOnce({ data: true, costUsd: 0.01 });
 
@@ -141,18 +148,21 @@ describe("competitorSerpBenchmarkTask.steps[0]", () => {
     await vi.runAllTimersAsync();
     const result = await promise;
 
-    // 1 kw * 2 domains + 2 domains = 4 rows
-    expect(result).toEqual({ metricsWritten: 4, costUsd: 0.16 });
+    expect(result).toEqual({ metricsWritten: 2, costUsd: 0.16 });
     const insertedRows = valuesMetrics.mock.calls[0][0];
 
     for (const row of insertedRows) {
-      if (row.metric_key === "serp_rank_position") {
-        expect(row.value).toBe("not_ranked");
-      }
+      expect(row.metric_key).not.toBe("serp_rank_position");
       if (row.metric_key === "serp_share_of_voice") {
         expect(row.value).toBe("0");
       }
     }
+
+    expect(insertInto).toHaveBeenCalledWith("findings");
+    const findingRows = valuesFindings.mock.calls[0][0];
+    expect(findingRows).toHaveLength(2);
+    expect(findingRows[0].finding_type).toBe("keyword_not_ranked");
+    expect(findingRows[1].finding_type).toBe("keyword_not_ranked");
   });
 
   it("timeout path: task never ready, skips keyword and logs warning", async () => {
@@ -224,7 +234,7 @@ describe("competitorSerpBenchmarkTask.steps[0]", () => {
     // keyword 1 costs: 0.05 + 0.01 + 0.1 = 0.16
     // keyword 2 costs: 0.05 + 0.01 + 0.1 = 0.16
     // total: 0.32
-    expect(result.metricsWritten).toBe(6); // 2 kw * 2 domains + 2 sov rows
+    expect(result.metricsWritten).toBe(5); // task-1 has mysite and comp1 (2 ranks), task-2 has comp1 (1 rank). total 3 ranks + 2 sov rows
     expect(result.costUsd).toBeCloseTo(0.32);
 
     const insertedRows = valuesMetrics.mock.calls[0][0];

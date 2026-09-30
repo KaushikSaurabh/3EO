@@ -10,7 +10,11 @@ export interface RankTrackingInput {
 
 export interface RankTrackingData {
   keyword: string;
-  rankAbsolute: number | "not_ranked";
+  rankAbsolute: number;
+}
+
+export interface RankTrackingFinding {
+  keyword: string;
 }
 
 export function toMetricsRows(
@@ -59,6 +63,7 @@ export const rankTrackingTask: TaskModule = {
 
         const { keywords, locationCode, languageCode, siteDomain, runId } = input;
         const rankData: RankTrackingData[] = [];
+        const findingsData: RankTrackingFinding[] = [];
         let totalCostUsd = 0;
 
         for (const keyword of keywords) {
@@ -92,7 +97,7 @@ export const rankTrackingTask: TaskModule = {
             totalCostUsd += getResult.costUsd;
             const items = getResult.data;
 
-            let foundRank: number | "not_ranked" = "not_ranked";
+            let foundRank: number | undefined;
             for (const item of items) {
               if (item.domain === siteDomain || item.domain.endsWith(`.${siteDomain}`)) {
                 foundRank = item.rankAbsolute;
@@ -100,10 +105,16 @@ export const rankTrackingTask: TaskModule = {
               }
             }
 
-            rankData.push({
-              keyword,
-              rankAbsolute: foundRank,
-            });
+            if (foundRank !== undefined) {
+              rankData.push({
+                keyword,
+                rankAbsolute: foundRank,
+              });
+            } else {
+              findingsData.push({
+                keyword,
+              });
+            }
           } catch (error: any) {
             ctx.logger.warn(`rank-tracking: failed to process keyword "${keyword}"`, { error: error.message });
           }
@@ -134,6 +145,24 @@ export const rankTrackingTask: TaskModule = {
             )
             .execute();
           metricsWritten = metricsRows.length;
+        }
+
+        if (findingsData.length > 0) {
+          const now = new Date();
+          const findingRows = findingsData.map((f) => ({
+            tenant_id: ctx.tenantId,
+            task_id: "rank-tracking",
+            run_id: runId,
+            finding_type: "keyword_not_ranked",
+            severity: "info",
+            detail: JSON.stringify({ keyword: f.keyword }),
+            first_seen_at: now,
+            last_seen_at: now,
+          }));
+          await ctx.db
+            .insertInto("findings")
+            .values(findingRows)
+            .execute();
         }
 
         ctx.logger.info("rank-tracking: completed track step", {
