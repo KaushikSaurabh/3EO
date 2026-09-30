@@ -1,6 +1,7 @@
 import type { StepContext, TaskModule } from "../types.js";
 import { sql } from "kysely";
 import { toFindingsRows, toVisibilityMetrics, findContentGaps, analyzeWebQueries, selectRepresentativePrompts, findDiscoveredCompetitors, type FullPromptRun } from "./helpers.js";
+import { analyzeQueryFanOut } from "./query-fan-out.js";
 import { generatePersonaVariants } from "./persona-fanout.js";
 
 export interface AiCitationTrackingStepInput {
@@ -285,6 +286,20 @@ export const aiCitationTrackingTask: TaskModule = {
              entity_url: dc.domain,
              detail: dc
            });
+        }
+
+        // Query fan-out: richer than webQueryInsights above (term cloud,
+        // word-change analysis, per-model/per-prompt breakdowns) - ported
+        // from elmo's own fanout-analysis.ts, ./query-fan-out.js's own
+        // header comment has the full provenance.
+        const fanOutAnalysis = analyzeQueryFanOut(fullRuns);
+        if (fanOutAnalysis.totalQueries > 0) {
+          extraFindings.push({
+            finding_type: "ai_citation_query_fan_out",
+            severity: "info",
+            entity_url: "query-fan-out",
+            detail: fanOutAnalysis
+          });
         }
 
         // Persona fan-out: bounded to the same representative prompts already
