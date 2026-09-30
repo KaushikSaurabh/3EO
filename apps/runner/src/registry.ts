@@ -28,6 +28,7 @@ import {
   backlinkListTask,
   altTextGenerationTask,
   aiCitationSetupSuggestionTask,
+  competitorBattlecardsTask,
   healthScoreTask,
 } from "@3eo/tasks";
 
@@ -530,6 +531,18 @@ export function createDefaultRegistry(): TaskRegistry {
       // lookup needed.
       prepareInput: async (_trx, _tenantId, runId) => {
         return { runId };
+      },
+    },
+    "competitor-battlecards": {
+      module: competitorBattlecardsTask,
+      prepareInput: async (trx, tenantId, runId) => {
+        const brandNames = await requireBrandNames(trx, tenantId);
+        const competitorDomains = await requireCompetitorDomains(trx, tenantId);
+        const competitorNames = await requireCompetitorNames(trx, tenantId);
+        const baseUrl = await requireBaseUrl(trx, tenantId, "competitor-battlecards");
+        const siteDomain = new URL(baseUrl).hostname;
+
+        return { brandNames, competitorDomains, competitorNames, siteDomain, runId };
       },
     },
   };
