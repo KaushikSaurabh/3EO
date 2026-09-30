@@ -34,7 +34,8 @@ export const competitorSerpBenchmarkTask: TaskModule = {
 
         // Setup data structures to accumulate results
         const allDomains = [siteDomain, ...competitorDomains];
-        const rankData: { keyword: string, domain: string, isOwnSite: boolean, rankAbsolute: number | "not_ranked" }[] = [];
+        const rankData: { keyword: string, domain: string, isOwnSite: boolean, rankAbsolute: number }[] = [];
+        const findingsData: { keyword: string, domain: string }[] = [];
 
         // Share of voice: Count how many top 10 positions a domain holds across all keywords
         const top10Counts: Record<string, number> = {};
@@ -80,12 +81,12 @@ export const competitorSerpBenchmarkTask: TaskModule = {
             // Process rank positions for each tracked domain
             for (const domain of allDomains) {
               const isOwnSite = domain === siteDomain;
-              let foundRank: number | "not_ranked" = "not_ranked";
+              let foundRank: number | undefined;
 
               for (const item of items) {
                 if (item.domain === domain || item.domain.endsWith(`.${domain}`)) {
                   // Only set foundRank once (for the first, i.e., highest, position found)
-                  if (foundRank === "not_ranked") {
+                  if (foundRank === undefined) {
                     foundRank = item.rankAbsolute;
                   }
 
@@ -96,12 +97,19 @@ export const competitorSerpBenchmarkTask: TaskModule = {
                 }
               }
 
-              rankData.push({
-                keyword,
-                domain,
-                isOwnSite,
-                rankAbsolute: foundRank,
-              });
+              if (foundRank !== undefined) {
+                rankData.push({
+                  keyword,
+                  domain,
+                  isOwnSite,
+                  rankAbsolute: foundRank,
+                });
+              } else {
+                findingsData.push({
+                  keyword,
+                  domain,
+                });
+              }
             }
           } catch (error: any) {
             ctx.logger.warn(`competitor-serp-benchmark: failed to process keyword "${keyword}"`, { error: error.message });
@@ -176,6 +184,24 @@ export const competitorSerpBenchmarkTask: TaskModule = {
             )
             .execute();
           metricsWritten = metricsRows.length;
+        }
+
+        if (findingsData.length > 0) {
+          const now = new Date();
+          const findingRows = findingsData.map((f) => ({
+            tenant_id: ctx.tenantId,
+            task_id: "competitor-serp-benchmark",
+            run_id: runId,
+            finding_type: "keyword_not_ranked",
+            severity: "info",
+            detail: JSON.stringify({ keyword: f.keyword, domain: f.domain }),
+            first_seen_at: now,
+            last_seen_at: now,
+          }));
+          await ctx.db
+            .insertInto("findings")
+            .values(findingRows)
+            .execute();
         }
 
         ctx.logger.info("competitor-serp-benchmark: completed benchmark step", {
