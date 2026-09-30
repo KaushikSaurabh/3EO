@@ -2,6 +2,17 @@ import { Kysely, PostgresDialect, sql } from "kysely";
 import pg from "pg";
 import type { Database } from "./types.js";
 
+// pg's default DATE parser returns a JS Date (midnight local time, which
+// itself silently shifts the calendar day for any non-UTC timezone) - but
+// every DATE column in this schema (metrics.period_date, artifacts.
+// period_start/period_end) is typed ColumnType<string, ...> and treated as
+// a plain "YYYY-MM-DD" string everywhere it's read (sorted, compared,
+// JSON-stringified into a chart's x-axis). Override the parser to return
+// the raw string pg received from the wire, matching what the Kysely types
+// already document. Global (not pool-scoped) because every DATE column in
+// this schema wants this, and pg's type registry is process-wide anyway.
+pg.types.setTypeParser(pg.types.builtins.DATE, (val: string) => val);
+
 export function createDb(connectionString: string): Kysely<Database> {
   const pool = new pg.Pool({ connectionString, max: 5 });
   return new Kysely<Database>({
