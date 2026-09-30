@@ -1,5 +1,5 @@
 import type { Kysely } from "kysely";
-import type { Database } from "@3eo/db";
+import { withTenant, type Database } from "@3eo/db";
 import type { Logger } from "@3eo/tasks";
 import type { RunnerConfig } from "./runner.js";
 import { sendSlackNotification, sendTelegramNotification } from "./notifications.js";
@@ -15,14 +15,18 @@ export async function checkDriftAlerts(
   logger: Logger
 ): Promise<void> {
   try {
-    // Read the metrics just written by this run for the relevant keys
-    const currentMetrics = await db
-      .selectFrom("metrics")
-      .selectAll()
-      .where("tenant_id", "=", tenantId)
-      .where("run_id", "=", runId)
-      .where("metric_key", "in", ["ai_citation_visibility", "ai_citation_share_of_voice"])
-      .execute();
+    // metrics has RLS - every query here must run inside withTenant() or it
+    // silently sees zero rows (no session tenant context set), same pattern
+    // every other query in runner.ts's runTick already uses.
+    const currentMetrics = await withTenant(db, tenantId, (trx) =>
+      trx
+        .selectFrom("metrics")
+        .selectAll()
+        .where("tenant_id", "=", tenantId)
+        .where("run_id", "=", runId)
+        .where("metric_key", "in", ["ai_citation_visibility", "ai_citation_share_of_voice"])
+        .execute()
+    );
 
     if (currentMetrics.length === 0) {
       return;
@@ -30,16 +34,18 @@ export async function checkDriftAlerts(
 
     for (const current of currentMetrics) {
       // Find the immediately preceding metric value for the same key and dimensions
-      const prev = await db
-        .selectFrom("metrics")
-        .selectAll()
-        .where("tenant_id", "=", tenantId)
-        .where("metric_key", "=", current.metric_key)
-        .where("dimensions_hash", "=", current.dimensions_hash)
-        .where("period_date", "<", current.period_date)
-        .orderBy("period_date", "desc")
-        .limit(1)
-        .executeTakeFirst();
+      const prev = await withTenant(db, tenantId, (trx) =>
+        trx
+          .selectFrom("metrics")
+          .selectAll()
+          .where("tenant_id", "=", tenantId)
+          .where("metric_key", "=", current.metric_key)
+          .where("dimensions_hash", "=", current.dimensions_hash)
+          .where("period_date", "<", current.period_date)
+          .orderBy("period_date", "desc")
+          .limit(1)
+          .executeTakeFirst()
+      );
 
       if (!prev) {
         continue;

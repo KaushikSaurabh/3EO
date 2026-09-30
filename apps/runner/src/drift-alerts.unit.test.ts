@@ -15,7 +15,7 @@ describe("drift-alerts", () => {
   let testDb: TestDb;
 
   beforeAll(async () => {
-    testDb = await startTestDb(25960); // Use a distinct port
+    testDb = await startTestDb(25961); // Use a distinct port - 25960 is explore-query's (packages/db), collides otherwise
   }, 180_000);
 
   afterAll(async () => {
