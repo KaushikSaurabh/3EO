@@ -1,6 +1,7 @@
 import type { StepContext, TaskModule } from "../types.js";
 import { sql } from "kysely";
-import { toFindingsRows, toVisibilityMetrics, findContentGaps, analyzeWebQueries, selectRepresentativePrompts, type FullPromptRun } from "./helpers.js";
+import { toFindingsRows, toVisibilityMetrics, findContentGaps, analyzeWebQueries, selectRepresentativePrompts, findDiscoveredCompetitors, type FullPromptRun } from "./helpers.js";
+import { generatePersonaVariants } from "./persona-fanout.js";
 
 export interface AiCitationTrackingStepInput {
   platforms: string[];
@@ -135,6 +136,9 @@ export const aiCitationTrackingTask: TaskModule = {
     {
       name: "rollup",
       run: async (ctx: StepContext, input: { captures: any[]; siteDomain: string; competitorDomains: string[]; competitorNames: string[]; brandNames: string[]; runId: string }) => {
+        const tenant = await ctx.db.selectFrom("tenants").select("default_location_code").where("id", "=", ctx.tenantId).executeTakeFirst();
+        const locationCode = tenant?.default_location_code;
+
         const periodDate = new Date().toISOString().slice(0, 10);
         const metricsRows = toVisibilityMetrics(
           input.captures,
@@ -147,6 +151,7 @@ export const aiCitationTrackingTask: TaskModule = {
             taskId: "ai-citation-tracking",
             runId: input.runId,
             periodDate,
+            locationCode,
           }
         );
 
@@ -201,12 +206,33 @@ export const aiCitationTrackingTask: TaskModule = {
               competitorsMentioned: Array.from(competitorsMentioned),
               webQueries: c.result.webQueries || [],
               textContent,
-              model: c.platform
+              model: c.platform,
+              rawCitations: citations
             };
           });
 
         const contentGaps = findContentGaps(fullRuns);
         const webQueryInsights = analyzeWebQueries(fullRuns);
+        const discoveredCompetitors = findDiscoveredCompetitors(fullRuns, input.siteDomain, input.competitorDomains);
+
+        if (ctx.clients.llm) {
+          const styleContext = `Content Standards:\n- No em-dash "—" anywhere. En-dash "–" only in numeric/time ranges.\n- No negative parallelism ("not just X, but Y").\n- Do not use banned vocab: delve, tapestry, testament to, underscore, pivotal, boasts, nestled, vibrant, foster, showcasing, highlighting, leverage, crucial, seamless, robust, game-changer, realm, navigating, landscape, multifaceted, nuanced, intricate, elevate, embark, unlock, harness, bustling, meticulous.`;
+
+          for (const gap of contentGaps) {
+            const competitorsList = gap.competitorsMentioned.join(", ");
+            const brandList = input.brandNames.join(", ");
+            const prompt = `${styleContext}\n\nTask: Write a short, concrete outreach brief (2-3 sentences) explaining what content or angle would plausibly earn a citation for the brand '${brandList}' in response to the user prompt '${gap.promptValue}', given that competitors '${competitorsList}' are currently cited. Be direct and concrete.`;
+            try {
+              const res = await ctx.clients.llm.draftWithLintGate(prompt, 3);
+              if (res.lintPassed) {
+                gap.outreachBrief = res.content;
+                ctx.usage.record("llm", 0.005); // rough typical cost
+              }
+            } catch (err) {
+              ctx.logger.warn("ai-citation-tracking: llm brief draft failed", { err: String(err), promptId: gap.promptId });
+            }
+          }
+        }
 
         // Compute prompt SoVs for selectRepresentativePrompts
         const promptSoVs = Array.from(new Set(fullRuns.map(r => r.promptId))).map(promptId => {
@@ -250,6 +276,36 @@ export const aiCitationTrackingTask: TaskModule = {
              entity_url: rp.promptId,
              detail: rp
            });
+        }
+
+        for (const dc of discoveredCompetitors) {
+           extraFindings.push({
+             finding_type: "ai_citation_discovered_competitor",
+             severity: "info",
+             entity_url: dc.domain,
+             detail: dc
+           });
+        }
+
+        // Persona fan-out: bounded to the same representative prompts already
+        // selected above, not every prompt - keeps LLM cost proportional to
+        // what selectRepresentativePrompts already decided is worth surfacing.
+        if (ctx.clients.llm) {
+          for (const rp of representativePrompts) {
+            try {
+              const variants = await generatePersonaVariants(ctx.clients.llm, rp.promptId);
+              if (variants.length > 0) {
+                extraFindings.push({
+                  finding_type: "ai_citation_persona_variants",
+                  severity: "info",
+                  entity_url: rp.promptId,
+                  detail: { promptId: rp.promptId, variants }
+                });
+              }
+            } catch (err) {
+              ctx.logger.warn("ai-citation-tracking: persona fan-out failed", { err: String(err), promptId: rp.promptId });
+            }
+          }
         }
 
         if (extraFindings.length > 0) {

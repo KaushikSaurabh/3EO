@@ -125,6 +125,15 @@ Reworked from v2 after adversarial review found the original set couldn't actual
 
 ## 3. Deployment topology
 
+**Superseded for Phase 5 (2026-09-27):** the "External (Phase 5+)" hosting plan below —
+two self-managed hosts running web/worker/Postgres/Redis/etc. — reflects the original v3
+draft's thinking, before the productization work in `UI_PRODUCTIZATION_PLAN.md` §9 locked
+**Railway** as the actual deployment platform for both the client-facing app and (later)
+the runner tick, after a full evidence-based comparison against Vercel/Cloudflare/AWS/
+Azure/Oracle/raw-VPS/Fly.io. Read that section for the real decision and reasoning — the
+"Host A: 8 vCPU/16GB" plan below is historical context, not the live plan. Postgres already
+lives on Supabase (unrelated to this section, decided separately, still current).
+
 **Pilot (Phases 1–3) — one box, chosen deliberately, not by default.**
 - **Host**: a ~$15/mo **Hetzner** box, not Oracle Always Free — see PRD §6 for why Oracle's free capacity actively undermines the pilot's own reliability-proof purpose (an unattended box that can vanish for reasons outside the code makes every failure ambiguous). Runs Postgres, the status page, and the resumable cron runner.
 - **CI/CD from day one**: GitHub Actions builds and pushes to GHCR on merge; the box only pulls and restarts. Building a Next.js image directly on a small ARM/x86 box is slower and more failure-prone than a free CI build — treating this as "less ops to skip" was backwards.

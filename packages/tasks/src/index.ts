@@ -28,3 +28,4 @@ export { altTextGenerationTask, type AltTextGenerationInput } from "./alt-text-g
 export { aiCitationSetupSuggestionTask, type AiCitationSetupSuggestionInput } from "./ai-citation-setup-suggestion/index.js";
 export { competitorBattlecardsTask, type CompetitorBattlecardsInput } from "./competitor-battlecards/index.js";
 export * from "./bulk-prompts.js";
+export * from "./health-score/index.js";

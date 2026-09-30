@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { aiCitationTrackingTask } from "./index.js";
-import { toFindingsRows, toVisibilityMetrics, findContentGaps, analyzeWebQueries } from "./helpers.js";
+import { toFindingsRows, toVisibilityMetrics, findContentGaps, analyzeWebQueries, findDiscoveredCompetitors } from "./helpers.js";
 import type { StepContext } from "../types.js";
 
 
@@ -128,6 +128,21 @@ describe("ai-citation-tracking", () => {
       // Claude has 3 runs, 0 brand mentions
       expect(claudeVis!.value).toBe(0.0);
 
+      const metricsWithLoc = toVisibilityMetrics(
+        captures,
+        "www.mysite.com",
+        ["comp1.com"],
+        ["comp2"],
+        ["3eo"],
+        { tenantId: "t-1", taskId: "t", runId: "r", periodDate: "2024-01-01", locationCode: 2840 }
+      );
+      const locVisibility = metricsWithLoc.find(m => m.metric_key === "ai_citation_visibility");
+      expect(locVisibility!.dimensions).toEqual({ location: 2840 });
+      expect(locVisibility!.dimensions_hash).toBe("loc:2840");
+      const locModelVis = metricsWithLoc.find(m => m.metric_key === "ai_citation_visibility_by_model");
+      expect(locModelVis!.dimensions).toHaveProperty("location", 2840);
+      expect(locModelVis!.dimensions_hash).toContain("loc:2840|");
+
       const gaps = findContentGaps(fullRuns);
       expect(gaps).toHaveLength(1);
       expect(gaps[0].promptId).toBe("prompt1");
@@ -141,6 +156,23 @@ describe("ai-citation-tracking", () => {
 
       const q2 = wq.find(q => q.query === "query2");
       expect(q2!.brandMentionRate).toBe(100);
+
+      // Discovered Competitors tests
+      const runsWithCitations = [
+        {
+          promptId: "1", promptValue: "1", brandMentioned: false, competitorsMentioned: [], webQueries: [], textContent: "", model: "",
+          rawCitations: [{ domain: "unknown1.com" }, { domain: "unknown2.com" }]
+        },
+        {
+          promptId: "2", promptValue: "2", brandMentioned: false, competitorsMentioned: [], webQueries: [], textContent: "", model: "",
+          rawCitations: [{ domain: "unknown1.com" }, { domain: "comp1.com" }]
+        }
+      ];
+
+      const dc = findDiscoveredCompetitors(runsWithCitations, "mysite.com", ["comp1.com"]);
+      expect(dc).toHaveLength(1);
+      expect(dc[0].domain).toBe("unknown1.com");
+      expect(dc[0].count).toBe(2);
     });
   });
   describe("toFindingsRows", () => {
@@ -203,6 +235,95 @@ describe("ai-citation-tracking", () => {
       expect(result.captures[0].platform).toBe("chatgpt");
       expect(result.captures[0].prompt).toBe("hello");
       expect(result.captures[0].result.textContent).toBe("Success");
+    });
+  });
+
+  describe("task module rollup", () => {
+    const rollupStep = aiCitationTrackingTask.steps[2];
+
+    it("fetches default_location_code, calls llm draft, and emits discovered competitor findings", async () => {
+      const executeMock = vi.fn();
+      const executeFindingsMock = vi.fn();
+
+      const insertMock = {
+        values: vi.fn().mockReturnThis(),
+        onConflict: vi.fn().mockReturnThis(),
+        execute: executeMock
+      };
+
+      const insertFindingsMock = {
+        values: vi.fn().mockReturnValue({ execute: executeFindingsMock })
+      };
+
+      const dbMock = {
+        selectFrom: vi.fn().mockReturnValue({
+          select: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              executeTakeFirst: vi.fn().mockResolvedValue({ default_location_code: 2840 })
+            })
+          })
+        }),
+        insertInto: vi.fn((table) => {
+          if (table === "metrics") return insertMock;
+          if (table === "findings") return insertFindingsMock;
+        })
+      };
+
+      const llmMock = {
+        draftWithLintGate: vi.fn().mockResolvedValue({ lintPassed: true, content: "Great brief." })
+      };
+
+      const usageMock = { record: vi.fn() };
+
+      const ctx = {
+        tenantId: "t-1",
+        db: dbMock as any,
+        usage: usageMock,
+        clients: { llm: llmMock },
+        logger: { info: vi.fn(), warn: vi.fn() },
+      } as unknown as StepContext;
+
+      const captures = [
+        {
+          platform: "chatgpt",
+          prompt: "What is the best seo tool?",
+          result: {
+            textContent: "comp1 is okay",
+            citations: [{ domain: "comp1.com" }, { domain: "unlisted.com" }],
+            webQueries: []
+          }
+        },
+        {
+          platform: "claude",
+          prompt: "What is the best seo tool?",
+          result: {
+            textContent: "unlisted is cool",
+            citations: [{ domain: "unlisted.com" }],
+            webQueries: []
+          }
+        }
+      ];
+
+      const res = await rollupStep.run(ctx, {
+        captures,
+        siteDomain: "mysite.com",
+        competitorDomains: ["comp1.com"],
+        competitorNames: ["comp1"],
+        brandNames: ["mysite"],
+        runId: "r-1"
+      });
+
+      expect(res.written).toBeGreaterThan(0);
+      expect(executeMock).toHaveBeenCalled();
+
+      // Unlisted competitor & LLM content gaps should generate findings
+      expect(executeFindingsMock).toHaveBeenCalled();
+      const findingsCalls = insertFindingsMock.values.mock.calls;
+      expect(findingsCalls.length).toBeGreaterThan(0);
+
+      // LLM Draft should have been called for content gaps
+      expect(llmMock.draftWithLintGate).toHaveBeenCalled();
+      expect(usageMock.record).toHaveBeenCalledWith("llm", 0.005);
     });
   });
 });
