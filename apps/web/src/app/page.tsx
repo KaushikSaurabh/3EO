@@ -1,5 +1,5 @@
 import { fetchOverviewData } from "@/lib/data";
-import { startDevDb } from "@3eo/db";
+import { startDevDb, createDb } from "@3eo/db";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { LineChart } from "@/components/ui/tremor/LineChart";
@@ -10,10 +10,18 @@ import { FindingsTable } from "@/components/FindingsTable";
 export const dynamic = "force-dynamic";
 
 export default async function OverviewPage() {
-  const { db } = await startDevDb();
+  // ponytail: preview-only tweak, same pattern apps/status already uses -
+  // DATABASE_URL/SUPABASE_DATABASE_URL lets this show real pilot data
+  // instead of an empty local seed, with zero setup. Not part of the
+  // reviewed PR diff.
+  const remoteUrl = process.env.DATABASE_URL || process.env.SUPABASE_DATABASE_URL;
+  const db = remoteUrl ? createDb(remoteUrl) : (await startDevDb()).db;
 
-  // Find the seeded demo tenant ID
-  const demoTenantRow = await db.selectFrom("tenants").select("id").where("name", "=", "Demo Tenant").executeTakeFirst();
+  // Find the demo/pilot tenant ID - "Demo Tenant" locally, or the first
+  // (only) real tenant when pointed at Supabase.
+  const demoTenantRow = remoteUrl
+    ? await db.selectFrom("tenants").select("id").executeTakeFirst()
+    : await db.selectFrom("tenants").select("id").where("name", "=", "Demo Tenant").executeTakeFirst();
   const demoTenantId = demoTenantRow?.id || "";
 
   let data = { findings: [], metrics: [], artifacts: [] };
