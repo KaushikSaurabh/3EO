@@ -26,6 +26,7 @@ describe("Database schema & migrations against a real Postgres", () => {
     const names = rows.rows.map((r) => r.table_name).sort();
     expect(names).toEqual(
       [
+        "_migrations",
         "artifacts",
         "findings",
         "job_run_steps",
