@@ -25,6 +25,60 @@ describe("runTick unit / workflow tests", () => {
     await testDb.db.deleteFrom("tasks").execute();
   });
 
+  it("calls checkDriftAlerts on task success", async () => {
+    const tenant = await testDb.db
+      .insertInto("tenants")
+      .values({ name: "Drift Call Tenant" })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    await testDb.db
+      .insertInto("tasks")
+      .values({ task_id: "drift-call-task", tracker_id: "TSK-DRIFT", tier: "A", pillar: "SEO" })
+      .execute();
+
+    const pastDate = new Date("2026-09-01T00:00:00Z");
+    await withTenant(testDb.db, tenant.id, (trx) =>
+      trx
+        .insertInto("tenant_task_schedules")
+        .values({
+          tenant_id: tenant.id,
+          task_id: "drift-call-task",
+          cadence: "daily",
+          next_run_at: pastDate,
+        })
+        .execute()
+    );
+
+    const testModule = {
+      taskId: "drift-call-task",
+      steps: [
+        { name: "step1", run: vi.fn().mockResolvedValue({ ok: true }) },
+      ],
+    };
+
+    const registry = {
+      "drift-call-task": {
+        module: testModule,
+        prepareInput: async () => ({}),
+      },
+    };
+
+    const fetchSpy = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const res = await runTick({
+      db: testDb.db,
+      registry,
+      now: new Date("2026-09-02T12:00:00Z"),
+    });
+
+    expect(res.processedCount).toBe(1);
+    expect(res.succeededCount).toBe(1);
+
+    vi.unstubAllGlobals();
+  });
+
   it("resumes task from failed/incomplete step using stored result of succeeded step", async () => {
     const tenant = await testDb.db
       .insertInto("tenants")

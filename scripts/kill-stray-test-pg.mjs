@@ -18,7 +18,7 @@ import net from "node:net";
 // 25954 (dev-db.integration.test.ts's own port) confirmed chronically
 // poisoned too, 2026-09-11 - same symptom, moved to 25958 rather than
 // re-fight it a third time, matching this file's own advice above.
-const TEST_PORTS = [25950, 25951, 25952, 25953, 25955, 25956, 25958, 25960];
+const TEST_PORTS = [25950, 25951, 25952, 25953, 25955, 25956, 25958, 25960, 25962];
 // 25438 was db:dev's persistent dev DB port under the old range,
 // deliberately excluded from this kill-list - killing it would nuke a
 // database Johnny may have running on purpose. (dev-db.integration.test.ts
