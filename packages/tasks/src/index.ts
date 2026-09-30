@@ -27,3 +27,4 @@ export { backlinkListTask, type BacklinkListStepInput } from "./backlink-list/in
 export { altTextGenerationTask, type AltTextGenerationInput } from "./alt-text-generation/index.js";
 export { aiCitationSetupSuggestionTask, type AiCitationSetupSuggestionInput } from "./ai-citation-setup-suggestion/index.js";
 export * from "./bulk-prompts.js";
+export * from "./health-score/index.js";

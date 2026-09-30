@@ -15,7 +15,7 @@ describe("drift-alerts", () => {
   let testDb: TestDb;
 
   beforeAll(async () => {
-    testDb = await startTestDb(25961); // Use a distinct port - 25960 is explore-query's (packages/db), collides otherwise
+    testDb = await startTestDb(25962); // Use a distinct port - 25960 is explore-query's, 25961 got poisoned by an orphaned process during local verification
   }, 180_000);
 
   afterAll(async () => {

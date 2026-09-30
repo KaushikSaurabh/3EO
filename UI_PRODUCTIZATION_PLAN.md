@@ -48,6 +48,32 @@ must be visible there too.
    with the `competitor-battlecards` Jules session (also told to pick "the next free number"
    before this one existed) — check at merge review.
 
+**As of 2026-09-29:**
+
+5. **Nav/IA: LOCKED.** §1's pillar-first structure (Overview / SEO / AEO / GEO / Reports,
+   plus Account+Brand settings from §3) is the real spec to build against — Johnny's
+   decision, 2026-09-29. **Scope is explicitly internal/pilot-only for this build**: the new
+   app reads real pilot-client data (same trust boundary as `apps/status` today — no public
+   signup, no Stripe billing, no per-tenant OAuth). BUILD_PLAN.md's Phase 5 gate ("external
+   productization only after Phases 1-3 have run against real clients") stays in place, not
+   pulled forward — this app is pre-Phase-5 scope, not a Phase 5 build.
+6. **Frontend framework/UI kit: LOCKED — Next.js (App Router) + shadcn/ui + Tremor + TanStack
+   Table.** Johnny's decision, 2026-09-29, after a real 2026-landscape research pass (not a
+   reflexive default — see sources below). shadcn/ui for app chrome/nav/forms (you own the
+   component source, smallest bundles, Radix-based). Tremor for KPI cards/charts (same
+   Radix+Tailwind foundation as shadcn, purpose-built to sit next to it, Vercel-backed) — use
+   **"Tremor Raw"** (copy-paste distribution), NOT the `@tremor/react` npm package (stale,
+   last published 2 years ago). TanStack Table for the findings/data-table views.
+   Runner-up considered and rejected: Ant Design Pro — heaviest dependency tree (48 direct
+   deps) of any option compared, CSS-in-JS runtime perf cost, hard to reskin away from its
+   house look — poor fit for a codebase that's been deliberately lean everywhere else.
+   **Known risk to actively avoid, not just note**: Next.js on Railway (not Vercel-hosted)
+   has real documented 2026 friction concentrated in ISR/edge-caching and heavy
+   Server-Action-driven mutation flows — this app doesn't need either yet (no public
+   traffic, plain DB reads), so the mitigation is simply not reaching for those features,
+   not avoiding Next.js. Sources: stackandsails.substack.com/p/railway-reliable-for-nextjs-2026,
+   github.com/tremorlabs/tremor, shadcnstudio.com/blog/ant-design-vs-shadcn.
+
 Everything else below (nav/IA, pillar retagging, OSS feature scope) reflects real discussion
 and is ready to build against — it was never blocked on the infra question.
 
