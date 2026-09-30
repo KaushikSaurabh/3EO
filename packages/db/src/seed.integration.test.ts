@@ -41,7 +41,7 @@ describe("seed database", () => {
       expect(properties.find((p) => p.provider === "site" && p.property_type === "base_url")?.property_id).toBe(demoSiteUrl);
 
       const schedules = await trx.selectFrom("tenant_task_schedules").selectAll().execute();
-      expect(schedules).toHaveLength(12);
+      expect(schedules).toHaveLength(12); // Expected number of schedules should not change since this bug only fixes missing task row, not schedules.
     });
 
     await db.destroy();
