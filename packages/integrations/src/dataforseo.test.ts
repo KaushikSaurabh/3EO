@@ -306,6 +306,58 @@ describe("DataforseoClient", () => {
     expect(result.costUsd).toBe(0.002);
   });
 
+  it("fetchBacklinkGap makes correct POST request and maps response", async () => {
+    const fetchFn = vi.fn().mockResolvedValue({
+      ok: true,
+      json: vi.fn().mockResolvedValue({
+        tasks: [{
+          cost: 0.01,
+          result: [{
+            items: [
+              {
+                domain_intersection: {
+                  domain: "gapdomain.com",
+                  rank: 120,
+                  backlinks: 50,
+                  referring_domains: 10
+                },
+                target_intersection: {
+                  "1": 5,
+                  "2": 12
+                }
+              }
+            ]
+          }]
+        }]
+      })
+    });
+
+    const client = createDataforseoClient("user", "pass", mockLimiter, fetchFn as any);
+    const result = await client.fetchBacklinkGap(["comp1.com", "comp2.com"], ["mytenant.com"], 100);
+
+    expect(fetchFn).toHaveBeenCalledWith(
+      "https://api.dataforseo.com/v3/backlinks/domain_intersection/live",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify([{
+          targets: { "1": "comp1.com", "2": "comp2.com" },
+          exclude_targets: ["mytenant.com"],
+          limit: 100
+        }])
+      })
+    );
+
+    expect(result.data).toHaveLength(1);
+    expect(result.data[0]).toEqual({
+      domain: "gapdomain.com",
+      rank: 120,
+      backlinks: 50,
+      referringDomains: 10,
+      targetIntersection: { "1": 5, "2": 12 }
+    });
+    expect(result.costUsd).toBe(0.01);
+  });
+
   it("uses a sandbox baseUrl when provided, for real integration testing against sandbox.dataforseo.com", async () => {
     const fetchFn = vi.fn().mockResolvedValue({
       ok: true,

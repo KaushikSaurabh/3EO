@@ -182,6 +182,14 @@ export interface BacklinkItem {
   isLost: boolean;
 }
 
+export interface BacklinkGapItem {
+  domain: string;
+  rank: number | null;
+  backlinks: number | null;
+  referringDomains: number | null;
+  targetIntersection: Record<string, number>;
+}
+
 export interface KeywordVolume {
   keyword: string;
   // DataForSEO legitimately returns null for low-traffic/long-tail keywords
@@ -214,6 +222,11 @@ export interface DataforseoClient {
   fetchBacklinksSummary(target: string): Promise<{ data: BacklinksSummary; costUsd: number }>;
   fetchBulkSpamScores(targets: string[]): Promise<{ data: Record<string, number>; costUsd: number }>;
   fetchBacklinksList(target: string, limit?: number): Promise<{ data: BacklinkItem[]; costUsd: number }>;
+  fetchBacklinkGap(
+    targets: string[],
+    excludeTargets: string[],
+    limit?: number
+  ): Promise<{ data: BacklinkGapItem[]; costUsd: number }>;
   fetchKeywordSearchVolume(
     keywords: string[],
     locationCode: number,

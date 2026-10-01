@@ -3,6 +3,7 @@ import type { StepContext, TaskModule } from "../types.js";
 export interface BacklinkAuditStepInput {
   target: string;
   runId: string;
+  competitorDomains?: string[];
 }
 
 export const backlinkAuditTask: TaskModule = {
@@ -118,6 +119,126 @@ export const backlinkAuditTask: TaskModule = {
 
         return {
           metricsWritten: 1,
+          findingsWritten,
+          costUsd: result.costUsd,
+        };
+      },
+    },
+    {
+      name: "gap-analysis",
+      run: async (ctx: StepContext, input: BacklinkAuditStepInput) => {
+        const competitors = input.competitorDomains || [];
+        const findingType = "backlink_gap_opportunity";
+
+        if (competitors.length === 0) {
+          await ctx.db
+            .updateTable("findings")
+            .set({ resolved_at: new Date() })
+            .where("tenant_id", "=", ctx.tenantId)
+            .where("task_id", "=", "backlink-audit")
+            .where("finding_type", "=", findingType)
+            .where("resolved_at", "is", null)
+            .execute();
+
+          return {
+            findingsWritten: 0,
+            costUsd: 0,
+          };
+        }
+
+        if (!ctx.clients.dataforseo) {
+          throw new Error(
+            "backlink-audit: dataforseo client is not configured on ctx.clients.dataforseo"
+          );
+        }
+
+        let ownDomain: string;
+        try {
+          ownDomain = new URL(input.target).hostname;
+        } catch {
+          ownDomain = input.target;
+        }
+
+        const result = await ctx.clients.dataforseo.fetchBacklinkGap(
+          competitors,
+          [ownDomain]
+        );
+        await ctx.usage.record("dataforseo", result.costUsd);
+
+        const now = new Date();
+        let findingsWritten = 0;
+        const touchedIds: string[] = [];
+
+        for (const item of result.data) {
+          if (!item.domain) continue;
+
+          const detailStr = JSON.stringify({
+            rank: item.rank,
+            backlinks: item.backlinks,
+            referringDomains: item.referringDomains,
+            targetIntersection: item.targetIntersection,
+          });
+          const entityUrl = item.domain;
+
+          const existing = await ctx.db
+            .selectFrom("findings")
+            .select("id")
+            .where("tenant_id", "=", ctx.tenantId)
+            .where("task_id", "=", "backlink-audit")
+            .where("finding_type", "=", findingType)
+            .where("entity_url", "=", entityUrl)
+            .where("resolved_at", "is", null)
+            .executeTakeFirst();
+
+          if (existing) {
+            await ctx.db
+              .updateTable("findings")
+              .set({
+                last_seen_at: now,
+                detail: detailStr,
+                run_id: input.runId,
+                severity: "info",
+              })
+              .where("id", "=", existing.id)
+              .execute();
+            touchedIds.push(existing.id);
+          } else {
+            const inserted = await ctx.db
+              .insertInto("findings")
+              .values({
+                tenant_id: ctx.tenantId,
+                task_id: "backlink-audit",
+                run_id: input.runId,
+                finding_type: findingType,
+                severity: "info",
+                entity_url: entityUrl,
+                detail: detailStr,
+                first_seen_at: now,
+                last_seen_at: now,
+              })
+              .returning("id")
+              .executeTakeFirst();
+            if (inserted) {
+              touchedIds.push(inserted.id);
+            }
+          }
+          findingsWritten++;
+        }
+
+        let resolveQuery = ctx.db
+          .updateTable("findings")
+          .set({ resolved_at: new Date() })
+          .where("tenant_id", "=", ctx.tenantId)
+          .where("task_id", "=", "backlink-audit")
+          .where("finding_type", "=", findingType)
+          .where("resolved_at", "is", null);
+
+        if (touchedIds.length > 0) {
+          resolveQuery = resolveQuery.where("id", "not in", touchedIds);
+        }
+        await resolveQuery.execute();
+
+        return {
           findingsWritten,
           costUsd: result.costUsd,
         };

@@ -423,7 +423,8 @@ export function createDefaultRegistry(): TaskRegistry {
       module: backlinkAuditTask,
       prepareInput: async (trx, tenantId, runId) => {
         const target = await requireBaseUrl(trx, tenantId, "backlink-audit");
-        return { target, runId };
+        const competitorDomains = await requireCompetitorDomains(trx, tenantId);
+        return { target, competitorDomains, runId };
       },
     },
     "on-page-content-health": {
