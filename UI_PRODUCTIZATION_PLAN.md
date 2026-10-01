@@ -279,9 +279,17 @@ applied properly — kept here as a record of the correction, not a live open it
 against real GitHub PR state (not Jules's self-reported session status) — all merged (PR#45-54,
 56), full `tsc -b` and unit-test run clean on synced master. Per-PR detail lives in
 `3EO_Progress_vs_Plan.xlsx`'s Platform Infrastructure / Tasks sheets, not duplicated here per
-the doc-ownership rule above. The one item still genuinely open: server-log-based AI-crawler
-verification (xlsx "Feature Backlog (ideas)" #1) — blocked on a real product decision (how would
-we even get a client's server logs), not a coding task yet.
+the doc-ownership rule above.
+
+**Decided 2026-10-01 (Johnny): server-log-based AI-crawler verification will not be built.**
+Researched real precedent (Canonry, MIT-licensed — platform-specific pull adapters for Cloud
+Run/WordPress/Vercel/Cloudflare, plus IP-range verification against each bot operator's
+published ranges since UA strings are spoofable) and a generic push-endpoint alternative (one
+ingestion contract, client points their host's log-export/drain feature at it). Both add a real
+onboarding step that varies or recurs per client. Rejected as not worth that complexity for the
+claim-strength gain (actual-visit proof vs. permission-only). `ai-crawler-audit` stays
+permission-only (robots.txt-based) by design, not as an interim state. Marked Out of Scope in
+the xlsx "Feature Backlog (ideas)" sheet, not Scoped.
 
 ## 6. Infra: AI-citation data source (Hetzner vs Bright Data vs DataForSEO)
 
