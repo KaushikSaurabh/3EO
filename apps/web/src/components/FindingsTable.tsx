@@ -52,7 +52,12 @@ const columns: ColumnDef<Finding>[] = [
     header: "Date",
     cell: ({ row }) => {
       const date = row.getValue("first_seen_at") as Date;
-      return <span className="text-gray-500 text-sm">{new Date(date).toLocaleDateString()}</span>;
+      // toLocaleDateString() with no locale arg uses the runtime's default
+      // locale - the server (en-US, "9/30/2026") and a browser set to a
+      // different locale (e.g. "30/9/2026") then disagree, which React
+      // flags as a hydration mismatch on every page load. Pin an explicit
+      // locale so server and client always render the same string.
+      return <span className="text-gray-500 text-sm">{new Date(date).toLocaleDateString("en-US")}</span>;
     },
   },
 ];
