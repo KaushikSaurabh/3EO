@@ -9,6 +9,7 @@ import { computeLockKey, tryAcquireAdvisoryLock, releaseAdvisoryLock } from "./a
 import { sendSlackNotification, sendTelegramNotification, pingHeartbeat } from "./notifications.js";
 import { createDefaultRegistry, type TaskRegistry } from "./registry.js";
 import { checkDriftAlerts } from "./drift-alerts.js";
+import { checkRegistryConsistency } from "./registry-guard.js";
 
 export interface RunnerConfig {
   slackWebhookUrl?: string;
@@ -65,6 +66,9 @@ export async function runTick(options: RunTickOptions): Promise<RunTickResult> {
     clients = {},
     now = new Date(),
   } = options;
+
+  // Once per tick, not per schedule - not tenant-scoped.
+  await checkRegistryConsistency(db, registry, config, logger);
 
   // Query tenant_task_schedules where next_run_at <= now
   const dueSchedules = await db
