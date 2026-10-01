@@ -21,8 +21,16 @@ describe("index entrypoint", () => {
   });
 
   it("Self-invocation guard works correctly using pathToFileURL", () => {
-    const fakePath = "/projects/3eo/apps/runner/src/index.ts";
+    // Platform-aware: a POSIX-style fake path has no drive letter, so on
+    // Windows pathToFileURL correctly resolves it onto the current drive
+    // (e.g. file:///C:/projects/...) - asserting a hardcoded POSIX-only URL
+    // here fails deterministically on every Windows machine, which is the
+    // same platform this guard itself exists to fix (see index.ts comment).
+    const fakePath =
+      process.platform === "win32" ? "C:\\projects\\3eo\\apps\\runner\\src\\index.ts" : "/projects/3eo/apps/runner/src/index.ts";
     const convertedUrl = pathToFileURL(fakePath).href;
-    expect(convertedUrl).toMatch(/^file:\/\/\/projects\/3eo\/apps\/runner\/src\/index\.ts$/);
+    const expectedUrl =
+      process.platform === "win32" ? "file:///C:/projects/3eo/apps/runner/src/index.ts" : "file:///projects/3eo/apps/runner/src/index.ts";
+    expect(convertedUrl).toBe(expectedUrl);
   });
 });
