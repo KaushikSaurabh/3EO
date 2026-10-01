@@ -316,10 +316,20 @@ describe("DataforseoClient", () => {
             items: [
               {
                 domain_intersection: {
-                  domain: "gapdomain.com",
-                  rank: 120,
-                  backlinks: 50,
-                  referring_domains: 10
+                  "1": {
+                    type: "backlinks_domain_intersection",
+                    target: "www.xroxy.com",
+                    rank: 113,
+                    backlinks: 547189,
+                    referring_domains: 1
+                  },
+                  "2": {
+                    type: "backlinks_domain_intersection",
+                    target: "www.xroxy.com",
+                    rank: 0,
+                    backlinks: 87,
+                    referring_domains: 1
+                  }
                 },
                 target_intersection: {
                   "1": 5,
@@ -349,10 +359,10 @@ describe("DataforseoClient", () => {
 
     expect(result.data).toHaveLength(1);
     expect(result.data[0]).toEqual({
-      domain: "gapdomain.com",
-      rank: 120,
-      backlinks: 50,
-      referringDomains: 10,
+      domain: "www.xroxy.com",
+      rank: 113,
+      backlinks: 547189,
+      referringDomains: 1,
       targetIntersection: { "1": 5, "2": 12 }
     });
     expect(result.costUsd).toBe(0.01);

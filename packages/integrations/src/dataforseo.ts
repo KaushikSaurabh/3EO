@@ -135,13 +135,19 @@ export function createDataforseoClient(
       }]);
 
       const items = result.data.tasks?.[0]?.result?.[0]?.items || [];
-      const data: BacklinkGapItem[] = items.map((item: any) => ({
-        domain: item.domain_intersection?.domain || item.domain || "",
-        rank: item.domain_intersection?.rank ?? null,
-        backlinks: item.domain_intersection?.backlinks ?? null,
-        referringDomains: item.domain_intersection?.referring_domains ?? null,
-        targetIntersection: item.target_intersection || {}
-      }));
+      const data: BacklinkGapItem[] = items.map((item: any) => {
+        const intersection = item.domain_intersection || {};
+        const keys = Object.keys(intersection);
+        const primaryInfo = keys.length > 0 ? intersection[keys[0]] : null;
+
+        return {
+          domain: primaryInfo?.target || item.domain || "",
+          rank: primaryInfo?.rank ?? null,
+          backlinks: primaryInfo?.backlinks ?? null,
+          referringDomains: primaryInfo?.referring_domains ?? null,
+          targetIntersection: item.target_intersection || {}
+        };
+      });
       return { data, costUsd: result.costUsd };
     },
     async fetchKeywordSearchVolume(keywords: string[], locationCode: number, languageCode: string) {
