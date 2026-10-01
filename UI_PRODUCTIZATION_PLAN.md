@@ -34,11 +34,11 @@ must be visible there too.
    resolved (Niche Explorer merged rather than dropped, Copilot/Grok confirmed CDP-only,
    composite score + explore builder scoped as backend-only primitives, agent/MCP access and
    PostHog deliberately deferred). Deliberately scoped to avoid file collisions (a bundle for
-   `ai-citation-tracking`'s shared files, isolated new files for the rest). Tracked with
-   session IDs in the xlsx "Feature Backlog (OSS Research)" sheet, not just here. Not yet
-   reviewed/merged — check `jules` skill or `mcp__jules__list_sessions` on resume.
-   Backend-only work, running in parallel with UI/IA discussion by design (see §5 for why
-   this doesn't block productization).
+   `ai-citation-tracking`'s shared files, isolated new files for the rest). Tracked in the xlsx
+   "Feature Backlog (ideas)" / Tasks / Platform Infrastructure sheets, not just here.
+   **Reviewed and merged 2026-10-01** — all 11 confirmed against real GitHub PR state (PR#45-54,
+   56), not session self-reports; full `tsc -b` + unit-test run clean on synced master. See §5
+   for the per-item detail. Backend-only work, ran in parallel with UI/IA discussion by design.
 3. **Deployment platform: LOCKED — Railway**, for both the future client-facing app and
    (eventually, as a deliberate later step) the runner tick. Reached after a full evidence
    sweep across Vercel/Cloudflare/AWS/Azure/Oracle/raw-VPS/Fly.io — see §9 for the full
@@ -50,32 +50,53 @@ must be visible there too.
 
 **As of 2026-09-29:**
 
-5. **Nav/IA: LOCKED.** §1's pillar-first structure (Overview / SEO / AEO / GEO / Reports,
-   plus Account+Brand settings from §3) is the real spec to build against — Johnny's
-   decision, 2026-09-29. **Scope is explicitly internal/pilot-only for this build**: the new
-   app reads real pilot-client data (same trust boundary as `apps/status` today — no public
-   signup, no Stripe billing, no per-tenant OAuth). BUILD_PLAN.md's Phase 5 gate ("external
-   productization only after Phases 1-3 have run against real clients") stays in place, not
-   pulled forward — this app is pre-Phase-5 scope, not a Phase 5 build.
-6. **Frontend framework/UI kit: LOCKED — Next.js (App Router) + shadcn/ui + Tremor + TanStack
-   Table.** Johnny's decision, 2026-09-29, after a real 2026-landscape research pass (not a
-   reflexive default — see sources below). shadcn/ui for app chrome/nav/forms (you own the
-   component source, smallest bundles, Radix-based). Tremor for KPI cards/charts (same
-   Radix+Tailwind foundation as shadcn, purpose-built to sit next to it, Vercel-backed) — use
-   **"Tremor Raw"** (copy-paste distribution), NOT the `@tremor/react` npm package (stale,
-   last published 2 years ago). TanStack Table for the findings/data-table views.
-   Runner-up considered and rejected: Ant Design Pro — heaviest dependency tree (48 direct
-   deps) of any option compared, CSS-in-JS runtime perf cost, hard to reskin away from its
-   house look — poor fit for a codebase that's been deliberately lean everywhere else.
-   **Known risk to actively avoid, not just note**: Next.js on Railway (not Vercel-hosted)
-   has real documented 2026 friction concentrated in ISR/edge-caching and heavy
-   Server-Action-driven mutation flows — this app doesn't need either yet (no public
-   traffic, plain DB reads), so the mitigation is simply not reaching for those features,
-   not avoiding Next.js. Sources: stackandsails.substack.com/p/railway-reliable-for-nextjs-2026,
-   github.com/tremorlabs/tremor, shadcnstudio.com/blog/ant-design-vs-shadcn.
+5. ~~**Nav/IA: LOCKED.** §1's pillar-first structure (Overview / SEO / AEO / GEO / Reports,
+   plus Account+Brand settings from §3)~~ — **SUPERSEDED 2026-09-30, see item 7.** Jules built
+   exactly this locked spec (PR#57, PR#58) and a separate scaffold (PR#62); Johnny rejected all
+   three as generic/thoughtless ("so thoughtless, tasteless, soulless... layouts, the approach,
+   nav on top — everything is so badly managed"). The nav/IA lock itself was the problem, not
+   just the execution — a fresh, genuinely free-hand design pass replaced it. Scope constraints
+   (internal/pilot-only, no public signup/billing/OAuth, pre-Phase-5) still hold.
+6. ~~**Frontend framework/UI kit: LOCKED — Next.js (App Router) + shadcn/ui + Tremor + TanStack
+   Table.**~~ — **Next.js (App Router) stays the implementation target** (infra decision, not a
+   design one — never in question). **shadcn/ui + Tremor + TanStack Table is SUPERSEDED** along
+   with item 5's nav/IA — the component-kit choice was made in service of a nav/IA spec that
+   itself got rejected and replaced; re-decide the kit (if any) once the approved design (item 7)
+   is actually implemented in Next.js, rather than carrying forward a choice made for a
+   discarded layout.
 
-Everything else below (nav/IA, pillar retagging, OSS feature scope) reflects real discussion
-and is ready to build against — it was never blocked on the infra question.
+**As of 2026-10-01:**
+
+7. **UI direction: Codex-led redesign ("Signal") approved, replaces items 5-6 above.**
+   After the PR#57/58/62 rejection, the whole nav/IA/visual-design call was handed to Codex
+   (`gpt-6-astra`, via the `codex:codex-rescue` subagent) with a deliberately free hand —
+   no prior IA/nav/layout decisions passed to it, full product/functional scope given instead
+   (all 28 modules across SEO/AEO/GEO + Cross-pillar, the real data model, the "SEMrush killer"
+   positioning). Two rounds:
+   - **Round 1** (`apps/web/index.html` + `briefing.html`/`atlas.html`/`workbench.html`, 3
+     directions): genuinely real, reviewed via 9 real screenshots, but critiqued as generic/
+     "AI-slop" — shared pastel/pill-badge/flat-bar visual language across all 3, zero real
+     charts, user journey not thought through.
+   - **Round 2** (`apps/web/signal/`, one single concentrated direction per Johnny's explicit
+     instruction not to remix the round-1 attempts): grounded in Semrush's real, MIT-licensed
+     Intergalactic design system (`github.com/semrush/intergalactic` — studied, not installed;
+     local ISC-licensed D3 path/shape libs generate real chart geometry). Delivers: real D3
+     trend charts (composite health score with annotated events, organic clicks, AI citation
+     rate vs. a named competitor), 5 per-engine AI-visibility sparklines, an explicit
+     SEO→AEO→GEO causality card, a guided 4-step Finding→Evidence→Fix→Impact journey with an
+     honest "estimated impact, not a promised ranking" disclaimer, and the full 28-module
+     catalog surface (including rank-tracking and schema-editor views) with room reserved for
+     deferred features (Explore, Agent access) rather than omitting them. Johnny's verdict:
+     "this is much better." Codex's own Playwright-verified test suite + 15 screenshots in
+     `apps/web/signal/verification/`.
+   - **Scope note**: static HTML/CSS/JS mockup only, by design — Next.js App Router/TypeScript
+     remains the implementation target (item 6), not yet scaffolded against this direction.
+   - **Thread kept alive for continuation**: `01a0f664-6bb6-7e71-bc8c-8d819048a50c` — resume
+     this thread for any further Signal iteration, never start fresh.
+
+Everything else below (pillar retagging, OSS feature scope) reflects real discussion and was
+never blocked on the UI question. The §1/§3 nav/IA content below is superseded by item 7 and
+kept only as a record of what was tried and rejected, not as a spec to build against.
 
 ---
 
@@ -253,6 +274,14 @@ these fired to Jules 2026-09-27**, tracked with session IDs in the xlsx "Feature
 **Considered and rejected**: GA4-style Realtime as a *standalone heavyweight feature* was
 initially rejected, then correctly reversed (see §4) once the marginal-cost reasoning was
 applied properly — kept here as a record of the correction, not a live open item.
+
+**Verified 2026-10-01**: all 11 sessions fired 2026-09-27 against this backlog cross-checked
+against real GitHub PR state (not Jules's self-reported session status) — all merged (PR#45-54,
+56), full `tsc -b` and unit-test run clean on synced master. Per-PR detail lives in
+`3EO_Progress_vs_Plan.xlsx`'s Platform Infrastructure / Tasks sheets, not duplicated here per
+the doc-ownership rule above. The one item still genuinely open: server-log-based AI-crawler
+verification (xlsx "Feature Backlog (ideas)" #1) — blocked on a real product decision (how would
+we even get a client's server logs), not a coding task yet.
 
 ## 6. Infra: AI-citation data source (Hetzner vs Bright Data vs DataForSEO)
 

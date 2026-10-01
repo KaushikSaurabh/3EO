@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>3EO — Visibility, connected</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%232b4ce5'/%3E%3Ctext x='8' y='29' font-family='Arial' font-weight='bold' font-size='27' fill='white'%3E3%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="signal.css">
+  <script defer src="vendor/d3-path.min.js"></script>
+  <script defer src="vendor/d3-shape.min.js"></script>
+  <script defer src="module-data.js"></script>
+  <script defer src="workspace.js"></script>
+  <script defer src="signal.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <aside class="sidebar" aria-label="Workspace navigation">
+    <a class="brand" href="#overview" aria-label="3EO overview"><span class="brand-mark">3<span>EO</span><i></i></span><span class="brand-caption">Search. Answers. Presence.</span></a>
+    <div class="workspace"><span class="site-icon">e.</span><div><strong>edunews.today</strong><span>Education &amp; news</span></div></div>
+    <nav id="navigation"></nav>
+    <div class="sidebar-bottom"><div class="status-dot"></div><span>Monitoring is on<small>Last check · today, 06:12</small></span><a href="#automation" aria-label="View automation status">↗</a></div>
+  </aside>
+  <div class="app-shell">
+    <header class="topbar"><div class="breadcrumbs"><span class="mini-logo">3EO</span><span>edunews.today</span><span class="slash">/</span><strong id="section-name">Overview</strong></div><div class="topbar-right"><button id="find-anything" class="command-trigger" aria-label="Find anything"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><span>Find anything</span><kbd>Ctrl K</kbd></button><span class="demo-label">Demo</span><button class="icon-button" id="help-button" aria-label="About this demo">?</button><span class="avatar" aria-label="Internal pilot">J</span></div></header>
+    <main id="main" tabindex="-1"></main>
+    <footer class="app-footer"><span>3EO <span class="footer-dot">·</span> One connected view of search.</span><span>Illustrative data · 30 Sep 2026 <button class="text-button" id="reset-demo">Reset demo</button></span></footer>
+  </div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <dialog id="detail-dialog"><div id="dialog-body"></div><form method="dialog"><button class="button secondary">Close</button></form></dialog>
+  <noscript>This interactive mockup needs JavaScript enabled. All assets run locally; no account or connection is needed.</noscript>
+</body>
+</html>

@@ -2,6 +2,7 @@
 *.tmp
 .DS_Store
 Thumbs.db
+debug.log
 
 # app
 node_modules/
