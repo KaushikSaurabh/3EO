@@ -51,26 +51,70 @@ export const backlinkAuditTask: TaskModule = {
 
         let findingsWritten = 0;
 
+        let touchedIds: string[] = [];
+
         if (backlinksSpamScore >= 30) {
-          const findingRow = {
-            tenant_id: ctx.tenantId,
-            task_id: "backlink-audit",
-            run_id: input.runId,
-            finding_type: "toxic_backlink_profile",
-            severity: "warning" as const,
-            entity_url: input.target,
-            detail: JSON.stringify({ rank, backlinks, referringDomains, backlinksSpamScore }),
-            first_seen_at: now,
-            last_seen_at: now,
-          };
+          const findingType = "toxic_backlink_profile";
+          const detailStr = JSON.stringify({ rank, backlinks, referringDomains, backlinksSpamScore });
+          const entityUrl = input.target;
 
-          await ctx.db
-            .insertInto("findings")
-            .values([findingRow])
-            .execute();
+          const existing = await ctx.db
+            .selectFrom("findings")
+            .select("id")
+            .where("tenant_id", "=", ctx.tenantId)
+            .where("task_id", "=", "backlink-audit")
+            .where("finding_type", "=", findingType)
+            .where("entity_url", "=", entityUrl)
+            .where("resolved_at", "is", null)
+            .executeTakeFirst();
 
+          if (existing) {
+            await ctx.db
+              .updateTable("findings")
+              .set({
+                last_seen_at: now,
+                detail: detailStr,
+                run_id: input.runId,
+                severity: "warning",
+              })
+              .where("id", "=", existing.id)
+              .execute();
+            touchedIds.push(existing.id);
+          } else {
+            const inserted = await ctx.db
+              .insertInto("findings")
+              .values({
+                tenant_id: ctx.tenantId,
+                task_id: "backlink-audit",
+                run_id: input.runId,
+                finding_type: findingType,
+                severity: "warning",
+                entity_url: entityUrl,
+                detail: detailStr,
+                first_seen_at: now,
+                last_seen_at: now,
+              })
+              .returning("id")
+              .executeTakeFirst();
+            if (inserted) {
+              touchedIds.push(inserted.id);
+            }
+          }
           findingsWritten = 1;
         }
+
+        let resolveQuery = ctx.db
+          .updateTable("findings")
+          .set({ resolved_at: new Date() })
+          .where("tenant_id", "=", ctx.tenantId)
+          .where("task_id", "=", "backlink-audit")
+          .where("finding_type", "=", "toxic_backlink_profile")
+          .where("resolved_at", "is", null);
+
+        if (touchedIds.length > 0) {
+          resolveQuery = resolveQuery.where("id", "not in", touchedIds);
+        }
+        await resolveQuery.execute();
 
         return {
           metricsWritten: 1,

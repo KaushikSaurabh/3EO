@@ -90,14 +90,108 @@ export const schemaValidationTask: TaskModule = {
         });
 
         if (findingsRows.length === 0) {
+          // Resolve any open findings
+          const openTypesQuery = await ctx.db
+            .selectFrom("findings")
+            .select("finding_type")
+            .distinct()
+            .where("tenant_id", "=", ctx.tenantId)
+            .where("task_id", "=", "schema-validation")
+            .where("resolved_at", "is", null)
+            .execute();
+
+          for (const row of openTypesQuery) {
+            await ctx.db
+              .updateTable("findings")
+              .set({ resolved_at: new Date() })
+              .where("tenant_id", "=", ctx.tenantId)
+              .where("task_id", "=", "schema-validation")
+              .where("finding_type", "=", row.finding_type)
+              .where("resolved_at", "is", null)
+              .execute();
+          }
+
           ctx.logger.info("schema-validation: no findings to write (all schemas valid)");
           return { written: 0 };
         }
 
-        await ctx.db
-          .insertInto("findings")
-          .values(findingsRows)
+        let touchedIds: string[] = [];
+        const seenFindingTypes = new Set<string>();
+
+        for (const finding of findingsRows) {
+          seenFindingTypes.add(finding.finding_type);
+          const detailStr = finding.detail;
+
+          const existing = await ctx.db
+            .selectFrom("findings")
+            .select("id")
+            .where("tenant_id", "=", ctx.tenantId)
+            .where("task_id", "=", "schema-validation")
+            .where("finding_type", "=", finding.finding_type)
+            .where("entity_url", "=", finding.entity_url)
+            .where("resolved_at", "is", null)
+            .executeTakeFirst();
+
+          if (existing) {
+            await ctx.db
+              .updateTable("findings")
+              .set({
+                last_seen_at: new Date(),
+                detail: detailStr,
+                run_id: finding.run_id,
+                severity: finding.severity,
+              })
+              .where("id", "=", existing.id)
+              .execute();
+            touchedIds.push(existing.id);
+          } else {
+            const inserted = await ctx.db
+              .insertInto("findings")
+              .values({
+                tenant_id: finding.tenant_id,
+                task_id: finding.task_id,
+                run_id: finding.run_id,
+                finding_type: finding.finding_type,
+                severity: finding.severity,
+                entity_url: finding.entity_url,
+                detail: detailStr,
+                first_seen_at: new Date(),
+                last_seen_at: new Date(),
+              })
+              .returning("id")
+              .executeTakeFirst();
+            if (inserted) {
+              touchedIds.push(inserted.id);
+            }
+          }
+        }
+
+        // We need to resolve open findings that we didn't touch.
+        // First get distinct finding types for this task that are open.
+        const openTypesQuery = await ctx.db
+          .selectFrom("findings")
+          .select("finding_type")
+          .distinct()
+          .where("tenant_id", "=", ctx.tenantId)
+          .where("task_id", "=", "schema-validation")
+          .where("resolved_at", "is", null)
           .execute();
+
+        const openTypes = openTypesQuery.map(row => row.finding_type);
+        for (const type of openTypes) {
+          let resolveQuery = ctx.db
+            .updateTable("findings")
+            .set({ resolved_at: new Date() })
+            .where("tenant_id", "=", ctx.tenantId)
+            .where("task_id", "=", "schema-validation")
+            .where("finding_type", "=", type)
+            .where("resolved_at", "is", null);
+
+          if (touchedIds.length > 0) {
+            resolveQuery = resolveQuery.where("id", "not in", touchedIds);
+          }
+          await resolveQuery.execute();
+        }
 
         ctx.logger.info("schema-validation: written findings to db", {
           count: findingsRows.length,

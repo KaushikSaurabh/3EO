@@ -252,14 +252,71 @@ export const aiCrawlerAuditTask: TaskModule = {
           });
         }
 
-        if (findingsToInsert.length === 0) {
-          ctx.logger.info("ai-crawler-audit: no findings recorded (all checks passed)", {
-            siteUrl: input.siteUrl,
-          });
-          return { findingsCount: 0 };
+        let touchedIds: string[] = [];
+        const seenFindingTypes = new Set<string>();
+
+        // Note: The possible finding types from this module are:
+        // "fetch_failed", "crawler_access_blocked", "empty_csr_shell"
+        const allPossibleFindingTypes = ["fetch_failed", "crawler_access_blocked", "empty_csr_shell"];
+
+        for (const f of findingsToInsert) {
+          seenFindingTypes.add(f.finding_type);
+          const detailStr = JSON.stringify(f.detail);
+
+          const existing = await ctx.db
+            .selectFrom("findings")
+            .select("id")
+            .where("tenant_id", "=", ctx.tenantId)
+            .where("task_id", "=", "ai-crawler-audit")
+            .where("finding_type", "=", f.finding_type)
+            .where("entity_url", "=", f.entity_url)
+            .where("resolved_at", "is", null)
+            .executeTakeFirst();
+
+          if (existing) {
+            await ctx.db
+              .updateTable("findings")
+              .set({
+                last_seen_at: new Date(),
+                detail: detailStr,
+                run_id: f.run_id,
+                severity: f.severity,
+              })
+              .where("id", "=", existing.id)
+              .execute();
+            touchedIds.push(existing.id);
+          } else {
+            const inserted = await ctx.db
+              .insertInto("findings")
+              .values({
+                ...f,
+                detail: detailStr,
+                first_seen_at: new Date(),
+                last_seen_at: new Date(),
+              })
+              .returning("id")
+              .executeTakeFirst();
+            if (inserted) {
+              touchedIds.push(inserted.id);
+            }
+          }
         }
 
-        await ctx.db.insertInto("findings").values(findingsToInsert.map((f) => ({ ...f, detail: JSON.stringify(f.detail) }))).execute();
+        // Resolve untouched open findings for ALL types this module can produce
+        for (const type of allPossibleFindingTypes) {
+          let resolveQuery = ctx.db
+            .updateTable("findings")
+            .set({ resolved_at: new Date() })
+            .where("tenant_id", "=", ctx.tenantId)
+            .where("task_id", "=", "ai-crawler-audit")
+            .where("finding_type", "=", type)
+            .where("resolved_at", "is", null);
+
+          if (touchedIds.length > 0) {
+            resolveQuery = resolveQuery.where("id", "not in", touchedIds);
+          }
+          await resolveQuery.execute();
+        }
 
         ctx.logger.info("ai-crawler-audit: recorded findings", {
           count: findingsToInsert.length,
