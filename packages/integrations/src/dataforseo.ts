@@ -1,5 +1,5 @@
 import { RateLimiter } from "./rate-limiter.js";
-import type { DataforseoClient, SerpResult, BacklinksSummary, KeywordVolume } from "@3eo/tasks";
+import type { DataforseoClient, SerpResult, BacklinksSummary, KeywordVolume, BacklinkGapItem } from "@3eo/tasks";
 
 export function createDataforseoClient(
   login: string,
@@ -120,6 +120,34 @@ export function createDataforseoClient(
         isNew: item.is_new ?? false,
         isLost: item.is_lost ?? false
       }));
+      return { data, costUsd: result.costUsd };
+    },
+    async fetchBacklinkGap(targets: string[], excludeTargets: string[], limit?: number) {
+      const targetsMap: Record<string, string> = {};
+      targets.slice(0, 20).forEach((target, index) => {
+        targetsMap[String(index + 1)] = target;
+      });
+
+      const result = await makeRequest<any>("POST", "/backlinks/domain_intersection/live", [{
+        targets: targetsMap,
+        exclude_targets: excludeTargets.slice(0, 10),
+        limit: limit ?? 100
+      }]);
+
+      const items = result.data.tasks?.[0]?.result?.[0]?.items || [];
+      const data: BacklinkGapItem[] = items.map((item: any) => {
+        const intersection = item.domain_intersection || {};
+        const keys = Object.keys(intersection);
+        const primaryInfo = keys.length > 0 ? intersection[keys[0]] : null;
+
+        return {
+          domain: primaryInfo?.target || item.domain || "",
+          rank: primaryInfo?.rank ?? null,
+          backlinks: primaryInfo?.backlinks ?? null,
+          referringDomains: primaryInfo?.referring_domains ?? null,
+          targetIntersection: item.target_intersection || {}
+        };
+      });
       return { data, costUsd: result.costUsd };
     },
     async fetchKeywordSearchVolume(keywords: string[], locationCode: number, languageCode: string) {
