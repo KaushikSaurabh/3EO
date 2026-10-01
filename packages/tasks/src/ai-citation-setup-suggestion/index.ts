@@ -181,20 +181,67 @@ Generate a JSON object with the following schema:
           nicheQueries
         };
 
-        await ctx.db
-          .insertInto("findings")
-          .values({
-            tenant_id: ctx.tenantId,
-            task_id: "ai-citation-setup-suggestion",
-            run_id: runId,
-            finding_type: "ai_citation_setup_suggestion",
-            severity: "info",
-            entity_url: trackedDomain,
-            detail: JSON.stringify(suggestion),
-            first_seen_at: new Date(),
-            last_seen_at: new Date(),
-          })
-          .execute();
+        const findingType = "ai_citation_setup_suggestion";
+        const entityUrl = trackedDomain;
+        const detailStr = JSON.stringify(suggestion);
+        let touchedIds: string[] = [];
+
+        const existing = await ctx.db
+          .selectFrom("findings")
+          .select("id")
+          .where("tenant_id", "=", ctx.tenantId)
+          .where("task_id", "=", "ai-citation-setup-suggestion")
+          .where("finding_type", "=", findingType)
+          .where("entity_url", "=", entityUrl)
+          .where("resolved_at", "is", null)
+          .executeTakeFirst();
+
+        if (existing) {
+          await ctx.db
+            .updateTable("findings")
+            .set({
+              last_seen_at: new Date(),
+              detail: detailStr,
+              run_id: runId,
+              severity: "info",
+            })
+            .where("id", "=", existing.id)
+            .execute();
+          touchedIds.push(existing.id);
+        } else {
+          const inserted = await ctx.db
+            .insertInto("findings")
+            .values({
+              tenant_id: ctx.tenantId,
+              task_id: "ai-citation-setup-suggestion",
+              run_id: runId,
+              finding_type: findingType,
+              severity: "info",
+              entity_url: entityUrl,
+              detail: detailStr,
+              first_seen_at: new Date(),
+              last_seen_at: new Date(),
+            })
+            .returning("id")
+            .executeTakeFirst();
+          if (inserted) {
+            touchedIds.push(inserted.id);
+          }
+        }
+
+        // Resolve untouched open findings for this type
+        let resolveQuery = ctx.db
+          .updateTable("findings")
+          .set({ resolved_at: new Date() })
+          .where("tenant_id", "=", ctx.tenantId)
+          .where("task_id", "=", "ai-citation-setup-suggestion")
+          .where("finding_type", "=", findingType)
+          .where("resolved_at", "is", null);
+
+        if (touchedIds.length > 0) {
+          resolveQuery = resolveQuery.where("id", "not in", touchedIds);
+        }
+        await resolveQuery.execute();
 
         ctx.logger.info("ai-citation-setup-suggestion: saved suggestion", { baseUrl, runId });
 

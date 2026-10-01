@@ -13,10 +13,35 @@ vi.mock("@3eo/integrations", async (importOriginal) => {
 
 describe("ai-citation-setup-suggestion", () => {
   const step = aiCitationSetupSuggestionTask.steps[0];
+  const executeTakeFirst = vi.fn().mockResolvedValue(undefined);
+  const returning = vi.fn().mockReturnValue({ executeTakeFirst: vi.fn().mockResolvedValue({ id: "id-1" }) });
+  const execute = vi.fn().mockResolvedValue(undefined);
+  const values = vi.fn().mockReturnValue({ returning, execute });
+  const insertInto = vi.fn().mockReturnValue({ values });
+
+  const resolveWhere5 = vi.fn().mockReturnValue({ execute });
+  const resolveWhere4 = vi.fn().mockReturnValue({ where: resolveWhere5, execute });
+  const resolveWhere3 = vi.fn().mockReturnValue({ where: resolveWhere4, execute });
+  const resolveWhere2 = vi.fn().mockReturnValue({ where: resolveWhere3, execute });
+  const resolveWhere1 = vi.fn().mockReturnValue({ where: resolveWhere2, execute });
+  const setResolved = vi.fn().mockReturnValue({ where: resolveWhere1 });
+
+  const updateTable = vi.fn((table) => { return { set: table === "findings" ? setResolved : vi.fn() } });
+
+
+  const where5 = vi.fn().mockReturnValue({ executeTakeFirst });
+  const where4 = vi.fn().mockReturnValue({ where: where5 });
+  const where3 = vi.fn().mockReturnValue({ where: where4 });
+  const where2 = vi.fn().mockReturnValue({ where: where3 });
+  const where1 = vi.fn().mockReturnValue({ where: where2 });
+  const select = vi.fn().mockReturnValue({ where: where1 });
+  const selectFrom = vi.fn().mockReturnValue({ select });
+
   const dbMock = {
-    insertInto: vi.fn().mockReturnThis(),
-    values: vi.fn().mockReturnThis(),
-    execute: vi.fn().mockResolvedValue(undefined),
+    insertInto,
+    selectFrom,
+    updateTable,
+    values,
   };
 
   beforeEach(() => {

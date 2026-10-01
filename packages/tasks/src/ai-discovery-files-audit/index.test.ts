@@ -9,10 +9,33 @@ const mockLogger = {
   error: vi.fn(),
 };
 
+const executeTakeFirst = vi.fn().mockResolvedValue(undefined);
+const execute = vi.fn().mockResolvedValue(undefined);
+const returning = vi.fn().mockReturnValue({ executeTakeFirst: vi.fn().mockResolvedValue({ id: "id-1" }) });
+const values = vi.fn().mockReturnValue({ returning, execute });
+const insertInto = vi.fn().mockReturnValue({ values });
+
+const updateWhere1 = vi.fn().mockReturnValue({ execute });
+const updateWhere2 = vi.fn().mockReturnValue({ where: updateWhere1, execute });
+const updateWhere3 = vi.fn().mockReturnValue({ where: updateWhere2, execute });
+const updateWhere4 = vi.fn().mockReturnValue({ where: updateWhere3, execute });
+const updateWhere5 = vi.fn().mockReturnValue({ where: updateWhere4, execute });
+const setUpdate = vi.fn().mockReturnValue({ where: updateWhere5 });
+const updateTable = vi.fn().mockReturnValue({ set: setUpdate });
+
+const selectWhere5 = vi.fn().mockReturnValue({ executeTakeFirst });
+const selectWhere4 = vi.fn().mockReturnValue({ where: selectWhere5 });
+const selectWhere3 = vi.fn().mockReturnValue({ where: selectWhere4 });
+const selectWhere2 = vi.fn().mockReturnValue({ where: selectWhere3 });
+const selectWhere1 = vi.fn().mockReturnValue({ where: selectWhere2 });
+const select = vi.fn().mockReturnValue({ where: selectWhere1 });
+const selectFrom = vi.fn().mockReturnValue({ select });
+
 const mockDb = {
-  insertInto: vi.fn().mockReturnThis(),
-  values: vi.fn().mockReturnThis(),
-  execute: vi.fn(),
+  insertInto,
+  selectFrom,
+  updateTable,
+  values
 };
 
 const mockCtx = {
@@ -194,11 +217,8 @@ describe("aiDiscoveryFilesAuditTask", () => {
 
     expect(res).toEqual({ findingsCount: 2 });
     expect(mockDb.insertInto).toHaveBeenCalledWith("findings");
-    const valuesCall = mockDb.values as any;
-    const inserted = valuesCall.mock.calls[0][0];
-    expect(inserted).toHaveLength(2);
-
-    const llmsResult = inserted.find((i: any) => i.entity_url === "https://example.com/llms.txt");
+        expect(values).toHaveBeenCalledWith(expect.objectContaining({ entity_url: "https://example.com/llms.txt" }));
+    const llmsResult = mockDb.values.mock.calls.find((call: any) => call[0]?.entity_url === "https://example.com/llms.txt")?.[0];
     expect(llmsResult).toMatchObject({
       tenant_id: "test-tenant",
       task_id: "ai-discovery-files-audit",
@@ -207,7 +227,7 @@ describe("aiDiscoveryFilesAuditTask", () => {
       severity: "medium",
     });
 
-    const otherResult = inserted.find((i: any) => i.entity_url === "https://example.com/ai-agents.json");
+    const otherResult = mockDb.values.mock.calls.find((call: any) => call[0]?.entity_url === "https://example.com/ai-agents.json")?.[0];
     expect(otherResult).toMatchObject({
       severity: "warning",
     });
@@ -226,10 +246,8 @@ describe("aiDiscoveryFilesAuditTask", () => {
 
     expect(res).toEqual({ findingsCount: 1 });
     expect(mockDb.insertInto).toHaveBeenCalledWith("findings");
-    const valuesCall = mockDb.values as any;
-    const inserted = valuesCall.mock.calls[0][0];
-    expect(inserted).toHaveLength(1);
-    expect(inserted[0]).toMatchObject({
+        const inserted = mockDb.values.mock.calls[0][0];
+    expect(inserted).toMatchObject({
       tenant_id: "test-tenant",
       task_id: "ai-discovery-files-audit",
       run_id: "run-1",
@@ -237,7 +255,7 @@ describe("aiDiscoveryFilesAuditTask", () => {
       severity: "medium",
       entity_url: "https://example.com/llms.txt",
     });
-    const parsedDetail = JSON.parse(inserted[0].detail);
+    const parsedDetail = JSON.parse(inserted.detail);
     expect(parsedDetail.message).toContain("empty or implausible");
   });
 
@@ -254,10 +272,8 @@ describe("aiDiscoveryFilesAuditTask", () => {
 
     expect(res).toEqual({ findingsCount: 1 });
     expect(mockDb.insertInto).toHaveBeenCalledWith("findings");
-    const valuesCall = mockDb.values as any;
-    const inserted = valuesCall.mock.calls[0][0];
-    expect(inserted).toHaveLength(1);
-    expect(inserted[0]).toMatchObject({
+        const inserted = mockDb.values.mock.calls[0][0];
+    expect(inserted).toMatchObject({
       tenant_id: "test-tenant",
       task_id: "ai-discovery-files-audit",
       run_id: "run-1",
@@ -281,10 +297,8 @@ describe("aiDiscoveryFilesAuditTask", () => {
 
     expect(res).toEqual({ findingsCount: 1 });
     expect(mockDb.insertInto).toHaveBeenCalledWith("findings");
-    const valuesCall = mockDb.values as any;
-    const inserted = valuesCall.mock.calls[0][0];
-    expect(inserted).toHaveLength(1);
-    expect(inserted[0]).toMatchObject({
+        const inserted = mockDb.values.mock.calls[0][0];
+    expect(inserted).toMatchObject({
       tenant_id: "test-tenant",
       task_id: "ai-discovery-files-audit",
       run_id: "run-1",
@@ -292,7 +306,7 @@ describe("aiDiscoveryFilesAuditTask", () => {
       severity: "error",
       entity_url: "https://example.com", // Aggregate uses baseUrl
     });
-    const parsedDetail = JSON.parse(inserted[0].detail);
+    const parsedDetail = JSON.parse(inserted.detail);
     expect(parsedDetail.message).toContain("/llms.txt");
     expect(parsedDetail.message).toContain("/identity.json");
   });

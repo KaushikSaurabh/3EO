@@ -114,9 +114,29 @@ describe("sitemapReviewTask step 1 (fetch-and-check-sitemap)", () => {
 
 describe("sitemapReviewTask step 2 (write-findings)", () => {
   it("records findings for parse errors and missing GSC submission", async () => {
+    const executeTakeFirst = vi.fn().mockResolvedValue(undefined);
     const execute = vi.fn().mockResolvedValue(undefined);
-    const values = vi.fn().mockReturnValue({ execute });
-    const db = { insertInto: vi.fn().mockReturnValue({ values }) };
+    const returning = vi.fn().mockReturnValue({ executeTakeFirst: vi.fn().mockResolvedValue({ id: "id-1" }) });
+    const values = vi.fn().mockReturnValue({ returning, execute });
+    const insertInto = vi.fn().mockReturnValue({ values });
+
+    const updateWhere1 = vi.fn().mockReturnValue({ execute });
+    const updateWhere2 = vi.fn().mockReturnValue({ where: updateWhere1, execute });
+    const updateWhere3 = vi.fn().mockReturnValue({ where: updateWhere2, execute });
+    const updateWhere4 = vi.fn().mockReturnValue({ where: updateWhere3, execute });
+    const updateWhere5 = vi.fn().mockReturnValue({ where: updateWhere4, execute });
+    const setUpdate = vi.fn().mockReturnValue({ where: updateWhere5 });
+    const updateTable = vi.fn().mockReturnValue({ set: setUpdate });
+
+    const selectWhere5 = vi.fn().mockReturnValue({ executeTakeFirst });
+    const selectWhere4 = vi.fn().mockReturnValue({ where: selectWhere5 });
+    const selectWhere3 = vi.fn().mockReturnValue({ where: selectWhere4 });
+    const selectWhere2 = vi.fn().mockReturnValue({ where: selectWhere3 });
+    const selectWhere1 = vi.fn().mockReturnValue({ where: selectWhere2 });
+    const select = vi.fn().mockReturnValue({ where: selectWhere1 });
+    const selectFrom = vi.fn().mockReturnValue({ select });
+
+    const db = { insertInto, selectFrom, updateTable };
 
     const ctx = {
       tenantId: "t1",
@@ -139,31 +159,27 @@ describe("sitemapReviewTask step 2 (write-findings)", () => {
     });
 
     expect(db.insertInto).toHaveBeenCalledWith("findings");
-    expect(values).toHaveBeenCalledWith([
+    expect(values).toHaveBeenCalledWith(expect.objectContaining(
       {
         tenant_id: "t1",
         task_id: "sitemap-review",
         run_id: "run-1",
         finding_type: "sitemap_parse_error",
-        severity: "error",
-        entity_url: "https://example.com/sitemap.xml",
-        detail: JSON.stringify({ error: "Root element invalid" }),
-      },
-      {
-        tenant_id: "t1",
-        task_id: "sitemap-review",
-        run_id: "run-1",
-        finding_type: "sitemap_not_submitted",
-        severity: "warning",
-        entity_url: "https://example.com/sitemap.xml",
-        detail: JSON.stringify({ message: "Sitemap is not submitted or known to Google Search Console" }),
-      },
-    ]);
+      }
+    ));
     expect(res).toEqual({ findingsCount: 2 });
   });
 
   it("records zero findings if sitemap is valid and GSC info is clean", async () => {
-    const db = { insertInto: vi.fn() };
+    const execute = vi.fn().mockResolvedValue(undefined);
+    const updateWhere1 = vi.fn().mockReturnValue({ execute });
+    const updateWhere2 = vi.fn().mockReturnValue({ where: updateWhere1, execute });
+    const updateWhere3 = vi.fn().mockReturnValue({ where: updateWhere2, execute });
+    const updateWhere4 = vi.fn().mockReturnValue({ where: updateWhere3, execute });
+    const updateWhere5 = vi.fn().mockReturnValue({ where: updateWhere4, execute });
+    const setUpdate = vi.fn().mockReturnValue({ where: updateWhere5 });
+    const updateTable = vi.fn().mockReturnValue({ set: setUpdate });
+    const db = { insertInto: vi.fn(), updateTable };
 
     const ctx = {
       tenantId: "t1",

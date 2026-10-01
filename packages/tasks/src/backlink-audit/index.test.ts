@@ -20,7 +20,25 @@ describe("backlinkAuditTask.steps[0] (audit)", () => {
     const valuesMetrics = vi.fn().mockReturnValue({ onConflict: onConflictMetrics });
 
     const executeFindings = vi.fn().mockResolvedValue(undefined);
-    const valuesFindings = vi.fn().mockReturnValue({ execute: executeFindings });
+    const executeTakeFirst = vi.fn().mockResolvedValue(undefined);
+    const returning = vi.fn().mockReturnValue({ executeTakeFirst: vi.fn().mockResolvedValue({ id: "id-1" }) });
+    const valuesFindings = vi.fn().mockReturnValue({ returning, execute: executeFindings });
+
+    const updateWhere1 = vi.fn().mockReturnValue({ execute: executeFindings });
+    const updateWhere2 = vi.fn().mockReturnValue({ where: updateWhere1, execute: executeFindings });
+    const updateWhere3 = vi.fn().mockReturnValue({ where: updateWhere2, execute: executeFindings });
+    const updateWhere4 = vi.fn().mockReturnValue({ where: updateWhere3, execute: executeFindings });
+    const updateWhere5 = vi.fn().mockReturnValue({ where: updateWhere4, execute: executeFindings });
+    const setUpdate = vi.fn().mockReturnValue({ where: updateWhere5 });
+    const updateTable = vi.fn().mockReturnValue({ set: setUpdate });
+
+    const selectWhere5 = vi.fn().mockReturnValue({ executeTakeFirst });
+    const selectWhere4 = vi.fn().mockReturnValue({ where: selectWhere5 });
+    const selectWhere3 = vi.fn().mockReturnValue({ where: selectWhere4 });
+    const selectWhere2 = vi.fn().mockReturnValue({ where: selectWhere3 });
+    const selectWhere1 = vi.fn().mockReturnValue({ where: selectWhere2 });
+    const select = vi.fn().mockReturnValue({ where: selectWhere1 });
+    const selectFrom = vi.fn().mockReturnValue({ select });
 
     const db = {
       insertInto: vi.fn((table) => {
@@ -32,6 +50,8 @@ describe("backlinkAuditTask.steps[0] (audit)", () => {
         }
         throw new Error(`Unexpected table: ${table}`);
       }),
+      selectFrom,
+      updateTable
     };
 
     const ctx = {
@@ -67,7 +87,6 @@ describe("backlinkAuditTask.steps[0] (audit)", () => {
 
     expect(db.insertInto).toHaveBeenCalledWith("findings");
     expect(valuesFindings).toHaveBeenCalledWith(
-      expect.arrayContaining([
         expect.objectContaining({
           tenant_id: "t1",
           task_id: "backlink-audit",
@@ -76,8 +95,7 @@ describe("backlinkAuditTask.steps[0] (audit)", () => {
           severity: "warning",
           entity_url: "https://example.com",
           detail: JSON.stringify({ rank: 50, backlinks: 1000, referringDomains: 200, backlinksSpamScore: 35 }),
-        }),
-      ])
+        })
     );
     expect(executeFindings).toHaveBeenCalled();
 
@@ -101,6 +119,14 @@ describe("backlinkAuditTask.steps[0] (audit)", () => {
     const onConflictMetrics = vi.fn().mockReturnValue({ execute: executeMetrics });
     const valuesMetrics = vi.fn().mockReturnValue({ onConflict: onConflictMetrics });
 
+    const executeFindings = vi.fn().mockResolvedValue(undefined);
+    const updateWhere1 = vi.fn().mockReturnValue({ execute: executeFindings });
+    const updateWhere2 = vi.fn().mockReturnValue({ where: updateWhere1, execute: executeFindings });
+    const updateWhere3 = vi.fn().mockReturnValue({ where: updateWhere2, execute: executeFindings });
+    const updateWhere4 = vi.fn().mockReturnValue({ where: updateWhere3, execute: executeFindings });
+    const updateWhere5 = vi.fn().mockReturnValue({ where: updateWhere4, execute: executeFindings });
+    const setUpdate = vi.fn().mockReturnValue({ where: updateWhere5 });
+    const updateTable = vi.fn().mockReturnValue({ set: setUpdate });
     const db = {
       insertInto: vi.fn((table) => {
         if (table === "metrics") {
@@ -108,6 +134,7 @@ describe("backlinkAuditTask.steps[0] (audit)", () => {
         }
         throw new Error(`Unexpected table: ${table}`);
       }),
+      updateTable,
     };
 
     const ctx = {
