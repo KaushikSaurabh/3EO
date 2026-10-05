@@ -8,6 +8,6 @@
     "dev": "node preview.mjs",
     "test:mockups": "python tests/review_mockups.py",
     "dev:signal": "node signal/serve.mjs",
-    "test:signal": "python signal/tests/test_journey.py && python signal/tests/test_interactions.py && python signal/tests/test_workspace.py"
+    "test:signal": "python signal/tests/test_journey.py && python signal/tests/test_interactions.py && python signal/tests/test_workspace.py && python signal/tests/test_module_flows.py"
   }
 }

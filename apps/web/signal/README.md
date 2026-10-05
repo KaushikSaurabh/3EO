@@ -1,100 +1,102 @@
-# 3EO — Visibility, connected
-
-One fresh design direction. The previous mockups and their supporting design files were not opened, reused, or modified. This directory is self-contained, with no runtime network dependency or backend connection.
+# Signal — 3EO workspace prototype
 
 ## Open
 
-Double-click `C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\index.html`.
-
-Or, from the monorepo root:
+From the monorepo root:
 
 ```powershell
 npm run dev:signal --workspace=@3eo/web
 ```
 
-Open **http://127.0.0.1:4310**. This new command does not run the old preview. `PORT` can override 4310. The optional server binds only to loopback and serves an explicit asset allowlist.
+Open **http://127.0.0.1:4310/**. The server is loopback-only; `PORT` overrides 4310. Alternatively, open `C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\index.html` directly. No installation or network connection is needed to view the mockup.
 
-## Try the complete journey
+Use **Reset demo** in the footer to clear saved review decisions. State otherwise persists within the browser session.
 
-Overview → **Investigate issue** → **Inspect evidence** → switch between crawl/GSC, affected URLs, and AI answers → **Review fix** → check the URL-review box → **Approve fix plan** → **Preview successful recheck** → **Return to overview**.
+## This revision
 
-Approval deliberately leaves the finding open and the observed score at 74. The 82-point outcome is a separately labeled scenario. No deployment, crawl, publication, or database write occurs.
+Latest pass: replaced the shared metric-card layout with six workspace compositions: monitoring (resource table with compact history), analytics (trend then drilldown), research (scope and comparison table), drafting (assignment beside review targets), competitive intelligence (coverage and source inspection), and reporting (report narrative alongside evidence). Every module now has observation filtering, row inspection, adjustable chart history, an Execution tab, scope editing, CSV export, and local sample-run controls. **Demo states** exposes Ready / First run / Running / Failed / Stale; retry and cancel work locally. Existing draft editors and the finding-to-impact journey remain connected.
 
-Also try:
+All results remain fixed fixtures. Scope changes are explicitly labelled and do not fabricate new observations. Metered estimates are illustrative; sample runs make no external requests. A shared cross-pillar page-detail workspace remains a future extension; current observation inspectors link into the relevant finding or draft.
 
-- Change the overview date range and clicks/impressions metric; turn on pillar detail.
-- Hover charts or focus them and use Left/Right, Home/End, and Escape. Tooltips display real fixture values; missing values remain `n/a`.
-- AI visibility: toggle all five engine series, inspect query evidence, open the competitor battlecard.
-- Opportunities: filter pillar/status, inspect recurring versus resolved findings, search, and reset an empty result.
-- Content & fixes: edit, save, approve, and download the answer draft. Approval persists in session storage where available; Reset demo clears it.
-- Export the dated metric fixture, download the developer checklist, read the report, and inspect task runs and metered usage.
+Additional exact paths:
 
-## Design decisions
+```text
+C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\module-views.js
+C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\studio.css
+C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\tests\test_module_flows.py
+```
 
-- **Synthesis before inventory.** The entry page leads with health, history, and a prioritized next action. Search, answer readiness, and AI visibility retain detailed views beneath that shared overview.
-- **The connection is the signature.** A visible SEO → AEO → GEO chain becomes an evidence-backed resolution flow. Observed noindex and citation records are distinguished from inferred discovery impact. Fix approval, implementation, and verified impact are separate states.
-- **A working analytical identity.** Ink navigation, saturated cobalt emphasis, restrained violet/orange pillar colors, compact tables, and Bahnschrift display type paired with Segoe UI. Charts use angular data paths, explicit axes, contextual notes, and named series rather than decorative scores or progress bars.
-- **Future room without fake features.** Explore and Agent access are visibly deferred. AI-crawler configuration evidence occupies a stable slot that can later include server-log verification. The shell has no login, billing, or tenant switcher.
+Additional screenshots in `verification/`: `monitor-module-desktop.png`, `draft-module-desktop.png`, `report-module-desktop.png`, `analytics-module-desktop.png`, and `competitive-module-desktop.png`.
 
-## What Intergalactic informed
+Two independent GPT-6 Luna reviews examined visual design and the user journey. Their strongest findings were competing colour systems, repeated card treatments, cramped navigation, shallow secondary modules, and missing context between a finding and its draft. A subsequent main-agent screen review corrected mobile header compression, module chart semantics, a mismatched blog destination, and the editorial confirmation interaction.
 
-Studied the production repository, line-chart implementation examples, chart-legend guidance, data tables, filter rules, and design tokens before designing:
+- **Calmer colour and clearer hierarchy.** Pearl navigation, a warm neutral canvas, dark green actions, and distinct steel/plum/bronze data series. A shared health/history surface replaces separate score tiles. The priority action appears before secondary analytics.
+- **Different layouts for different work.** An editorial review list on Overview; a searchable, grouped module directory; evidence tables with a contextual side rail; and a review queue beside a focused draft editor. Panels no longer all receive the same visual weight.
+- **A usable compact sidebar.** Nine destinations grouped by purpose. No visible sidebar scrollbar. All destinations fit at tested desktop heights of 600, 768, and 900px; scrolling remains available for accessibility and smaller screens.
+- **Depth with a way back.** All 28 module workspaces include distinct observations, interactive history, execution steps, and a next action. Findings retain their entry context. The main investigation resumes from Overview. Ctrl/Cmd K searches modules and findings.
+- **Review is separate from resolution.** Approval leads to developer handoff, then an explicit demo implementation checkpoint, then a clearly labelled recheck scenario. Measured health remains 74. Four draft editors have matching content; the blog’s failed quality check requires an explicit editorial confirmation before approval.
 
-- [Production repository](https://github.com/semrush/intergalactic)
-- [Line chart design](https://developer.semrush.com/intergalactic/data-display/line-chart/line-chart): straight segments, nearest-point guide, exact tooltip values, missing-data semantics.
-- [Line chart examples](https://developer.semrush.com/intergalactic/data-display/line-chart/line-chart-code): D3-generated paths, area fill, hover line, multiple series.
-- [Chart legend](https://developer.semrush.com/intergalactic/data-display/chart-legend/chart-legend): controls above the plot, checkboxes matching series colors, consistent order, all-hidden state retaining axes.
-- [DataTable](https://developer.semrush.com/intergalactic/table-group/data-table/data-table) and [filter rules](https://developer.semrush.com/intergalactic/filter-group/filter-rules/filter-rules): compact evidence rows, explicit selections, useful empty state and reset.
-- [Design tokens](https://developer.semrush.com/intergalactic/style/design-tokens/design-tokens): semantic palette shared across controls, charts, and pillar cues.
+## Try these paths
 
-This is an **Intergalactic-informed implementation**, not an installation of `@semcore/ui` or a claim to use its React components. Local D3 path/shape distributions generate the chart geometry. Their ISC licenses are included. No Semrush code or visual asset is copied.
+1. **Overview → Investigate issue → Inspect evidence → Review fix → Approve fix plan → Mark implemented in demo → Preview successful recheck.** In Evidence, open affected-URL rows to see captured observations. Return to Overview midway to resume.
+2. **All modules → search “rank” → Rank tracking → Investigate indexing loss.** The investigation offers a return to Rank tracking.
+3. **Find anything → “schema” → Schema generation → Review author schema.** Edit, approve, and download the actual schema draft.
+4. **All modules → Blog post drafts → Revise blog draft.** Edit the flagged text, save, record the editorial checks, and approve the handoff.
+5. **AI visibility:** toggle five engine series and inspect citation evidence. **Opportunities:** filter recurring/resolved findings and open secondary evidence/fix pages. **Activity:** inspect module-specific execution steps and open the corresponding workspace.
 
-## Scope, fixtures, and implementation target
+Charts support hover and keyboard inspection: focus a chart and use Left/Right, Home/End, or Escape. Overview also supports date range, clicks/impressions, and pillar-series controls. Downloads are local files.
 
-The requested static HTML/CSS/JS option was chosen to make the result immediately openable. Next.js App Router / TypeScript remains the implementation target; this round does not scaffold Next, change workspace dependencies, or implement data loading. Views use hash routes with direct links and browser history. The chart renderer, fixtures, and render functions are separated within `signal.js` for later component extraction.
+## Reference and scope
 
-All dates, observations, findings, prompts, drafts, cadence rows, and cost totals are invented. The catalog illustrates the requested 28-module surface; it is not a verified snapshot of the registry or production schedules. Comparison-period search data is a scaled fixture, not fetched history. Score weights (40/30/30), effort, and gains are design assumptions, not the production scoring contract. Citation fixtures use equal samples per engine, and rates agree with their denominators. The latest 250-answer sample includes 85 citations; the scholarship subset is 0/20.
+The original Signal direction studied Semrush’s [Intergalactic repository](https://github.com/semrush/intergalactic), [line charts](https://developer.semrush.com/intergalactic/data-display/line-chart/line-chart), [legends](https://developer.semrush.com/intergalactic/data-display/chart-legend/chart-legend), [tables](https://developer.semrush.com/intergalactic/table-group/data-table/data-table), and [filter patterns](https://developer.semrush.com/intergalactic/filter-group/filter-rules/filter-rules). This implementation uses those analytical UX principles and local D3 path/shape libraries, not installed Semcore React components. D3 licenses are included. Previous design directions were not opened or reused.
 
-No backend files were explored beyond the required project plans. No unrelated bugs were discovered or left unfixed.
+This is the authorised **static HTML/CSS/JavaScript mockup** under the future Next.js workspace. It is not a production Next.js implementation. There is no backend access, task execution, publication, authentication, tenant switcher, or billing. All metrics, dates, module records, findings, drafts, costs, and gains are illustrative. The 28-module catalog is a design fixture, not a verified production-registry snapshot. Module histories are illustrative daily snapshots; Activity cadences illustrate possible schedules rather than actual executions. Secondary findings show representative evidence rows, not exhaustive exports.
 
-## Verification and security review
+The 40/30/30 score weights and potential gains are design assumptions. The 82-point scenario is not an observed improvement. Citation absence and indexing evidence are observed within the fixtures; causality between them is labelled as an inference. Draft approval and editorial confirmations only change local demo state.
+
+The module namespace leaves room for verified crawler logs; future Explore and agent/MCP access can be added without changing the finding/metric/artifact model. Those future features are not implemented. No unrelated backend bugs were investigated or noted.
+
+## Verification
 
 ```powershell
 npm run test:signal --workspace=@3eo/web
-# Optional: run the same interaction suite against the running preview server
+# Verify the live-server version as well:
 python apps/web/signal/tests/test_interactions.py http://127.0.0.1:4310/
+python apps/web/signal/tests/test_workspace.py http://127.0.0.1:4310/
+# Refresh representative screenshots:
+python apps/web/signal/tests/capture_review.py
 ```
 
-Tests require Python Playwright and its Chromium browser, already available in this workspace. Opening the mockup requires neither.
+Python Playwright and Chromium are required for tests and are available in this workspace. Tests cover the primary resolution journey, all 28 module workspaces and run records, eight secondary findings, four draft editors, resume/contextual return, editorial gating, chart interaction, filters, exports, session persistence, HTML escaping, sidebar fit, and desktop/mobile overflow. The live-server suite checks restricted paths, methods, and asset types. Browser errors and unexpected external requests fail the relevant suites. Current screenshots are in `verification/` and were visually reviewed.
 
-The main journey test was written and failed before implementation, then passed. A missing-value regression also failed before its fix. Browser checks cover the full journey, all 12 views, hover/keyboard/date/metric/legend interactions, filters, empty states, approval persistence, draft escaping, CSV download, and horizontal overflow at 1440px and 390px. Screenshots were rendered and visually inspected. No browser JavaScript errors or external requests are permitted by the checks.
+Security scope: no credentials or backend imports; no external requests or writes. Editable draft and scope text is HTML-escaped. The preview server exposes only ten allowlisted assets, rejects writes, and supplies CSP/MIME protections. Session storage contains demo state only.
 
-Security scope: no credentials, backend imports, external fetches, task execution, or remote mutations. Editable draft text is escaped before HTML rendering. Downloads are local Blob files. The server allows only its six public assets, rejects writes, denies unrelated paths, disables network connections with CSP, and applies MIME protections. Session storage is demo-only and contains no secrets.
-
-## File manifest (absolute paths)
-
-Only the following manifest and fresh directory were changed/created:
+## Exact paths for this revision
 
 ```text
 C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\package.json
 C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\index.html
 C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\signal.css
 C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\signal.js
+C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\module-data.js
+C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\workspace.js
 C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\serve.mjs
 C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\README.md
-C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\vendor\d3-path.min.js
-C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\vendor\d3-path-LICENSE.txt
-C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\vendor\d3-shape.min.js
-C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\vendor\d3-shape-LICENSE.txt
 C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\tests\test_journey.py
-C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\tests\test_interactions.py
-C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\verification\overview-desktop.png
-C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\verification\overview-mobile.png
-C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\verification\engines-desktop.png
-C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\verification\finding-desktop.png
-C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\verification\finding-mobile.png
-C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\verification\evidence-desktop.png
-C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\verification\fix-desktop.png
-C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\verification\impact-desktop.png
-C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\verification\impact-approved-desktop.png
+C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\tests\test_workspace.py
+C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\tests\capture_review.py
+```
+
+Existing `tests/test_interactions.py` and local `vendor/` libraries are retained. Screenshot outputs, all under `C:\Users\iamsk\Desktop\Gemini\ClaudeCode\3EO\apps\web\signal\verification\`:
+
+```text
+overview-desktop.png       overview-mobile.png
+modules-desktop.png        modules-mobile.png
+rank-module-desktop.png    module-mobile.png
+schema-editor-desktop.png  content-mobile.png
+blog-editor-desktop.png    schema-finding-desktop.png
+engines-desktop.png        finding-desktop.png
+finding-mobile.png         evidence-desktop.png
+fix-desktop.png            impact-desktop.png
+impact-approved-desktop.png
 ```

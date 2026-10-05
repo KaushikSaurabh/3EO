@@ -126,7 +126,7 @@ window.signalModules = [
     description: 'Rolls up the current SEO, answer-readiness, and AI-visibility fixture scores with the stated weights.',
     input: 'SEO 78 · AEO 72 · GEO 70 · illustrative 40/30/30 weighting',
     result: 'Composite health is 74/100; the indexing regression is the largest current constraint.',
-    metric: { label: 'Composite health', value: 74, unit: '/ 100' }, trendPeriod: '24–30 Sep 2026 · daily', trend: [69, 70, 71, 72, 73, 73, 74],
+    metric: { label: 'Composite health', value: 74, unit: '/ 100' }, trendPeriod: '24–30 Sep 2026 · daily', trend: [72, 72, 73, 72, 73, 74, 74],
     columns: ['Pillar', 'Score', 'Change', 'Primary signal'],
     rows: [['SEO', '78', '+16', '12 excluded scholarship guides'], ['AEO', '72', '+12', '6 author schema gaps'], ['GEO', '70', '+8', 'Scholarship sample 0/20']],
     steps: [{ name: 'Read latest pillar scores', result: 'Three pillar values available' }, { name: 'Apply illustrative weighting', result: '40/30/30 rollup equals 74' }, { name: 'Select highest-impact issue', result: 'Indexing regression ranked first' }],
@@ -137,7 +137,7 @@ window.signalModules = [
     description: 'Compiles stored observations into a dated summary of progress, constraints, and next actions.',
     input: 'September metrics, open findings, and sampled citation observations',
     result: 'September report is ready; it highlights the new 12-page indexing regression.',
-    metric: { label: 'Open findings', value: 7, unit: 'findings' }, trendPeriod: '24–30 Sep 2026 · daily', trend: [8, 8, 8, 8, 7, 7, 7],
+    metric: { label: 'Open findings', value: 7, unit: 'findings' }, trendPeriod: '24–30 Sep 2026 · daily', trend: [4, 4, 4, 4, 4, 6, 7],
     columns: ['Report section', 'Included evidence', 'Status'],
     rows: [['Search progress', 'Clicks +18.6%; index coverage change', 'Ready'], ['Answer readiness', 'Schema and direct-answer checks', 'Ready'], ['AI visibility', '250-answer sample; 0/20 scholarship subset', 'Ready']],
     steps: [{ name: 'Select reporting period', result: '1–30 Sep 2026 selected' }, { name: 'Compile stored observations', result: 'Metrics and findings summarized' }, { name: 'Attach priority action', result: 'Indexing fix linked to report' }],
@@ -148,7 +148,7 @@ window.signalModules = [
     description: 'Groups the current technical and answer-readiness issues into a reviewable audit deliverable.',
     input: 'Current crawl, schema, sitemap, and discovery-file findings',
     result: 'Audit includes 7 open findings and 2 resolved checks.',
-    metric: { label: 'Open findings', value: 7, unit: 'findings' }, trendPeriod: '24–30 Sep 2026 · daily', trend: [8, 8, 8, 8, 7, 7, 7],
+    metric: { label: 'Open findings', value: 7, unit: 'findings' }, trendPeriod: '24–30 Sep 2026 · daily', trend: [4, 4, 4, 4, 4, 6, 7],
     columns: ['Audit area', 'Open items', 'Latest observation'],
     rows: [['Indexability', '1 group', '12 scholarship URLs excluded'], ['Structured data', '1 group', '6 Article objects missing author'], ['Discovery files', '1 item', 'Old sitemap reference returns 404']],
     steps: [{ name: 'Load latest audit findings', result: '9 total findings considered' }, { name: 'Separate open and resolved', result: '7 open · 2 resolved' }, { name: 'Order by severity and reach', result: 'Indexing issue listed first' }],
@@ -163,7 +163,7 @@ window.signalModules = [
     columns: ['Draft section', 'Review check', 'Status'],
     rows: [['Eligibility overview', 'Source citations present', 'Needs revision'], ['Application steps', 'Deadline wording verified', 'Pending editor']],
     steps: [{ name: 'Read approved brief', result: 'Target query and audience loaded' }, { name: 'Prepare article sections', result: 'Outline and draft generated' }, { name: 'Check supplied sources', result: 'Deadline claim needs editor verification' }],
-    finding: null, artifact: 'answer', nextLabel: 'Review blog draft', nextRoute: 'content/answer'
+    finding: null, artifact: 'blog', nextLabel: 'Revise blog draft', nextRoute: 'content/blog'
   },
   {
     id: 'internal-link-remediation', title: 'Internal link remediation', pillar: 'SEO', tier: 'B', category: 'Search',
@@ -183,7 +183,7 @@ window.signalModules = [
     result: 'Author schema suggestion is ready; confirm the identity matches the page before use.',
     metric: { label: 'Pages with draft schema', value: 6, unit: 'pages' }, trendPeriod: '24–30 Sep 2026 · daily', trend: [0, 0, 0, 2, 2, 4, 6],
     columns: ['Page group', 'Missing field', 'Suggested value', 'Review state'],
-    rows: [['Scholarship guides (6)', 'author', 'EduNews Editorial Team', 'Needs identity check'], ['/admissions/cuet-guide', 'author', 'Existing named author', 'Already present']],
+    rows: [['Scholarship guides (6)', 'author', 'EduNews Editorial Team', 'Needs identity check'], ['/admissions/cuet-guide', 'author', 'EduNews Editorial Team', 'Needs identity check']],
     steps: [{ name: 'Read schema validation warnings', result: '6 Article objects missing author' }, { name: 'Match visible authorship', result: 'Editorial team identity found on about page' }, { name: 'Prepare schema suggestion', result: 'Draft available for human review' }],
     finding: 'schema', artifact: 'schema', nextLabel: 'Review author schema', nextRoute: 'content/schema'
   },
@@ -256,12 +256,12 @@ window.signalModules = [
   {
     id: 'rank-tracking', title: 'Rank tracking', pillar: 'SEO', tier: 'C', category: 'Search',
     description: 'Shows illustrative keyword position movement with the matching landing page and check date.',
-    input: '42 tracked keywords · India · weekly observation fixture',
+    input: '42 tracked keywords · India · daily observation fixture',
     result: '18 terms gained positions; national scholarship portal slipped from 8 to 12.',
     metric: { label: 'Keywords gaining positions', value: 18, unit: 'terms' }, trendPeriod: '24–30 Sep 2026 · daily', trend: [7, 8, 9, 10, 12, 15, 18],
     columns: ['Keyword', 'Previous position', 'Latest position', 'Landing page'],
     rows: [['national scholarship portal', '8', '12', '/scholarships/national-scholarship-portal'], ['CBSE board exam date 2027', '7', '4', '/education/cbse-board-exams']],
-    steps: [{ name: 'Load weekly position observations', result: '42 keywords compared' }, { name: 'Calculate movement', result: '18 gained · 7 declined · 17 steady' }, { name: 'Join keyword to landing page', result: 'Scholarship query points to excluded URL group' }],
+    steps: [{ name: 'Load position observations', result: '42 keywords compared' }, { name: 'Calculate movement', result: '18 gained · 7 declined · 17 steady' }, { name: 'Join keyword to landing page', result: 'Scholarship query points to excluded URL group' }],
     finding: 'indexing', artifact: null, nextLabel: 'Investigate indexing loss', nextRoute: 'finding'
   },
   {
@@ -280,7 +280,7 @@ window.signalModules = [
     description: 'Measures how often sampled answer responses link to the site and preserves the query sample context.',
     input: '50 queries × 5 engines · 250 illustrative answer captures',
     result: '85 of 250 answers link to the site; scholarship subset is 0 of 20.',
-    metric: { label: 'Citation rate', value: 34, unit: '%' }, trendPeriod: '24–30 Sep 2026 · daily', trend: [20, 22, 24, 26, 28, 30, 34],
+    metric: { label: 'Citation rate', value: 34, unit: '%' }, trendPeriod: '24–30 Sep 2026 · daily', trend: [28, 30, 28, 32, 30, 32, 34],
     columns: ['Query', 'Engine sample', 'Our citations', 'Leading competitor'],
     rows: [['How do I apply for NSP scholarships?', '5 answers', '0 / 5', 'Shiksha · 4 / 5'], ['Best guide to CUET admissions', '5 answers', '2 / 5', 'Careers360 · 4 / 5']],
     steps: [{ name: 'Read answer capture panel', result: '250 answers across five engines' }, { name: 'Count linked source domains', result: '85 answers cite edunews.today' }, { name: 'Compare fixed query subsets', result: 'Scholarship subset: 0/20 · not causal proof' }],

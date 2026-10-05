@@ -137,7 +137,7 @@ select { padding: 8px; border: 1px solid #d4dcd4; border-radius: 5px; background
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 15px; font-size: 12px; }
 .legend label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .legend input { width: 13px; height: 13px; margin: 0; accent-color: var(--series-color, var(--forest)); cursor: pointer; }
-.legend .legend-swatch { width: 16px; border-top: 3px solid var(--series-color, var(--forest)); }
+.legend .legend-swatch { width: 16px; border-top: 3px solid var(--series-color, var(--seo)); }
 .legend strong { font-weight: 650; }
 .legend .separator { height: 15px; border-left: 1px solid var(--line); }
 .pillars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 12px 22px; border-top: 1px solid var(--line); }
