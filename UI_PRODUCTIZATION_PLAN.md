@@ -93,6 +93,21 @@ must be visible there too.
      remains the implementation target (item 6), not yet scaffolded against this direction.
    - **Thread kept alive for continuation**: `01a0f664-6bb6-7e71-bc8c-8d819048a50c` — resume
      this thread for any further Signal iteration, never start fresh.
+   - **Revision landed 2026-10-05 (commit `6dc9313`)** — found as substantial uncommitted work
+     with no corresponding tool-call record in the authoring session (the work is real and
+     independently verified, not the provenance of exactly how/when it was commissioned).
+     Renamed "Signal — 3EO workspace prototype." Expands from the core journey into full
+     per-module workspaces across all 28 catalog entries (6 workspace compositions: monitoring/
+     analytics/research/drafting/competitive/reporting), each with observation filtering, row
+     inspection, an Execution tab, scope editing, CSV export, and local sample-run controls. Adds
+     a demo-state machine (Ready/First run/Running/Failed/Stale, local retry/cancel), Ctrl/Cmd+K
+     search, and a sidebar height-tested at 600/768/900px. Recoloured to a calmer palette (pearl
+     nav, dark green actions, steel/plum/bronze data series), replacing the prior cobalt/violet/
+     orange scheme — per its own README, driven by two independent "GPT-6 Luna" review passes
+     flagging competing colour systems, repeated card treatments, and shallow secondary modules
+     in the prior revision. Re-verified independently before commit: full `test:signal` suite (4
+     real Playwright suites) run directly, all pass. Same scope note as above still applies —
+     static mockup only, Next.js implementation still not started.
 
 Everything else below (pillar retagging, OSS feature scope) reflects real discussion and was
 never blocked on the UI question. The §1/§3 nav/IA content below is superseded by item 7 and
