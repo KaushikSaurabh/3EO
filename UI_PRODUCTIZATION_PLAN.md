@@ -219,6 +219,21 @@ organizations. Resumable 5-step brand onboarding (brand → sources → operatin
 review → first scan). Full detail in `TENANCY_ONBOARDING.md` and `SCREEN_MAP.md` in that
 handoff directory — read those before building any of this, not just this summary.
 
+**Schema locked 2026-10-05 (migration `0023_organizations_and_membership.sql`)** —
+designed and migrated now, deliberately not wired to any application code yet (no
+runner/registry/task-module change). `organizations`, `users` (auth-provider-agnostic -
+`auth_provider`/`external_id` stay nullable until Phase 2 picks one), `organization_members`
+(owner/admin/editor/viewer), `member_brand_access` (editor/viewer brand scoping only -
+owner/admin need no rows), `organization_invites`. `tenants` gained `organization_id`
+(`ON DELETE SET NULL` - a brand survives its org being removed, never destroyed alongside
+it), `reporting_timezone`, `tier_c_enabled`, `tier_c_monthly_budget_usd` (a real column now,
+enforcement at spend time is separate future work). No RLS on the 5 new tables - same
+exemption as `tenants`/`tasks` themselves, since CLAUDE_HANDOFF.md's own instruction is that
+authorization is an application-layer check before `withTenant()`, not a session-variable
+match these identity/catalog tables would key off. Verified via a new real integration test
+(`schema.integration.test.ts`), run directly, not assumed: round-trips all 5 tables and
+specifically confirms the org-delete-orphans-the-brand cascade behavior.
+
 **Explicit sequencing, Johnny's call:** this is Phase 2 of the Next.js build, not Phase 1.
 Ship the current single-tenant app (the existing `tenants` schema, no org/membership
 tables) working end-to-end first. The org/people/roles layer gets built when onboarding

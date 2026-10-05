@@ -30,15 +30,114 @@ describe("Database schema & migrations against a real Postgres", () => {
         "artifacts",
         "findings",
         "job_run_steps",
+        "member_brand_access",
         "metrics",
+        "organization_invites",
+        "organization_members",
+        "organizations",
         "runs",
         "tasks",
         "tenant_properties",
         "tenant_task_schedules",
         "tenants",
         "usage_ledger",
+        "users",
       ].sort()
     );
+  });
+
+  it("organization/membership schema (migration 0023) round-trips and cascades correctly", async () => {
+    const org = await testDb.db
+      .insertInto("organizations")
+      .values({ name: "Test Org" })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    const owner = await testDb.db
+      .insertInto("users")
+      .values({ email: "owner@example.com" })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    const editor = await testDb.db
+      .insertInto("users")
+      .values({ email: "editor@example.com" })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    const ownerMember = await testDb.db
+      .insertInto("organization_members")
+      .values({ organization_id: org.id, user_id: owner.id, role: "owner" })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    const editorMember = await testDb.db
+      .insertInto("organization_members")
+      .values({ organization_id: org.id, user_id: editor.id, role: "editor" })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+    // Brand = tenant, now owned by this org.
+    const brand = await testDb.db
+      .insertInto("tenants")
+      .values({ name: "Owned Brand", organization_id: org.id })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    expect(brand.organization_id).toBe(org.id);
+    expect(brand.reporting_timezone).toBe("UTC");
+    expect(brand.tier_c_enabled).toBe(false);
+
+    // Editor only sees brands with an explicit grant - owner needs none.
+    await testDb.db
+      .insertInto("member_brand_access")
+      .values({ organization_member_id: editorMember.id, tenant_id: brand.id })
+      .execute();
+
+    const editorAccess = await testDb.db
+      .selectFrom("member_brand_access")
+      .where("organization_member_id", "=", editorMember.id)
+      .selectAll()
+      .execute();
+    expect(editorAccess).toHaveLength(1);
+    expect(editorAccess[0]?.tenant_id).toBe(brand.id);
+
+    const invite = await testDb.db
+      .insertInto("organization_invites")
+      .values({
+        organization_id: org.id,
+        email: "new-viewer@example.com",
+        role: "viewer",
+        invited_by: owner.id,
+        token: "test-token-1",
+        expires_at: new Date(Date.now() + 86400000),
+      })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    expect(invite.accepted_at).toBeNull();
+
+    // Deleting the organization must cascade to members and the invite, but
+    // the brand (tenant) itself must survive with organization_id cleared to
+    // NULL - a brand is never destroyed by removing its org, only orphaned.
+    await testDb.db.deleteFrom("organizations").where("id", "=", org.id).execute();
+
+    const remainingMembers = await testDb.db
+      .selectFrom("organization_members")
+      .where("id", "in", [ownerMember.id, editorMember.id])
+      .selectAll()
+      .execute();
+    expect(remainingMembers).toHaveLength(0);
+
+    const remainingInvites = await testDb.db
+      .selectFrom("organization_invites")
+      .where("id", "=", invite.id)
+      .selectAll()
+      .execute();
+    expect(remainingInvites).toHaveLength(0);
+
+    const survivingBrand = await testDb.db
+      .selectFrom("tenants")
+      .where("id", "=", brand.id)
+      .selectAll()
+      .executeTakeFirstOrThrow();
+    expect(survivingBrand.organization_id).toBeNull();
   });
 
   it("seeds monthly-report and audit-report tasks", async () => {

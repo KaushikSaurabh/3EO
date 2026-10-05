@@ -10,6 +10,54 @@ export interface Database {
     // tenant_properties.
     default_location_code: Generated<number>;
     default_language_code: Generated<string>;
+    // migrations/0023_organizations_and_membership.sql - brand = tenant;
+    // organization_id is a new parent boundary, nullable until Phase 2
+    // onboarding actually assigns one (the real pilot tenant has none).
+    organization_id: string | null;
+    reporting_timezone: Generated<string>;
+    tier_c_enabled: Generated<boolean>;
+    tier_c_monthly_budget_usd: Generated<string>; // NUMERIC comes back as string
+  };
+  organizations: {
+    id: Generated<string>;
+    name: string;
+    created_at: Generated<Date>;
+  };
+  users: {
+    id: Generated<string>;
+    email: string;
+    name: string | null;
+    auth_provider: string | null;
+    external_id: string | null;
+    default_timezone: Generated<string>;
+    // DB defaults to '{}' - optional on insert, unlike findings.detail/
+    // metrics.dimensions which always require an explicit value.
+    notification_preferences: ColumnType<Record<string, unknown>, string | undefined, string>;
+    created_at: Generated<Date>;
+  };
+  organization_members: {
+    id: Generated<string>;
+    organization_id: string;
+    user_id: string;
+    role: "owner" | "admin" | "editor" | "viewer";
+    created_at: Generated<Date>;
+  };
+  member_brand_access: {
+    id: Generated<string>;
+    organization_member_id: string;
+    tenant_id: string;
+    created_at: Generated<Date>;
+  };
+  organization_invites: {
+    id: Generated<string>;
+    organization_id: string;
+    email: string;
+    role: "owner" | "admin" | "editor" | "viewer";
+    invited_by: string;
+    token: string;
+    created_at: Generated<Date>;
+    expires_at: Date;
+    accepted_at: Date | null;
   };
   tenant_properties: {
     id: Generated<string>;
