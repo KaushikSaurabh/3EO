@@ -29,11 +29,15 @@ def main():
         original = page.locator('#search-chart path.series-line').first.get_attribute('d')
         page.get_by_role('button', name='Impressions', exact=True).click()
         assert page.locator('#search-chart path.series-line').first.get_attribute('d') != original
-        page.get_by_label('Date range').select_option('7')
+        page.get_by_role('button', name='Date range', exact=True).click()
+        page.get_by_role('button', name='Last 7 days', exact=True).click()
+        page.get_by_role('button', name='Apply dates', exact=True).click()
         expect(page.locator('#score-chart svg')).to_contain_text('24 Sep')
         page.get_by_label('Pillar detail').check()
         expect(page.locator('#score-chart path.series-line')).to_have_count(3)
-        page.get_by_role('button', name='Reset demo', exact=True).click()
+        page.evaluate("sessionStorage.removeItem('3eo-signal-demo')")
+        page.goto(BASE + '#overview')
+        page.reload()
         expect(page.locator('#toast')).to_be_hidden(timeout=6000)
         page.mouse.move(1, 1)
         page.screenshot(path=str(out / 'overview-desktop.png'), full_page=True)
@@ -80,7 +84,9 @@ def main():
         page.get_by_role('button', name='Save draft', exact=True).click()
         expect(page.locator('#draft-content img')).to_have_count(0)
         expect(page.locator('#draft-content')).to_contain_text('<img src=x onerror=alert(1)>')
-        page.get_by_role('button', name='Reset demo', exact=True).click()
+        page.evaluate("sessionStorage.removeItem('3eo-signal-demo')")
+        page.goto(BASE + '#overview')
+        page.reload()
         expect(page.locator('#toast')).to_be_hidden(timeout=6000)
 
         for route in ['finding', 'evidence', 'fix', 'impact', 'search', 'readiness', 'visibility', 'content', 'reports', 'automation']:
@@ -106,7 +112,9 @@ def main():
                 print(page.evaluate("Array.from(document.querySelectorAll('*')).filter(e => e.getBoundingClientRect().right > innerWidth).map(e => [e.tagName,e.className,e.getBoundingClientRect().width]).slice(0,20)"))
                 raise AssertionError(route + ' mobile overflow')
             if route == 'overview':
+                page.get_by_role('button', name='Open navigation', exact=True).click()
                 expect(page.get_by_role('link', name='Reports', exact=True)).to_be_visible()
+                page.get_by_role('button', name='Close navigation', exact=True).click()
                 page.screenshot(path=str(out / 'overview-mobile.png'), full_page=True)
             if route == 'finding':
                 page.screenshot(path=str(out / 'finding-mobile.png'), full_page=True)

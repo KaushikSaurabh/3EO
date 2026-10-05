@@ -1,0 +1,630 @@
+{
+  "generatedFrom": "Current local source; regenerate with node apps/web/signal/handoff/build-map.mjs",
+  "scope": "UI-to-task declaration mapping only; no live data or payload-schema validation",
+  "moduleCount": 28,
+  "uniqueRegisteredTaskCount": 28,
+  "modules": [
+    {
+      "uiId": "gsc-technical-health",
+      "title": "GSC technical health",
+      "pillar": "SEO",
+      "fixtureTier": "A",
+      "primaryGroup": "technical",
+      "hubRoute": "#group/technical",
+      "destination": "Indexing & crawl",
+      "primaryRoute": "#module/gsc-technical-health",
+      "moduleRoute": "#module/gsc-technical-health",
+      "nextRoute": "#finding",
+      "artifactFixture": null,
+      "backend": [
+        {
+          "taskId": "gsc-technical-health",
+          "source": "packages/tasks/src/gsc-technical-health/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "search-analytics",
+      "title": "Search analytics",
+      "pillar": "SEO",
+      "fixtureTier": "A",
+      "primaryGroup": "search",
+      "hubRoute": "#group/search",
+      "destination": "Search performance",
+      "primaryRoute": "#search",
+      "moduleRoute": "#module/search-analytics",
+      "nextRoute": "#finding",
+      "artifactFixture": null,
+      "backend": [
+        {
+          "taskId": "gsc-health",
+          "source": "packages/tasks/src/gsc-health/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "UI name differs from gsc-health; gsc-technical-health is the separate indexing/coverage task."
+    },
+    {
+      "uiId": "sitemap-monitoring",
+      "title": "Sitemap monitoring",
+      "pillar": "SEO",
+      "fixtureTier": "A",
+      "primaryGroup": "technical",
+      "hubRoute": "#group/technical",
+      "destination": "Sitemaps",
+      "primaryRoute": "#module/sitemap-monitoring",
+      "moduleRoute": "#module/sitemap-monitoring",
+      "nextRoute": "#reports",
+      "artifactFixture": null,
+      "backend": [
+        {
+          "taskId": "sitemap-review",
+          "source": "packages/tasks/src/sitemap-review/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "core-web-vitals",
+      "title": "Core Web Vitals",
+      "pillar": "SEO",
+      "fixtureTier": "A",
+      "primaryGroup": "technical",
+      "hubRoute": "#group/technical",
+      "destination": "Page experience",
+      "primaryRoute": "#module/core-web-vitals",
+      "moduleRoute": "#module/core-web-vitals",
+      "nextRoute": "#opportunity/speed",
+      "artifactFixture": null,
+      "backend": [
+        {
+          "taskId": "psi-cwv",
+          "source": "packages/tasks/src/psi-cwv/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        },
+        {
+          "taskId": "page-speed-recommendations",
+          "source": "packages/tasks/src/page-speed-recommendations/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "PSI monitoring and page-speed recommendation artifacts share Page experience. The prototype has a speed finding/fix, not a dedicated page-speed artifact editor; adapt the real artifact into that journey."
+    },
+    {
+      "uiId": "on-page-content-health",
+      "title": "On-page content health",
+      "pillar": "SEO",
+      "fixtureTier": "A",
+      "primaryGroup": "content",
+      "hubRoute": "#group/content",
+      "destination": "Content health",
+      "primaryRoute": "#module/on-page-content-health",
+      "moduleRoute": "#module/on-page-content-health",
+      "nextRoute": "#opportunity/schema",
+      "artifactFixture": null,
+      "backend": [
+        {
+          "taskId": "on-page-content-health",
+          "source": "packages/tasks/src/on-page-content-health/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "internal-link-audit",
+      "title": "Internal link audit",
+      "pillar": "SEO",
+      "fixtureTier": "A",
+      "primaryGroup": "content",
+      "hubRoute": "#group/content",
+      "destination": "Internal links",
+      "primaryRoute": "#module/internal-link-audit",
+      "moduleRoute": "#module/internal-link-audit",
+      "nextRoute": "#opportunity/links",
+      "artifactFixture": null,
+      "backend": [
+        {
+          "taskId": "internal-linking-audit",
+          "source": "packages/tasks/src/internal-linking-audit/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "ga4-analytics",
+      "title": "GA4 analytics",
+      "pillar": "SEO",
+      "fixtureTier": "A",
+      "primaryGroup": "content",
+      "hubRoute": "#group/content",
+      "destination": "Audience & engagement",
+      "primaryRoute": "#module/ga4-analytics",
+      "moduleRoute": "#module/ga4-analytics",
+      "nextRoute": "#reports",
+      "artifactFixture": null,
+      "backend": [
+        {
+          "taskId": "ga4-analysis",
+          "source": "packages/tasks/src/ga4-analysis/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "ai-crawler-access",
+      "title": "AI crawler access",
+      "pillar": "AEO",
+      "fixtureTier": "A",
+      "primaryGroup": "answers",
+      "hubRoute": "#group/answers",
+      "destination": "AI crawler access",
+      "primaryRoute": "#module/ai-crawler-access",
+      "moduleRoute": "#module/ai-crawler-access",
+      "nextRoute": "#opportunity/discovery",
+      "artifactFixture": null,
+      "backend": [
+        {
+          "taskId": "ai-crawler-audit",
+          "source": "packages/tasks/src/ai-crawler-audit/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "schema-validation",
+      "title": "Schema validation",
+      "pillar": "AEO",
+      "fixtureTier": "A",
+      "primaryGroup": "answers",
+      "hubRoute": "#group/answers",
+      "destination": "Structured data",
+      "primaryRoute": "#module/schema-validation",
+      "moduleRoute": "#module/schema-validation",
+      "nextRoute": "#opportunity/schema",
+      "artifactFixture": null,
+      "backend": [
+        {
+          "taskId": "schema-validation",
+          "source": "packages/tasks/src/schema-validation/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "ai-discovery-files",
+      "title": "AI discovery files",
+      "pillar": "AEO",
+      "fixtureTier": "A",
+      "primaryGroup": "answers",
+      "hubRoute": "#group/answers",
+      "destination": "AI discovery files",
+      "primaryRoute": "#module/ai-discovery-files",
+      "moduleRoute": "#module/ai-discovery-files",
+      "nextRoute": "#opportunity/discovery",
+      "artifactFixture": null,
+      "backend": [
+        {
+          "taskId": "ai-discovery-files-audit",
+          "source": "packages/tasks/src/ai-discovery-files-audit/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "image-alt-text-audit",
+      "title": "Image alt-text audit",
+      "pillar": "AEO",
+      "fixtureTier": "A",
+      "primaryGroup": "answers",
+      "hubRoute": "#group/answers",
+      "destination": "Image accessibility",
+      "primaryRoute": "#module/image-alt-text-audit",
+      "moduleRoute": "#module/image-alt-text-audit",
+      "nextRoute": "#opportunity/alt",
+      "artifactFixture": null,
+      "backend": [
+        {
+          "taskId": "image-alt-audit",
+          "source": "packages/tasks/src/image-alt-audit/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "composite-health",
+      "title": "Composite health",
+      "pillar": "ALL",
+      "fixtureTier": "A",
+      "primaryGroup": "overview",
+      "hubRoute": "#overview",
+      "destination": "Overview",
+      "primaryRoute": "#module/composite-health",
+      "moduleRoute": "#module/composite-health",
+      "nextRoute": "#finding",
+      "artifactFixture": null,
+      "backend": [
+        {
+          "taskId": "health-score",
+          "source": "packages/tasks/src/health-score/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "monthly-report",
+      "title": "Monthly report",
+      "pillar": "ALL",
+      "fixtureTier": "A",
+      "primaryGroup": "reports",
+      "hubRoute": "#group/reports",
+      "destination": "Monthly reports",
+      "primaryRoute": "#module/monthly-report",
+      "moduleRoute": "#module/monthly-report",
+      "nextRoute": "#reports",
+      "artifactFixture": null,
+      "backend": [
+        {
+          "taskId": "monthly-report",
+          "source": "packages/tasks/src/monthly-report/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "audit-report",
+      "title": "Audit report",
+      "pillar": "ALL",
+      "fixtureTier": "A",
+      "primaryGroup": "reports",
+      "hubRoute": "#group/reports",
+      "destination": "Audit reports",
+      "primaryRoute": "#module/audit-report",
+      "moduleRoute": "#module/audit-report",
+      "nextRoute": "#reports",
+      "artifactFixture": null,
+      "backend": [
+        {
+          "taskId": "audit-report",
+          "source": "packages/tasks/src/audit-report/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "blog-post-drafts",
+      "title": "Blog post drafts",
+      "pillar": "SEO",
+      "fixtureTier": "B",
+      "primaryGroup": "studio",
+      "hubRoute": "#group/studio",
+      "destination": "Article drafts",
+      "primaryRoute": "#module/blog-post-drafts",
+      "moduleRoute": "#module/blog-post-drafts",
+      "nextRoute": "#content/blog",
+      "artifactFixture": "blog",
+      "backend": [
+        {
+          "taskId": "blog-post-draft",
+          "source": "packages/tasks/src/blog-post-draft/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "internal-link-remediation",
+      "title": "Internal link remediation",
+      "pillar": "SEO",
+      "fixtureTier": "B",
+      "primaryGroup": "content",
+      "hubRoute": "#group/content",
+      "destination": "Internal links",
+      "primaryRoute": "#module/internal-link-remediation",
+      "moduleRoute": "#module/internal-link-remediation",
+      "nextRoute": "#opportunity/links",
+      "artifactFixture": null,
+      "backend": [
+        {
+          "taskId": "internal-linking-remediation",
+          "source": "packages/tasks/src/internal-linking-remediation/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "schema-generation",
+      "title": "Schema generation",
+      "pillar": "AEO",
+      "fixtureTier": "B",
+      "primaryGroup": "answers",
+      "hubRoute": "#group/answers",
+      "destination": "Structured data",
+      "primaryRoute": "#module/schema-generation",
+      "moduleRoute": "#module/schema-generation",
+      "nextRoute": "#content/schema",
+      "artifactFixture": "schema",
+      "backend": [
+        {
+          "taskId": "schema-generation",
+          "source": "packages/tasks/src/schema-generation/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "direct-answer-optimization",
+      "title": "Direct-answer optimization",
+      "pillar": "AEO",
+      "fixtureTier": "B",
+      "primaryGroup": "answers",
+      "hubRoute": "#group/answers",
+      "destination": "Direct answers",
+      "primaryRoute": "#module/direct-answer-optimization",
+      "moduleRoute": "#module/direct-answer-optimization",
+      "nextRoute": "#content/answer",
+      "artifactFixture": "answer",
+      "backend": [
+        {
+          "taskId": "direct-answer-optimization",
+          "source": "packages/tasks/src/direct-answer-optimization/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "alt-text-generation",
+      "title": "Alt-text generation",
+      "pillar": "AEO",
+      "fixtureTier": "B",
+      "primaryGroup": "answers",
+      "hubRoute": "#group/answers",
+      "destination": "Image accessibility",
+      "primaryRoute": "#module/alt-text-generation",
+      "moduleRoute": "#module/alt-text-generation",
+      "nextRoute": "#content/alt",
+      "artifactFixture": "alt",
+      "backend": [
+        {
+          "taskId": "alt-text-generation",
+          "source": "packages/tasks/src/alt-text-generation/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "ai-citation-setup",
+      "title": "AI citation setup",
+      "pillar": "AEO",
+      "fixtureTier": "B",
+      "primaryGroup": "ai",
+      "hubRoute": "#group/ai",
+      "destination": "Query setup",
+      "primaryRoute": "#module/ai-citation-setup",
+      "moduleRoute": "#module/ai-citation-setup",
+      "nextRoute": "#opportunity/answers",
+      "artifactFixture": null,
+      "backend": [
+        {
+          "taskId": "ai-citation-setup-suggestion",
+          "source": "packages/tasks/src/ai-citation-setup-suggestion/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "backlink-audit",
+      "title": "Backlink audit",
+      "pillar": "SEO",
+      "fixtureTier": "C",
+      "primaryGroup": "backlinks",
+      "hubRoute": "#group/backlinks",
+      "destination": "Link overview & audit",
+      "primaryRoute": "#module/backlink-audit",
+      "moduleRoute": "#module/backlink-audit",
+      "nextRoute": "#reports",
+      "artifactFixture": null,
+      "backend": [
+        {
+          "taskId": "backlink-audit",
+          "source": "packages/tasks/src/backlink-audit/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "backlink-list",
+      "title": "Backlink list",
+      "pillar": "SEO",
+      "fixtureTier": "C",
+      "primaryGroup": "backlinks",
+      "hubRoute": "#group/backlinks",
+      "destination": "Referring links",
+      "primaryRoute": "#module/backlink-list",
+      "moduleRoute": "#module/backlink-list",
+      "nextRoute": "#reports",
+      "artifactFixture": null,
+      "backend": [
+        {
+          "taskId": "backlink-list",
+          "source": "packages/tasks/src/backlink-list/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "keyword-research",
+      "title": "Keyword research",
+      "pillar": "SEO",
+      "fixtureTier": "C",
+      "primaryGroup": "search",
+      "hubRoute": "#group/search",
+      "destination": "Keyword research",
+      "primaryRoute": "#module/keyword-research",
+      "moduleRoute": "#module/keyword-research",
+      "nextRoute": "#finding",
+      "artifactFixture": null,
+      "backend": [
+        {
+          "taskId": "keyword-research",
+          "source": "packages/tasks/src/keyword-research/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "rank-tracking",
+      "title": "Rank tracking",
+      "pillar": "SEO",
+      "fixtureTier": "C",
+      "primaryGroup": "search",
+      "hubRoute": "#group/search",
+      "destination": "Rank tracking",
+      "primaryRoute": "#module/rank-tracking",
+      "moduleRoute": "#module/rank-tracking",
+      "nextRoute": "#finding",
+      "artifactFixture": null,
+      "backend": [
+        {
+          "taskId": "rank-tracking",
+          "source": "packages/tasks/src/rank-tracking/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "competitor-serp-benchmark",
+      "title": "Competitor SERP benchmark",
+      "pillar": "SEO",
+      "fixtureTier": "C",
+      "primaryGroup": "search",
+      "hubRoute": "#group/search",
+      "destination": "SERP competitors",
+      "primaryRoute": "#module/competitor-serp-benchmark",
+      "moduleRoute": "#module/competitor-serp-benchmark",
+      "nextRoute": "#finding",
+      "artifactFixture": null,
+      "backend": [
+        {
+          "taskId": "competitor-serp-benchmark",
+          "source": "packages/tasks/src/competitor-serp-benchmark/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "ai-citation-tracking",
+      "title": "AI citation tracking",
+      "pillar": "GEO",
+      "fixtureTier": "C",
+      "primaryGroup": "ai",
+      "hubRoute": "#group/ai",
+      "destination": "Citation tracking",
+      "primaryRoute": "#visibility",
+      "moduleRoute": "#module/ai-citation-tracking",
+      "nextRoute": "#finding",
+      "artifactFixture": null,
+      "backend": [
+        {
+          "taskId": "ai-citation-tracking",
+          "source": "packages/tasks/src/ai-citation-tracking/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "competitor-battlecards",
+      "title": "Competitor battlecards",
+      "pillar": "GEO",
+      "fixtureTier": "C",
+      "primaryGroup": "ai",
+      "hubRoute": "#group/ai",
+      "destination": "Competitors",
+      "primaryRoute": "#module/competitor-battlecards",
+      "moduleRoute": "#module/competitor-battlecards",
+      "nextRoute": "#content/answer",
+      "artifactFixture": null,
+      "backend": [
+        {
+          "taskId": "competitor-battlecards",
+          "source": "packages/tasks/src/competitor-battlecards/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Payload fields, metrics, and artifact schemas still require adapter verification."
+    },
+    {
+      "uiId": "competitor-discovery",
+      "title": "Competitor discovery",
+      "pillar": "GEO",
+      "fixtureTier": "C",
+      "primaryGroup": "ai",
+      "hubRoute": "#group/ai",
+      "destination": "Competitors",
+      "primaryRoute": "#module/competitor-discovery",
+      "moduleRoute": "#module/competitor-discovery",
+      "nextRoute": "#opportunity/answers",
+      "artifactFixture": null,
+      "backend": [
+        {
+          "taskId": "ai-citation-tracking",
+          "source": "packages/tasks/src/ai-citation-tracking/index.ts",
+          "registry": "apps/runner/src/registry.ts",
+          "verifiedDeclarationAndRegistration": true
+        }
+      ],
+      "notes": "Derived view of ai-citation-tracking findings (ai_citation_discovered_competitor), not a separate runnable task."
+    }
+  ]
+}

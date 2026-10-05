@@ -108,6 +108,16 @@ must be visible there too.
      in the prior revision. Re-verified independently before commit: full `test:signal` suite (4
      real Playwright suites) run directly, all pass. Same scope note as above still applies —
      static mockup only, Next.js implementation still not started.
+   - **Handoff round landed 2026-10-05, `apps/web/signal/handoff/`** — explicitly requested
+     from Codex by Johnny (confirmed, not Codex's own initiative). Adds the Organization →
+     Brand → People/Roles tenancy model and resumable brand onboarding — see §3's new
+     2026-10-05 entry for the real scope and sequencing decision (Phase 2 of the Next.js
+     build, after the core single-tenant app ships). Independently re-verified before
+     treating as real: ran the handoff's own `build-map.mjs` self-check directly (28 UI
+     entries ↔ 28 registered backend tasks, confirmed against real `registry.ts` + real task
+     source, not trusted from the doc), and the full 8-suite `test:signal` command (all
+     genuinely pass, including 3 new suites this round: navigation, refinements,
+     tenancy/onboarding, palette/periods).
 
 Everything else below (pillar retagging, OSS feature scope) reflects real discussion and was
 never blocked on the UI question. The §1/§3 nav/IA content below is superseded by item 7 and
@@ -198,6 +208,25 @@ tracked LLMs, prompts — each its own dedicated settings page, not one giant fo
 
 **`apps/status` stays internal-only permanently** (already recorded in `BUILD_PLAN.md`,
 Johnny's call 2026-09-26) — it is not the future client-facing surface.
+
+**DECIDED 2026-10-05: yes, real multi-user Organization → Brand → People/Roles is the
+target model — this is the monetization shape (seat/org-based, not single-tenant).**
+Codex's Signal handoff (`apps/web/signal/handoff/`) delivered a real, independently
+re-verified design for it: Organization owns brands + membership + role administration
+(Owner/Admin/Editor/Viewer); Brand owns sources, findings, metrics, artifacts, reports,
+automation permissions, and usage limits; Personal preferences follow the person across
+organizations. Resumable 5-step brand onboarding (brand → sources → operating rules →
+review → first scan). Full detail in `TENANCY_ONBOARDING.md` and `SCREEN_MAP.md` in that
+handoff directory — read those before building any of this, not just this summary.
+
+**Explicit sequencing, Johnny's call:** this is Phase 2 of the Next.js build, not Phase 1.
+Ship the current single-tenant app (the existing `tenants` schema, no org/membership
+tables) working end-to-end first. The org/people/roles layer gets built when onboarding
+the first real brand after the core app is live — not before, and not assumed to block
+the initial implementation. The handoff's own flagged assumption ("one brand = one
+existing `tenants` row; organization is a new parent boundary, not a replacement
+`tenant_id`") still needs real schema design work when this phase starts — not resolved
+yet, deliberately deferred along with the rest of this phase.
 
 ## 4. Cheap additions (existing API clients, new methods only — not new infra)
 

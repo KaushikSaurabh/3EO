@@ -1,0 +1,60 @@
+"""Calendar presets, partial-data semantics, outside dismissal, and palette."""
+from pathlib import Path
+import sys
+from playwright.sync_api import sync_playwright, expect
+ROOT=Path(__file__).resolve().parents[1]
+BASE=sys.argv[1] if len(sys.argv)>1 else ROOT.joinpath('index.html').as_uri()
+with sync_playwright() as p:
+ b=p.chromium.launch();page=b.new_page(viewport={'width':1440,'height':1000});errors=[]
+ page.on('pageerror',lambda e:errors.append(str(e)));page.goto(BASE)
+ trigger=page.get_by_role('button',name='Date range',exact=True)
+ trigger.click()
+ for label in ['Last 7 days','Last 28 days','September 2026','Q3 2026','This year']:
+  expect(page.get_by_role('button',name=label,exact=True)).to_be_visible()
+ page.get_by_role('button',name='Q3 2026',exact=True).click()
+ expect(page.get_by_label('Start date',exact=True)).to_have_value('2026-07-01')
+ expect(page.get_by_label('End date',exact=True)).to_have_value('2026-09-30')
+ page.get_by_role('button',name='Apply dates',exact=True).click()
+ expect(trigger).to_contain_text('Q3 2026')
+ expect(page.locator('.period-coverage')).to_contain_text('28 of 92 days')
+ expect(page.locator('#search-chart path.series-line')).to_have_count(1)
+ with page.expect_download() as download:page.get_by_role('button',name='Export',exact=True).click()
+ assert len(Path(download.value.path()).read_text().splitlines())==29
+ trigger.click();page.get_by_role('button',name='This year',exact=True).click()
+ expect(page.get_by_label('Start date',exact=True)).to_have_value('2026-01-01')
+ page.get_by_role('button',name='Apply dates',exact=True).click()
+ expect(page.locator('.period-coverage')).to_contain_text('28 of 273 days')
+ trigger.click();page.get_by_role('button',name='September 2026',exact=True).click()
+ page.get_by_role('button',name='Apply dates',exact=True).click()
+ expect(page.locator('.period-coverage')).to_contain_text('28 of 30 days')
+ trigger.click();page.get_by_role('button',name='Last 7 days',exact=True).click()
+ page.mouse.click(300,100)
+ expect(page.locator('#detail-dialog')).not_to_be_visible()
+ expect(trigger).to_contain_text('September 2026')
+ trigger.click();expect(page.get_by_label('Start date',exact=True)).to_have_value('2026-09-24')
+ page.get_by_role('button',name='Apply dates',exact=True).click()
+ expect(page.locator('.period-coverage')).to_have_count(0)
+ expect(page.locator('#search-chart path.series-line')).to_have_count(2)
+ page.get_by_role('button',name='About this demo').click();page.mouse.click(5,5)
+ expect(page.locator('#detail-dialog')).not_to_be_visible()
+ page.goto(BASE+'#settings/people')
+ page.get_by_role('button',name='Edit access for Mira Shah').click()
+ page.locator('#member-form').get_by_label('Role').select_option('Viewer')
+ page.mouse.click(5,5);expect(page.locator('#detail-dialog')).not_to_be_visible()
+ page.get_by_role('button',name='Edit access for Mira Shah').click()
+ expect(page.locator('#member-form').get_by_label('Role')).to_have_value('Viewer')
+ page.keyboard.press('Escape');expect(page.locator('#detail-dialog')).not_to_be_visible()
+ page.get_by_role('button',name='Switch organization or brand').click()
+ page.mouse.click(5,5);expect(page.locator('#detail-dialog')).not_to_be_visible()
+ page.goto(BASE+'#overview')
+ assert page.evaluate("getComputedStyle(document.body).backgroundColor")=='rgb(250, 249, 246)'
+ assert page.locator('#score-chart path.series-line').first.get_attribute('stroke')=='#3157d5'
+ page.set_viewport_size({'width':390,'height':844})
+ trigger.click();expect(page.locator('#date-form')).to_be_visible()
+ assert page.locator('#detail-dialog').evaluate('(el)=>el.scrollWidth<=el.clientWidth')
+ page.keyboard.press('Escape')
+ page.get_by_role('button',name='Open navigation',exact=True).click()
+ page.mouse.click(365,450)
+ expect(page.get_by_role('button',name='Open navigation',exact=True)).to_be_visible()
+ assert not errors,errors;b.close()
+print('PASS: five named periods; honest partial data and CSV; outside/Escape dismissal with drafts retained; mobile drawer; cobalt palette')
