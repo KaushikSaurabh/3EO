@@ -48,3 +48,75 @@ a:hover {
   outline: 2px solid #5375e5;
   outline-offset: 2px;
 }
+
+/* Findings: compact evidence tables and distinct investigation stages. */
+.findings-page { max-width: 1300px; }
+.finding-tenant { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.findings-heading { margin-bottom: 24px; }
+.findings-heading h1 { font-size: 28px; line-height: 1.3; margin: 0 0 12px; overflow-wrap: anywhere; }
+.findings-heading > p { color: var(--muted); margin: 0; }
+.findings-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; padding: 16px 0; border-block: 1px solid var(--line); }
+.findings-filters label { display: flex; flex-direction: column; gap: 7px; font-size: 12px; color: var(--muted); max-width: 100%; }
+.findings-filters select { min-width: 0; max-width: 100%; width: 180px; min-height: 36px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; }
+.findings-button { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 7px 14px; border: 1px solid var(--accent); border-radius: 4px; background: var(--accent); color: var(--paper); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.findings-button:hover { background: #2343ae; color: var(--paper); }
+.findings-reset { padding: 8px 0; font-size: 13px; }
+.findings-count { color: var(--muted); font-size: 12px; margin: 16px 0; }
+.findings-table-wrap { overflow-x: auto; }
+.findings-table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+.findings-table th { background: var(--pearl); color: var(--muted); font-size: 11px; font-weight: 600; padding: 10px 12px; white-space: nowrap; }
+.findings-table td { padding: 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.findings-table tbody tr:hover { background: var(--paper); }
+.findings-table code { font-size: 11px; }
+.finding-row-link { display: block; min-width: 170px; font-weight: 600; overflow-wrap: anywhere; }
+.finding-row-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.finding-entity-link { display: inline-block; min-width: 180px; max-width: 340px; overflow-wrap: anywhere; }
+.finding-date { min-width: 150px; font-size: 12px; color: var(--muted); }
+.finding-severity { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; text-transform: capitalize; white-space: nowrap; }
+.finding-severity-dot { display: inline-block; width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; }
+.finding-muted { color: var(--muted); }
+.findings-empty { border-top: 1px solid var(--line); padding: 28px 0; }
+.findings-empty h2 { font-size: 18px; margin: 0 0 10px; }
+.findings-empty p { color: var(--muted); }
+.findings-pagination, .finding-next { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 18px; padding: 22px 0; font-size: 13px; }
+.findings-pagination > div { display: flex; gap: 24px; }
+.findings-pagination > span { color: var(--muted); }
+.finding-breadcrumb { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; font-size: 12px; color: var(--muted); }
+.finding-heading-status { display: flex; gap: 18px; align-items: center; margin: 14px 0; font-size: 12px; }
+.finding-heading-status > span:last-child { color: var(--muted); }
+.finding-intro { max-width: 850px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.finding-meta { display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 20px 0 12px; font-size: 12px; color: var(--muted); }
+.finding-meta strong { color: var(--ink); font-weight: 500; }
+.finding-meta code { color: var(--ink); overflow-wrap: anywhere; }
+.finding-entity { font-size: 13px; overflow-wrap: anywhere; }
+.finding-stages { display: flex; flex-wrap: wrap; gap: 24px; border-bottom: 1px solid var(--line); margin-bottom: 26px; }
+.finding-stages a { display: inline-flex; align-items: center; gap: 9px; padding: 12px 0; border-bottom: 2px solid transparent; color: var(--muted); font-size: 13px; }
+.finding-stages a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+.finding-stages a > span { font-size: 11px; }
+.finding-section { border-bottom: 1px solid var(--line); padding: 0 0 24px; margin-bottom: 26px; }
+.finding-section h2 { font-size: 18px; margin: 0 0 12px; }
+.finding-section > p { font-size: 13px; line-height: 1.75; }
+.finding-message { margin: 24px 0; }
+.finding-message h3 { font-size: 12px; color: var(--muted); margin: 0 0 8px; font-weight: 500; }
+.finding-message p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; margin: 0; }
+.finding-details { margin: 22px 0 0; font-size: 13px; }
+.finding-details > div { display: grid; grid-template-columns: minmax(120px, 190px) minmax(0, 1fr); gap: 20px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.finding-details dt { color: var(--muted); overflow-wrap: anywhere; }
+.finding-details dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.finding-details code { font-size: 12px; }
+.finding-value { white-space: pre-wrap; }
+.finding-nested > summary { color: var(--accent); cursor: pointer; width: fit-content; }
+.finding-nested > ol { padding-left: 20px; }
+.finding-nested li { padding: 8px 0; overflow-wrap: anywhere; }
+.finding-nested .finding-details { margin-top: 8px; }
+.finding-artifacts { list-style: none; padding: 0; margin: 20px 0; }
+.finding-artifacts li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 20px; padding: 16px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 24px; }
+.finding-artifacts li:target { outline: 2px solid var(--accent); outline-offset: 6px; }
+.finding-artifact-id { display: block; margin-top: 6px; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.finding-artifacts small { display: block; color: var(--muted); font-size: 11px; margin-top: 6px; }
+.finding-next { border-top: 1px solid var(--line); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+@media (max-width: 800px) {
+  .finding-details > div { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .finding-stages { gap: 15px; }
+}

@@ -1,7 +1,7 @@
 // Nav shape matches the approved Signal design (apps/web/signal/navigation.js
 // signalNavigationGroups) - 8 capability groups explicitly naming
 // SEO/AEO/GEO, per CLAUDE_HANDOFF.md's "preserve these decisions". Only
-// Overview is a real, working route this round; the rest are visibly
+// Overview and Work queue are real, working routes; the workspaces are visibly
 // present but inert (no fake destination) until their pages are built -
 // an empty/missing link would silently misrepresent what exists.
 const NAV_GROUPS = [
@@ -37,6 +37,12 @@ export function Sidebar() {
         style={{ display: "block", padding: "8px 10px", borderRadius: 4, color: "#424b5b", fontWeight: 600, marginBottom: 4 }}
       >
         Overview
+      </a>
+      <a
+        href="/opportunities"
+        style={{ display: "block", padding: "8px 10px", borderRadius: 4, color: "#424b5b", fontWeight: 600, marginBottom: 4 }}
+      >
+        Work queue
       </a>
 
       <div style={{ marginTop: 16, fontSize: 11, fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", padding: "0 10px" }}>
