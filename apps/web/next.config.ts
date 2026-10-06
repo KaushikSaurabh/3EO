@@ -5,6 +5,11 @@ const nextConfig: NextConfig = {
   // no prebuilt dist consumed here - Next's bundler needs to transpile it
   // itself, same as any other workspace package shipped as source.
   transpilePackages: ["@3eo/db"],
+  // This repo already has canonical root-level AGENTS.md/CLAUDE.md -
+  // Next.js 16's auto-generated per-app versions are redundant noise, not
+  // harmful (they're scoped to apps/web, never touched the real root
+  // files), but disabled so they don't keep reappearing on every dev run.
+  agentRules: false,
   // @3eo/db's own source uses NodeNext-style ".js" specifiers for sibling
   // .ts files (e.g. `export * from "./types.js"`) - correct for its
   // primary consumers (tsx, vitest, tsc's own Node16/NodeNext resolution),
