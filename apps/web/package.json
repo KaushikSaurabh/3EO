@@ -3,11 +3,30 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "Static design studies for the future Next.js App Router client",
+  "description": "Next.js App Router client, real data via @3eo/db. signal/ and the root-level HTML files are frozen design reference, not part of the app build.",
   "scripts": {
-    "dev": "node preview.mjs",
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
+    "start": "next start",
+    "lint": "next lint",
+    "dev:mockups": "node preview.mjs",
     "test:mockups": "python tests/review_mockups.py",
     "dev:signal": "node signal/serve.mjs",
     "test:signal": "python signal/tests/test_journey.py && python signal/tests/test_interactions.py && python signal/tests/test_workspace.py && python signal/tests/test_module_flows.py && python signal/tests/test_navigation.py && python signal/tests/test_refinements.py && python signal/tests/test_tenancy.py && python signal/tests/test_palette_periods.py"
+  },
+  "dependencies": {
+    "@3eo/db": "*",
+    "kysely": "0.29.5",
+    "pg": "^8.13.0",
+    "next": "^16.3.8",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.11.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.6.0"
   }
 }

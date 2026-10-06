@@ -234,6 +234,21 @@ match these identity/catalog tables would key off. Verified via a new real integ
 (`schema.integration.test.ts`), run directly, not assumed: round-trips all 5 tables and
 specifically confirms the org-delete-orphans-the-brand cascade behavior.
 
+**Auth provider: DECIDED 2026-10-06 — Better Auth**, not Clerk. Both genuinely satisfied the
+stated constraints (minimum setup, avoid Google, real OAuth). Real comparison done before
+deciding: Clerk's free tier is 50,000 MRU/app (verified, not assumed - Monthly *Retained*
+User, "first day free" so a one-time signup is never billed), but the B2B Organizations
+feature this project actually needs is gated separately (100 orgs/app free, 20 members/org
+cap, then a $100/mo add-on) - for an agency tool where one client = one organization, that
+ceiling tracks directly with business success, not an edge case. Better Auth: MIT-licensed,
+self-hosted, reuses the existing Postgres/Kysely stack directly (confirmed: it can plug into
+an existing pool/Kysely instance, not a separate connection), zero recurring per-org/per-user
+cost ever, GitHub + Microsoft Entra ID both built-in with minimal config. Johnny has prior
+hands-on experience with it (a different, earlier project) - real experience, not a cold
+start. Trade accepted: org-invite delivery, role UI, and session management get built by hand
+instead of coming free with a hosted vendor - not yet implemented, Phase 2 work like the rest
+of this section.
+
 **Explicit sequencing, Johnny's call:** this is Phase 2 of the Next.js build, not Phase 1.
 Ship the current single-tenant app (the existing `tenants` schema, no org/membership
 tables) working end-to-end first. The org/people/roles layer gets built when onboarding

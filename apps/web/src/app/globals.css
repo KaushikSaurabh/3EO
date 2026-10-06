@@ -1,0 +1,50 @@
+/* Design tokens ported from the approved Signal mockup
+   (apps/web/signal/palette.css) - warm-white/ink/cobalt, pillar colour
+   carries meaning, not panel decoration. Kept as the single source of
+   truth for the real app; signal/ stays frozen as design reference. */
+:root {
+  --canvas: #faf9f6;
+  --paper: #fff;
+  --pearl: #f0eee8;
+  --ink: #182333;
+  --muted: #606979;
+  --line: #dddfe3;
+  --accent: #3157d5;
+  --seo: #3157d5;
+  --violet: #7952c4;
+  --geo: #008b87;
+  --orange: #ad6c12;
+  --green: #087567;
+  --red: #bf4434;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  padding: 0;
+  margin: 0;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+a:hover {
+  color: #2343ae;
+}
+
+:focus-visible {
+  outline: 2px solid #5375e5;
+  outline-offset: 2px;
+}
