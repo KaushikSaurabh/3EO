@@ -42,9 +42,17 @@ export async function fetchFindingsList(
     const countRow = await query.select((eb) => eb.fn.countAll<number>().as("n")).executeTakeFirst();
     const total = Number(countRow?.n ?? 0);
 
+    // `id` is a secondary tiebreaker, not a meaningful sort - it exists only
+    // to make OFFSET/LIMIT deterministic. Verified live 2026-10-07: a single
+    // run can write dozens of findings with the identical last_seen_at
+    // (ai-discovery-files-audit wrote 390 rows across only 27 distinct
+    // timestamps), and ORDER BY last_seen_at alone let Postgres return tied
+    // rows in a different relative order between the count/page queries -
+    // reproduced as 5 duplicated/skipped IDs across adjacent pages.
     const items = await query
       .select(["id", "task_id", "finding_type", "severity", "entity_url", "first_seen_at", "last_seen_at", "resolved_at"])
       .orderBy("last_seen_at", "desc")
+      .orderBy("id", "desc")
       .limit(limit)
       .offset(offset)
       .execute();

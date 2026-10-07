@@ -1,0 +1,47 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
+import { fetchPilotTenant } from "@/lib/tenant-data";
+import { fetchArtifactDetail } from "@/lib/artifacts-data";
+import { STUDIO_REVIEW_NOTICE, artifactPeriod, isArtifactId, studioPageHref } from "@/lib/artifact-presentation";
+import { fieldLabel, timestamp } from "@/lib/finding-presentation";
+import { ArtifactStatus } from "@/components/ArtifactStatus";
+import { ArtifactContent } from "@/components/ArtifactContent";
+
+export const dynamic = "force-dynamic";
+
+export default async function StudioArtifactPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!isArtifactId(id)) notFound();
+  const tenant = await fetchPilotTenant(db);
+  if (!tenant) return <div><h1>No tenant found</h1><p className="finding-muted">The tenants table is empty - nothing to show yet.</p></div>;
+  const artifact = await fetchArtifactDetail(db, tenant.id, id);
+  if (!artifact) notFound();
+
+  return <div className="findings-page studio-page">
+    <nav className="finding-breadcrumb" aria-label="Breadcrumb"><Link href="/studio">Content studio</Link><span aria-hidden="true">/</span><span>{fieldLabel(artifact.kind)}</span></nav>
+    <header className="findings-heading">
+      <div className="finding-tenant">{tenant.name}</div>
+      <h1>{fieldLabel(artifact.kind)}</h1>
+      <div className="studio-heading-status"><ArtifactStatus status={artifact.status} /><span>Generated {timestamp(artifact.generated_at)}</span></div>
+      <p className="studio-review-note">{STUDIO_REVIEW_NOTICE}</p>
+    </header>
+    <ArtifactContent artifact={artifact} />
+    <section className="studio-review" aria-labelledby="studio-review-heading">
+      <h2 id="studio-review-heading">Review record</h2>
+      <dl className="finding-details">
+        <div><dt>Status</dt><dd><ArtifactStatus status={artifact.status} /></dd></div>
+        <div><dt>Attempt count</dt><dd>{artifact.attempt_count}</dd></div>
+        <div><dt>Approved at</dt><dd>{artifact.approved_at ? <time dateTime={new Date(artifact.approved_at).toISOString()}>{timestamp(artifact.approved_at)}</time> : "No approval timestamp recorded"}</dd></div>
+        <div><dt>Period (UTC)</dt><dd><time dateTime={artifact.period_start}>{artifactPeriod(artifact.period_start)}</time> – <time dateTime={artifact.period_end}>{artifactPeriod(artifact.period_end)}</time></dd></div>
+        <div><dt>Artifact ID</dt><dd><code>{artifact.id}</code></dd></div>
+        <div><dt>Kind</dt><dd><code>{artifact.kind}</code></dd></div>
+        <div><dt>Run ID</dt><dd><code>{artifact.run_id}</code></dd></div>
+      </dl>
+      <h3>Lint output</h3>
+      {artifact.lint_output === null ? <p className="finding-muted">No lint output recorded.</p> : artifact.lint_output.trim() ? <pre className="studio-recorded-text">{artifact.lint_output}</pre> : <p className="finding-muted">The recorded lint output is empty.</p>}
+      <p className="studio-note">Approval is a review decision. It does not establish that content was published or a change was deployed.</p>
+    </section>
+    <nav className="finding-next" aria-label="Return to Studio"><Link href="/studio">← All artifacts</Link><Link href={studioPageHref({ kind: artifact.kind }, 1)}>More {fieldLabel(artifact.kind).toLowerCase()} artifacts →</Link></nav>
+  </div>;
+}

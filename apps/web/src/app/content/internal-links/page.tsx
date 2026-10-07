@@ -1,0 +1,33 @@
+import { db } from "@/lib/db";
+import { fetchPilotTenant } from "@/lib/tenant-data";
+import { FindingsListPage, type FindingsSearchParams } from "@/components/FindingsListPage";
+import { ContentNav } from "@/components/ContentNav";
+import { WorkspaceArtifacts } from "@/components/WorkspaceArtifacts";
+
+export const dynamic = "force-dynamic";
+
+export default async function InternalLinksPage({ searchParams }: { searchParams: Promise<FindingsSearchParams> }) {
+  const tenant = await fetchPilotTenant(db);
+  if (!tenant) return <div><h1>No tenant found</h1><p className="finding-muted">The tenants table is empty - nothing to show yet.</p></div>;
+  return <div className="findings-page content-workspace">
+    <FindingsListPage
+      tenant={tenant}
+      searchParams={searchParams}
+      route="/content/internal-links"
+      title="SEO · Internal links"
+      description="Inspect recorded audit findings and review remediation drafts for this brand."
+      taskId="internal-linking-audit"
+      defaultStatus="all"
+      emptyLabel="No internal link audit findings recorded"
+      navigation={<ContentNav current="links" />}
+    />
+    <WorkspaceArtifacts
+      tenantId={tenant.id}
+      kind="internal_linking_remediation"
+      title="Internal link remediation"
+      description="Remediation drafts are listed by period. A draft does not establish that a link has been fixed."
+      emptyTitle="No internal link remediation drafts recorded"
+      emptyDescription="No internal link remediation draft has been recorded for this brand."
+    />
+  </div>;
+}

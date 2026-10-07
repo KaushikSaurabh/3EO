@@ -2,15 +2,11 @@ import Link from "next/link";
 import type { ArtifactSummary, FindingDetail as Finding } from "@/lib/findings-data";
 import { fieldLabel, timestamp, webUrl } from "@/lib/finding-presentation";
 import { SeverityLabel } from "@/components/SeverityLabel";
+import { ARTIFACT_STATUS } from "@/lib/artifact-presentation";
 
 export const FINDING_STAGES = ["finding", "evidence", "fix", "impact"] as const;
 export type FindingStage = typeof FINDING_STAGES[number];
 const STAGE_LABELS = { finding: "Finding", evidence: "Evidence", fix: "Fix", impact: "Impact" };
-const ARTIFACT_STATUS = {
-  pending_review: { label: "Pending review", color: "var(--orange)" },
-  lint_failed: { label: "Lint failed", color: "var(--red)" },
-  approved: { label: "Approved", color: "var(--green)" },
-};
 
 function DetailValue({ value }: { value: unknown }) {
   if (value === null || value === undefined) return <span className="finding-muted">Not recorded</span>;
