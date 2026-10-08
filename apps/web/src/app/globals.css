@@ -250,6 +250,26 @@ h3 { font: 650 15px/1.4 inherit; margin: 0; }
   .studio-draft { padding: 20px; }
 }
 
+/* Round 012: "monitor" shape, adapted from signal/module-views.js's
+   .module-composition.monitor (grid-template-columns: minmax(0,1fr) 320px;
+   .history-sheet border-left + padding-left: 24px). Findings/artifact
+   table in the main column, a real supporting rail on the right. */
+.monitor-shape { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: 0; }
+.monitor-rail { min-width: 0; padding-left: 24px; border-left: 1px solid var(--line); }
+.monitor-rail h2 { font-size: 15px; margin: 0 0 14px; }
+.monitor-rail-empty { color: var(--muted); font-size: 12px; }
+.monitor-severity-list { list-style: none; margin: 0 0 20px; padding: 0; }
+.monitor-severity-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.monitor-severity-list li:last-child { border-bottom: 0; }
+.monitor-severity-count { font-variant-numeric: tabular-nums; font-weight: 650; }
+.monitor-rail-note { color: var(--muted); font-size: 11px; margin-top: 16px; line-height: 1.6; }
+.monitor-rail-links { list-style: none; margin: 16px 0 0; padding: 0; }
+.monitor-rail-links li { padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
+@media (max-width: 1100px) {
+  .monitor-shape { grid-template-columns: minmax(0, 1fr); }
+  .monitor-rail { padding-left: 0; padding-top: 20px; border-left: 0; border-top: 1px solid var(--line); margin-top: 20px; }
+}
+
 /* Technical SEO: a connected workspace with separate dimension series. */
 .technical-nav { display: flex; flex-wrap: wrap; gap: 24px; margin-bottom: 24px; border-bottom: 1px solid var(--line); }
 .technical-nav a { color: var(--muted); font-size: 13px; padding: 10px 0; border-bottom: 2px solid transparent; }

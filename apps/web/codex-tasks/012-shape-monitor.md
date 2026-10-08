@@ -1,3 +1,15 @@
+**Implemented directly by Claude, not relayed to Codex (see ROADMAP.md).
+Real scope deviated from the plan below**: `core-web-vitals` moved to
+round 013 (pure metrics, no findings table, doesn't fit monitor's
+data+rail split) and `on-page-content-health` moved to round 015 (pure
+`WorkspaceArtifacts`, same reasoning). The 8 pages actually built: GSC
+technical health, sitemap monitoring, internal-link audit, and all five
+AEO audits (crawler access, schema validation, discovery files,
+image alt-text, citation setup) via the shared `AnswersAuditPage`. The
+rail renders a real severity breakdown via a new
+`fetchFindingsSeverityBreakdown` (`findings-data.ts`), not a fabricated
+trend, since none of these 8 tasks have a correlated metric_key.
+
 # Task 012 — "Monitor" shape layout
 
 Read `apps/web/codex-tasks/REFERENCE.md` and round 011's doc first — round

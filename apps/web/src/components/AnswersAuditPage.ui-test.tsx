@@ -45,7 +45,12 @@ type ModulePage = (props: { searchParams: Promise<FindingsSearchParams> }) => Re
 async function renderPage(page: ModulePage, query: FindingsSearchParams = {}) {
   const moduleElement = page({ searchParams: Promise.resolve(query) });
   expect(moduleElement.type).toBe(AnswersAuditPage);
-  const listElement = AnswersAuditPage(moduleElement.props);
+  // Round 012: AnswersAuditPage is now async (it resolves the tenant once
+  // to share with both FindingsListPage and the monitor-shape rail) and
+  // returns a wrapper <div className="monitor-shape"> with FindingsListPage
+  // as its first child, not FindingsListPage directly.
+  const wrapperElement = await AnswersAuditPage(moduleElement.props);
+  const [listElement] = wrapperElement.props.children as [ReactElement<Parameters<typeof FindingsListPage>[0]>, ReactElement];
   expect(listElement.type).toBe(FindingsListPage);
   return renderToStaticMarkup(await FindingsListPage(listElement.props));
 }

@@ -61,6 +61,40 @@ export async function fetchFindingsList(
   });
 }
 
+export interface SeverityCount {
+  severity: string;
+  count: number;
+}
+
+// Round 012's "monitor" shape history rail needs something real for the
+// many findings-only tasks that have no correlated metric_key (verified
+// in round 005: gsc-technical-health, sitemap-review, ai-crawler-audit,
+// schema-validation, ai-discovery-files-audit, image-alt-audit have zero
+// metrics rows). A real severity breakdown, scoped the same way the main
+// list is (status/taskId) but NOT narrowed by the selected severity
+// filter, is honest real data instead of a fabricated trend - and it's a
+// genuine aggregate query, not a slice of one paginated page's 50 rows.
+export async function fetchFindingsSeverityBreakdown(
+  db: Kysely<Database>,
+  tenantId: string,
+  filters: Pick<FindingListFilters, "status" | "taskId"> = {}
+): Promise<SeverityCount[]> {
+  return withTenant(db, tenantId, async (trx) => {
+    let query = trx.selectFrom("findings").where("tenant_id", "=", tenantId);
+    if (filters.status === "open") query = query.where("resolved_at", "is", null);
+    else if (filters.status === "resolved") query = query.where("resolved_at", "is not", null);
+    if (filters.taskId) query = query.where("task_id", "=", filters.taskId);
+
+    const rows = await query
+      .select("severity")
+      .select((eb) => eb.fn.countAll<number>().as("n"))
+      .groupBy("severity")
+      .orderBy("n", "desc")
+      .execute();
+    return rows.map((row) => ({ severity: row.severity, count: Number(row.n) }));
+  });
+}
+
 export interface FindingDetail {
   id: string;
   task_id: string;

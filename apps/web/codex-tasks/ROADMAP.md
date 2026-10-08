@@ -30,12 +30,22 @@ same as every round so far.
 | 008 | `008-search.md` | Search intelligence remainder: Keyword research, Rank tracking, Competitor SERP benchmark | findings + metrics | **Done**, verified |
 | 009 | `009-geo.md` | GEO · AI visibility: AI citation tracking (+ Competitor discovery, a derived view — see note below), Competitor battlecards | findings + artifacts | **Done**, verified |
 | 010 | `010-reports.md` | Reports: Monthly report, Audit report | artifacts | **Done**, verified |
-| 011 | `011-visual-polish.md` | Foundation: Sidebar active-state (real functional gap, not just visual), shared panel/card/button/typography/empty-state/chart chrome in `globals.css` — prerequisite for 012-016, no layout restructuring itself | **shared chrome, cross-cutting** | Not started |
-| 012 | `012-shape-monitor.md` | "Monitor" shape (content + 320px history rail): GSC health, sitemap, CWV, on-page content health, internal-link audit, AI crawler access, schema validation, AI discovery files, image alt-text audit | **layout, 9 pages** | Not started |
-| 013 | `013-shape-analytics.md` | "Analytics" shape (single column, metric-inline treatment): Search analytics, GA4 analytics, Composite health | **layout, 3 pages** | Not started |
+| 011 | `011-visual-polish.md` | Foundation: Sidebar active-state (real functional gap, not just visual), shared panel/card/button/typography/empty-state/chart chrome in `globals.css` — prerequisite for 012-016, no layout restructuring itself | **shared chrome, cross-cutting** | **Done**, verified live with Playwright screenshots (`b570096`) |
+| 012 | `012-shape-monitor.md` | "Monitor" shape (content + 320px history rail): GSC health, sitemap, internal-link audit, AI crawler access, schema validation, AI discovery files, image alt-text audit, AI citation setup. Rail is a real severity breakdown (new `fetchFindingsSeverityBreakdown`), not a fabricated trend, for the many tasks with no correlated metric | **layout, 8 pages** | **Done**, verified live |
+| 013 | `013-shape-analytics.md` | "Analytics" shape (single column, metric-inline treatment): Search analytics, GA4 analytics, Composite health, **Core Web Vitals** (moved here from 012 - it's pure metrics, no findings table, doesn't fit monitor's data+rail split) | **layout, 4 pages** | Not started |
 | 014 | `014-shape-research.md` | "Research/competitive" shape (260px+1fr history-sheet, history before data): Backlinks, keyword research, rank tracking, competitor benchmark, AI citation tracking, battlecards | **layout, 6 pages** | Not started |
-| 015 | `015-shape-drafting.md` | "Drafting/report" shape (280px assignment/report-sheet aside + stacked main): Studio artifact review, AEO drafts, Reports | **layout, ~6 pages/flows** | Not started |
+| 015 | `015-shape-drafting.md` | "Drafting/report" shape (280px assignment/report-sheet aside + stacked main): Studio artifact review, AEO drafts, Reports, **On-page content health** (moved here from 012 - it's pure WorkspaceArtifacts, no findings table, fits the artifact-review shape better than monitor's) | **layout, ~7 pages/flows** | Not started |
 | 016 | `016-overview-shape.md` | Overview's bespoke `hero-grid`/`health-stage`/`work-grid` composition (not one of the 6 module families) | **layout, 1 page** | Not started |
+
+Both moves above are deliberate deviations from Signal's own fixture
+grouping (which lists CWV and on-page-content-health under "monitor"
+regardless of real backend data shape) - made because our real backend
+splits cleanly into findings/metrics/artifacts and the UI shape should
+follow what a page actually renders, not the fixture's category label.
+`ai-citation-setup-suggestion` was kept in round 012 despite Signal
+listing it under "drafting" - it shares `AnswersAuditPage`/findings with
+its four sibling AEO audits, so treating it differently would be
+inconsistent for no real reason, not Signal-fidelity.
 
 All 10 catalog rounds complete as of 2026-10-07 and committed (`9b9a4ef`).
 Rounds 011-016 are a real structural-parity initiative against the
