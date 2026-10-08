@@ -1,15 +1,28 @@
+import { db } from "@/lib/db";
+import { fetchPilotTenant } from "@/lib/tenant-data";
 import { FindingsListPage, type FindingsSearchParams } from "@/components/FindingsListPage";
+import { MonitorRail } from "@/components/MonitorRail";
 import { GeoNav } from "@/components/GeoNav";
 import { GEO_DISCOVERY_TYPE, GEO_FINDING_TYPES } from "@/lib/geo-navigation";
 
 export const dynamic = "force-dynamic";
 
+// Round 014: ai-citation-tracking is findings-only, no correlated metric
+// (confirmed round 009) - it fits the "monitor" shape round 012 already
+// built (findings table + real severity-breakdown rail), not a forced
+// research-shape variant. Deliberately reuses MonitorRail rather than
+// inventing a near-identical narrower rail just to match Signal's
+// fixture-label grouping ("competitive") over the real data shape.
 export default async function CitationTrackingPage({ searchParams }: { searchParams: Promise<FindingsSearchParams> }) {
   const query = await searchParams;
   const requestedType = Array.isArray(query.findingType) ? query.findingType[0] : query.findingType;
   const selected = GEO_FINDING_TYPES.find(type => type.value === requestedType);
   const discovery = selected?.value === GEO_DISCOVERY_TYPE;
-  return FindingsListPage({
+  const tenant = await fetchPilotTenant(db);
+  if (!tenant) return <div><h1>No tenant found</h1><p className="finding-muted">The tenants table is empty - nothing to show yet.</p></div>;
+
+  const findings = await FindingsListPage({
+    tenant,
     searchParams: Promise.resolve(query),
     route: "/ai/citation-tracking",
     title: discovery ? "GEO · Competitor discovery" : "GEO · AI citation tracking",
@@ -22,4 +35,9 @@ export default async function CitationTrackingPage({ searchParams }: { searchPar
     findingTypes: GEO_FINDING_TYPES,
     navigation: <GeoNav current={discovery ? "discovery" : "citations"} />,
   });
+
+  return <div className="monitor-shape">
+    {findings}
+    <MonitorRail tenantId={tenant.id} taskId="ai-citation-tracking" status="all" relatedLinks={[{ href: "/ai/battlecards", label: "Review competitor battlecards" }]} />
+  </div>;
 }

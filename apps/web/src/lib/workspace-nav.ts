@@ -93,16 +93,36 @@ export function isGroupActive(pathname: string, group: NavGroup) {
   return group.prefixes.some((prefix) => pathname === prefix || pathname.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`));
 }
 
+// Real bug found live (round 014): two sub-items can share a pathname and
+// differ only by query string (citation-tracking vs. its own "Competitor
+// discovery" preset, ?findingType=...). Matching on pathname alone made
+// both show active simultaneously. A query-qualified item requires an
+// exact query match; a bare item defers to any sibling whose query
+// matches the current one, so exactly one item is ever active. Every
+// other group's sub-items have no "?" in their href, so this is a no-op
+// for them - same behavior as before, just a shared implementation.
+export function isSubItemActive(pathname: string, search: string, item: SubItem, siblings: SubItem[]): boolean {
+  const [itemPath, itemQuery] = item.href.split("?");
+  if (pathname !== itemPath) return false;
+  if (itemQuery) return search === itemQuery;
+  return !siblings.some((sibling) => {
+    const [siblingPath, siblingQuery] = sibling.href.split("?");
+    return siblingPath === pathname && !!siblingQuery && siblingQuery === search;
+  });
+}
+
 // Breadcrumb section name for the topbar - checks top-level links, then
 // workspace groups (longest/most specific matching prefix first so e.g.
 // "/search/keyword-research" doesn't resolve to the group's generic label
-// when a sub-item name is more specific).
-export function sectionNameForPath(pathname: string): string {
+// when a sub-item name is more specific). Query-aware for the same reason
+// isSubItemActive is - otherwise the breadcrumb would always say "AI
+// citation tracking" even while viewing the Competitor discovery preset.
+export function sectionNameForPath(pathname: string, search: string = ""): string {
   for (const link of TOP_LINKS) {
     if (pathname === link.href || (link.href !== "/" && pathname.startsWith(`${link.href}/`))) return link.label;
   }
   for (const group of NAV_GROUPS) {
-    const subMatch = group.subItems?.find((item) => pathname === item.href.split("?")[0]);
+    const subMatch = group.subItems?.find((item) => isSubItemActive(pathname, search, item, group.subItems!));
     if (subMatch) return subMatch.label;
   }
   for (const group of NAV_GROUPS) {

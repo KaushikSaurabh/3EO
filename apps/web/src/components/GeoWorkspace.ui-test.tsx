@@ -7,10 +7,10 @@ import { Sidebar } from "@/components/Sidebar";
 import type { FindingListItem, FindingListFilters } from "@/lib/findings-data";
 import type { FindingsSearchParams } from "@/lib/finding-list-query";
 
-const mocks = vi.hoisted(() => ({ tenant: vi.fn(), findings: vi.fn(), artifacts: vi.fn() }));
+const mocks = vi.hoisted(() => ({ tenant: vi.fn(), findings: vi.fn(), artifacts: vi.fn(), severityBreakdown: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/tenant-data", () => ({ fetchPilotTenant: mocks.tenant }));
-vi.mock("@/lib/findings-data", () => ({ fetchFindingsList: mocks.findings }));
+vi.mock("@/lib/findings-data", () => ({ fetchFindingsList: mocks.findings, fetchFindingsSeverityBreakdown: mocks.severityBreakdown }));
 vi.mock("@/lib/artifacts-data", () => ({ fetchArtifactsList: mocks.artifacts }));
 
 async function resolve(node: ReactNode): Promise<ReactNode> {
@@ -47,6 +47,18 @@ beforeEach(() => {
     const filtered = records.filter(item => item.task_id === filters.taskId && (!filters.severity || item.severity === filters.severity) &&
       (filters.status === "resolved" ? item.resolved_at !== null : filters.status === "open" ? item.resolved_at === null : true));
     return { items: filtered.slice(offset, offset + limit), total: filtered.length };
+  });
+  // Mirrors the real fetchFindingsSeverityBreakdown's own grouping, scoped
+  // by task/status the same way, from the same synthetic records - keeps
+  // the monitor-shape rail's stat consistent with what each test's records
+  // actually contain, not an unrelated hardcoded number.
+  mocks.severityBreakdown.mockImplementation(async (_db: unknown, tenantId: string, filters: { taskId?: string; status?: "open" | "all" }) => {
+    expect(tenantId).toBe("pilot-tenant");
+    const filtered = records.filter(item => item.task_id === filters.taskId &&
+      (filters.status === "open" ? item.resolved_at === null : true));
+    const counts = new Map<string, number>();
+    for (const item of filtered) counts.set(item.severity, (counts.get(item.severity) ?? 0) + 1);
+    return Array.from(counts, ([severity, count]) => ({ severity, count })).sort((a, b) => b.count - a.count);
   });
 });
 

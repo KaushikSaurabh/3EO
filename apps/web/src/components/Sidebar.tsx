@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { TOP_LINKS, NAV_GROUPS, isGroupActive } from "@/lib/workspace-nav";
+import { usePathname, useSearchParams } from "next/navigation";
+import { TOP_LINKS, NAV_GROUPS, isGroupActive, isSubItemActive, type SubItem } from "@/lib/workspace-nav";
 
 // Nav shape matches the approved Signal design (apps/web/signal/navigation.js
 // signalNavigationGroups) - 8 capability groups explicitly naming
@@ -14,6 +14,7 @@ import { TOP_LINKS, NAV_GROUPS, isGroupActive } from "@/lib/workspace-nav";
 // same source each workspace's own page-level nav component uses.
 export function Sidebar() {
   const pathname = usePathname();
+  const search = useSearchParams().toString();
   const [expanded, setExpanded] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(NAV_GROUPS.map((group) => [group.id, isGroupActive(pathname, group)]))
   );
@@ -57,9 +58,9 @@ export function Sidebar() {
             </div>
             {hasSubItems && isExpanded ? (
               <ul className="sidebar-subitems">
-                {group.subItems!.map((item) => (
+                {group.subItems!.map((item: SubItem) => (
                   <li key={item.href}>
-                    <Link href={item.href} aria-current={pathname === item.href.split("?")[0] ? "page" : undefined}>
+                    <Link href={item.href} aria-current={isSubItemActive(pathname, search, item, group.subItems!) ? "page" : undefined}>
                       {item.label}
                     </Link>
                   </li>

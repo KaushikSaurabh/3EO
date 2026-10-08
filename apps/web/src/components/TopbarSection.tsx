@@ -1,9 +1,10 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { sectionNameForPath } from "@/lib/workspace-nav";
 
 export function TopbarSection() {
   const pathname = usePathname();
-  return <strong className="topbar-section">{sectionNameForPath(pathname)}</strong>;
+  const search = useSearchParams().toString();
+  return <strong className="topbar-section">{sectionNameForPath(pathname, search)}</strong>;
 }
