@@ -35,7 +35,7 @@ same as every round so far.
 | 013 | (implemented directly, no doc) | "Analytics" shape (single column, metric-inline treatment): Search analytics, GA4 analytics, Composite health, **Core Web Vitals** (moved here from 012 - it's pure metrics, no findings table, doesn't fit monitor's data+rail split). CWV's desktop/mobile 2-column comparison kept deliberately - genuinely useful, Signal's fixture has no equivalent to defer to | **layout, 4 pages** | **Done**, verified live against Signal reference (`0c80531`) |
 | 014 | (implemented directly, no doc) | "Research/competitive" shape (260px stat column beside a narrower chart, adapted from signal/studio.css's `.research .history-sheet`): Backlinks (reuses `SearchMetricSeries`), keyword research/rank tracking/competitor benchmark (free - already used `SearchMetricSeries` since round 008). **AI citation tracking** moved to round 012's monitor shape instead (findings-only, no metric - reuses `MonitorRail`); **competitor battlecards** moved to round 015 (artifact-only, fits drafting shape better) | **layout, 4 pages** | **Done**, verified live (`4bc0291`..`46d38d6`) |
 | 015 | (implemented directly, no doc) | "Drafting/report" shape (280px assignment/report-sheet aside + stacked main, adapted from `.assignment-sheet`/`.report-sheet`): Studio list+detail (zero prior test coverage, closed with a new test file), AEO drafts x3, On-page content health, Reports (2 kinds merged into one combined rail), **Competitor battlecards** (moved from 014). New `fetchArtifactsStatusBreakdown` data-layer function, real (not fabricated) status breakdown per page | **layout, ~8 pages/flows** | **Done**, verified live (`2bf533d`) |
-| 016 | (to implement directly) | Overview's bespoke `hero-grid`/`health-stage`/`work-grid` composition (not one of the 6 module families) | **layout, 1 page** | Not started |
+| 016 | (implemented directly, no doc) | Overview's bespoke `health-stage`/`work-grid` composition (not one of the 6 module families): 3-column health-stage (composite score/history/pillar breakdown, adapted from `signal/workspace.js`'s `overview()`) + 2-column work-grid (findings-by-severity, latest run). New `pillarScores` on `fetchOverviewData` (health_score_seo/_aeo/_geo). Deliberately drops Signal's fabricated "priority investigation"/"visibility in the wild"/"action plan" sections - no real data backs them | **layout, 1 page** | **Done**, verified live against Signal reference (`abfec1a`) |
 
 Real bug found and fixed during round 014, cross-cutting (not scoped to
 one round): the sidebar/topbar's active-state matching only compared
@@ -69,8 +69,16 @@ doc for the "why this exists" writeup and the real per-family layout
 patterns read directly from `signal/workspace.js` and
 `signal/module-views.js`, not CSS alone). Round 011 is a hard prerequisite
 for 012-016 (the shared panel/typography/button system every shape
-composition is built on). Zero data-layer changes across any of these
-rounds — this is presentation-only, on top of already-verified data.
+composition is built on).
+
+**Rounds 011-016 are now all complete as of 2026-10-08** — every one of the
+28 catalog screens plus Overview now matches its real Signal-family layout
+shape, verified live against both the real dev server and the Signal
+reference server at every round. The only data-layer additions across
+011-016 are small, genuine aggregates each shape actually needed
+(`fetchFindingsSeverityBreakdown`, `fetchArtifactsStatusBreakdown`,
+`pillarScores` on `fetchOverviewData`) — this was presentation-structure
+work on top of already-verified data, not a data-layer rebuild.
 
 One known mismatch to resolve during 012/015, not now: Signal groups
 `ai-citation-setup-suggestion` under its "drafting" family even though it
