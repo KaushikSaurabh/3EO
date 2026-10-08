@@ -339,12 +339,33 @@ h3 { font: 650 15px/1.4 inherit; margin: 0; }
 .search-metric-group { border-top: 1px solid var(--line); padding-top: 24px; margin-top: 24px; }
 .search-metric-group > h2 { font-size: 18px; margin: 0 0 12px; }
 .search-series { min-width: 0; }
+.search-series:not(:last-child) { margin-bottom: 24px; }
+/* Round 014: "research/competitive" shape, adapted from
+   signal/studio.css's .research .history-sheet (grid-template-columns:
+   260px minmax(0,1fr)) - a compact stat column beside a narrower chart,
+   distinct from round 013's analytics shape (full-width stacked). Scoped
+   to .search-series so it doesn't affect MetricTrend's other consumers
+   (analytics pages, Core Web Vitals). */
+.search-series .analytics-metric { display: grid; grid-template-columns: 220px minmax(0, 1fr); column-gap: 24px; row-gap: 4px; }
+.search-series .analytics-metric > h2, .search-series .analytics-metric > h3,
+.search-series .analytics-metric > .analytics-description,
+.search-series .analytics-metric > .analytics-empty-metric,
+.search-series .analytics-metric > .analytics-note,
+.search-series .analytics-metric > .analytics-observations,
+.search-series .analytics-metric > .analytics-key,
+.search-series .analytics-metric > .technical-series-id { grid-column: 1 / -1; }
+.search-series .analytics-metric > .analytics-latest { grid-column: 1; flex-direction: column; align-items: flex-start; align-self: start; }
+.search-series .analytics-metric > .analytics-chart { grid-column: 2; }
 .search-series-details, .search-recorded-dimensions { padding: 12px 20px; }
 .search-keyword-facts, .search-recorded-dimensions { margin: 0; font-size: 12px; }
 .search-keyword-facts > div, .search-recorded-dimensions > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 6px 0; }
 .search-keyword-facts dt, .search-recorded-dimensions dt { color: var(--muted); }
 .search-keyword-facts dd, .search-recorded-dimensions dd { margin: 0; overflow-wrap: anywhere; }
 .search-keyword-table td { white-space: nowrap; }
+@media (max-width: 900px) {
+  .search-series .analytics-metric { grid-template-columns: minmax(0, 1fr); }
+  .search-series .analytics-metric > .analytics-latest, .search-series .analytics-metric > .analytics-chart { grid-column: 1; }
+}
 
 /* GEO: citation categories, derived competitor discovery and artifact review. */
 .geo-nav { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 24px; border-bottom: 1px solid var(--line); }

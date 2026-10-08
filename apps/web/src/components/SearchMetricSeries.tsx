@@ -61,7 +61,10 @@ export async function SearchMetricSeries({ tenantId, metric }: { tenantId: strin
       {series.map(({ hash, points }) => {
         const latest = [...points].sort((a, b) => b.period_date.localeCompare(a.period_date, "en"))[0];
         const recorded = latest?.dimensions ?? dimensions.find(dimension => dimension.dimensions_hash === hash)!.dimensions;
-        const label = keyword && typeof recorded.keyword === "string" && recorded.keyword ? recorded.keyword : `Series ${hash}`;
+        // "none" is a real recorded dimensions_hash (confirmed: backlinks_summary,
+        // single undimensioned series) - it means "no real series identity", not
+        // a series literally named "none", so fall back to the metric's own label.
+        const label = keyword && typeof recorded.keyword === "string" && recorded.keyword ? recorded.keyword : hash === "none" ? metric.label : `Series ${hash}`;
         return <div className="search-series" key={hash}>
           <MetricTrend metric={{ ...metric, label }} series={points} idSuffix={hash} headingLevel={3} />
           {keyword ? <KeywordFacts points={points} /> : <dl className="search-recorded-dimensions">
