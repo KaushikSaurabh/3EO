@@ -5,10 +5,10 @@ import ReportsPage, { dynamic } from "@/app/reports/page";
 import StudioArtifactPage from "@/app/studio/[id]/page";
 import { Sidebar } from "@/components/Sidebar";
 
-const mocks = vi.hoisted(() => ({ tenant: vi.fn(), list: vi.fn(), detail: vi.fn() }));
+const mocks = vi.hoisted(() => ({ tenant: vi.fn(), list: vi.fn(), detail: vi.fn(), statusBreakdown: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/tenant-data", () => ({ fetchPilotTenant: mocks.tenant }));
-vi.mock("@/lib/artifacts-data", () => ({ fetchArtifactsList: mocks.list, fetchArtifactDetail: mocks.detail }));
+vi.mock("@/lib/artifacts-data", () => ({ fetchArtifactsList: mocks.list, fetchArtifactDetail: mocks.detail, fetchArtifactsStatusBreakdown: mocks.statusBreakdown }));
 
 async function resolve(node: ReactNode): Promise<ReactNode> {
   // Preserve keys while resolving JSX's static sibling arrays in this harness.
@@ -39,6 +39,9 @@ beforeEach(() => {
     const start = filters.kind === "monthly_report" ? 1 : 3;
     return { items: [report(start, filters.kind, "09"), report(start + 1, filters.kind, "08")], total: 2 };
   });
+  // Mirrors mocks.list's own default (2 pending_review items per kind) so
+  // the combined rail reflects the same fixture, not an unrelated number.
+  mocks.statusBreakdown.mockResolvedValue([{ status: "pending_review", count: 2 }]);
 });
 
 // Synthetic JSON payloads exercise the confirmed size range, not production content.
@@ -62,7 +65,10 @@ describe("Reports entry point and shared JSON review", () => {
     expect(dynamic).toBe("force-dynamic");
     const output = await html(await ReportsPage());
     for (const kind of ["monthly_report", "audit_report"]) expect(mocks.list).toHaveBeenCalledWith({}, "pilot-tenant", { kind }, 50, 0);
-    expect(output.match(/Pending review/g)).toHaveLength(4);
+    for (const kind of ["monthly_report", "audit_report"]) expect(mocks.statusBreakdown).toHaveBeenCalledWith({}, "pilot-tenant", { kind });
+    // 4 from the two per-kind artifact tables' rows + 1 from the combined
+    // rail's own "Pending review" status label (round 015's drafting shape).
+    expect(output.match(/Pending review/g)).toHaveLength(5);
     for (let index = 1; index <= 4; index++) expect(output).toContain(`href="/studio/${identifier(index)}"`);
     for (const date of ["2026-08-01", "2026-08-31", "2026-09-01", "2026-09-30"]) expect(output).toContain(`dateTime="${date}"`);
     expect(output).toContain('dateTime="2026-09-30T12:00:00.000Z"');
@@ -88,6 +94,11 @@ describe("Reports entry point and shared JSON review", () => {
     expect(output).toContain("end-of-record &lt;script&gt;unsafe()&lt;/script&gt;");
     expect(output).not.toContain("Drafted content");
     expect(output).not.toContain("<script>");
+    // Round 015: Review record moved into the drafting-shape's 280px aside,
+    // the actual content into the main column - both still present, just
+    // restructured, not a content regression.
+    expect(output).toMatch(/<div class="drafting-shape">[\s\S]*<aside class="drafting-rail studio-review"[^>]*>[\s\S]*Review record/);
+    expect(output).toContain("Recorded payload");
   });
 
   it("handles a 37,158-character JSON payload using the existing collapsible structured table without truncation", async () => {
@@ -108,10 +119,12 @@ describe("Reports entry point and shared JSON review", () => {
 
   it("keeps the two report-kind empty states independent", async () => {
     mocks.list.mockResolvedValue({ items: [], total: 0 });
+    mocks.statusBreakdown.mockResolvedValue([]);
     const output = await html(await ReportsPage());
     expect(output).toContain("No monthly reports recorded");
     expect(output).toContain("No audit reports recorded");
     expect(output).not.toContain("Pending review");
+    expect(output).toContain("No reports recorded yet.");
   });
 
   it("does not query reports without a tenant", async () => {

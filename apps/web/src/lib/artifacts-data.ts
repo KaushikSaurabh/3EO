@@ -47,6 +47,34 @@ export async function fetchArtifactsList(
   });
 }
 
+export interface ArtifactStatusCount {
+  status: "pending_review" | "lint_failed" | "approved";
+  count: number;
+}
+
+// Round 015's "drafting/report" shape rail needs something real for
+// artifact-list pages (WorkspaceArtifacts), same reasoning as round 012's
+// fetchFindingsSeverityBreakdown: a genuine aggregate scoped the same way
+// the list is (kind), not a slice of one paginated page's rows.
+export async function fetchArtifactsStatusBreakdown(
+  db: Kysely<Database>,
+  tenantId: string,
+  filters: Pick<ArtifactListFilters, "kind"> = {}
+): Promise<ArtifactStatusCount[]> {
+  return withTenant(db, tenantId, async (trx) => {
+    let query = trx.selectFrom("artifacts").where("tenant_id", "=", tenantId);
+    if (filters.kind) query = query.where("kind", "=", filters.kind);
+
+    const rows = await query
+      .select("status")
+      .select((eb) => eb.fn.countAll<number>().as("n"))
+      .groupBy("status")
+      .orderBy("n", "desc")
+      .execute();
+    return rows.map((row) => ({ status: row.status, count: Number(row.n) }));
+  });
+}
+
 export interface ArtifactDetail {
   id: string;
   run_id: string;

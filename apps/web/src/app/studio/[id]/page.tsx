@@ -26,22 +26,29 @@ export default async function StudioArtifactPage({ params }: { params: Promise<{
       <div className="studio-heading-status"><ArtifactStatus status={artifact.status} /><span>Generated {timestamp(artifact.generated_at)}</span></div>
       <p className="studio-review-note">{STUDIO_REVIEW_NOTICE}</p>
     </header>
-    <ArtifactContent artifact={artifact} />
-    <section className="studio-review" aria-labelledby="studio-review-heading">
-      <h2 id="studio-review-heading">Review record</h2>
-      <dl className="finding-details">
-        <div><dt>Status</dt><dd><ArtifactStatus status={artifact.status} /></dd></div>
-        <div><dt>Attempt count</dt><dd>{artifact.attempt_count}</dd></div>
-        <div><dt>Approved at</dt><dd>{artifact.approved_at ? <time dateTime={new Date(artifact.approved_at).toISOString()}>{timestamp(artifact.approved_at)}</time> : "No approval timestamp recorded"}</dd></div>
-        <div><dt>Period (UTC)</dt><dd><time dateTime={artifact.period_start}>{artifactPeriod(artifact.period_start)}</time> – <time dateTime={artifact.period_end}>{artifactPeriod(artifact.period_end)}</time></dd></div>
-        <div><dt>Artifact ID</dt><dd><code>{artifact.id}</code></dd></div>
-        <div><dt>Kind</dt><dd><code>{artifact.kind}</code></dd></div>
-        <div><dt>Run ID</dt><dd><code>{artifact.run_id}</code></dd></div>
-      </dl>
-      <h3>Lint output</h3>
-      {artifact.lint_output === null ? <p className="finding-muted">No lint output recorded.</p> : artifact.lint_output.trim() ? <pre className="studio-recorded-text">{artifact.lint_output}</pre> : <p className="finding-muted">The recorded lint output is empty.</p>}
-      <p className="studio-note">Approval is a review decision. It does not establish that content was published or a change was deployed.</p>
-    </section>
+    <div className="drafting-shape">
+      {/* Round 015: real facts in the 280px aside (Signal's assignment-sheet/
+          report-sheet position), actual content in the main column - the
+          closest real match to Signal's drafting/report shape, since this
+          page (unlike the list pages) genuinely has one real "assignment"
+          worth of facts, not an invented single-task narrative. */}
+      <aside className="drafting-rail studio-review" aria-labelledby="studio-review-heading">
+        <h2 id="studio-review-heading">Review record</h2>
+        <dl className="finding-details">
+          <div><dt>Status</dt><dd><ArtifactStatus status={artifact.status} /></dd></div>
+          <div><dt>Attempt count</dt><dd>{artifact.attempt_count}</dd></div>
+          <div><dt>Approved at</dt><dd>{artifact.approved_at ? <time dateTime={new Date(artifact.approved_at).toISOString()}>{timestamp(artifact.approved_at)}</time> : "No approval timestamp recorded"}</dd></div>
+          <div><dt>Period (UTC)</dt><dd><time dateTime={artifact.period_start}>{artifactPeriod(artifact.period_start)}</time> – <time dateTime={artifact.period_end}>{artifactPeriod(artifact.period_end)}</time></dd></div>
+          <div><dt>Artifact ID</dt><dd><code>{artifact.id}</code></dd></div>
+          <div><dt>Kind</dt><dd><code>{artifact.kind}</code></dd></div>
+          <div><dt>Run ID</dt><dd><code>{artifact.run_id}</code></dd></div>
+        </dl>
+        <h3>Lint output</h3>
+        {artifact.lint_output === null ? <p className="finding-muted">No lint output recorded.</p> : artifact.lint_output.trim() ? <pre className="studio-recorded-text">{artifact.lint_output}</pre> : <p className="finding-muted">The recorded lint output is empty.</p>}
+        <p className="studio-note">Approval is a review decision. It does not establish that content was published or a change was deployed.</p>
+      </aside>
+      <ArtifactContent artifact={artifact} />
+    </div>
     <nav className="finding-next" aria-label="Return to Studio"><Link href="/studio">← All artifacts</Link><Link href={studioPageHref({ kind: artifact.kind }, 1)}>More {fieldLabel(artifact.kind).toLowerCase()} artifacts →</Link></nav>
   </div>;
 }

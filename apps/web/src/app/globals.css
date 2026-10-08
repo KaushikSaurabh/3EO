@@ -293,6 +293,25 @@ h3 { font: 650 15px/1.4 inherit; margin: 0; }
   .monitor-rail { padding-left: 0; padding-top: 20px; border-left: 0; border-top: 1px solid var(--line); margin-top: 20px; }
 }
 
+/* Round 015: "drafting/report" shape, adapted from signal/module-views.js's
+   .assignment-sheet/.report-sheet (280px aside, left of the main content -
+   opposite order from monitor-shape's rail-on-the-right). */
+.drafting-shape { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 32px; align-items: start; }
+.drafting-rail { min-width: 0; background: var(--pearl); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; }
+.drafting-rail-eyebrow { display: block; color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; }
+.drafting-rail-stat { font: 650 42px/1.1 var(--display); letter-spacing: -1px; font-variant-numeric: tabular-nums; margin-top: 6px; }
+.drafting-rail h2 { font-size: 15px; margin: 24px 0 14px; }
+.drafting-rail-note { color: var(--muted); font-size: 11px; margin-top: 16px; line-height: 1.6; }
+/* Real bug found live: the Studio detail page reuses .finding-details
+   (dt/dd side-by-side, built for a wide container) inside the 280px rail -
+   120-190px for the label alone left almost no room for the value, which
+   wrapped character-by-character. Stack dt above dd here instead, same
+   fix .finding-details already uses at its own narrow (800px) breakpoint. */
+.drafting-rail .finding-details > div { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 10px 0; }
+@media (max-width: 1100px) {
+  .drafting-shape { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* Technical SEO: a connected workspace with separate dimension series. */
 .technical-nav { display: flex; flex-wrap: wrap; gap: 24px; margin-bottom: 24px; border-bottom: 1px solid var(--line); }
 .technical-nav a { color: var(--muted); font-size: 13px; padding: 10px 0; border-bottom: 2px solid transparent; }

@@ -5,6 +5,7 @@ import { fetchArtifactsList } from "@/lib/artifacts-data";
 import { ARTIFACT_STATUS, STUDIO_REVIEW_NOTICE, studioQuery, studioPageHref, type StudioSearchParams } from "@/lib/artifact-presentation";
 import { fieldLabel } from "@/lib/finding-presentation";
 import { ArtifactTable } from "@/components/ArtifactTable";
+import { ArtifactRail } from "@/components/ArtifactRail";
 
 export const dynamic = "force-dynamic";
 const PAGE_SIZE = 50;
@@ -30,23 +31,28 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
       <Link href="/studio" aria-current={!kind && !status ? "page" : undefined}>All artifacts</Link>
       <Link href="/studio?kind=blog_post_draft" aria-current={kind === "blog_post_draft" && !status ? "page" : undefined}>Blog post drafts</Link>
     </nav>
-    <form action="/studio" method="get" className="findings-filters">
-      <label>Kind<select name="kind" defaultValue={kind ?? ""}><option value="">All kinds</option>{kinds.map(value => <option key={value} value={value}>{fieldLabel(value)}</option>)}</select></label>
-      <label>Status<select name="status" defaultValue={status ?? ""}><option value="">All statuses</option>{Object.entries(ARTIFACT_STATUS).map(([value, presentation]) => <option key={value} value={value}>{presentation.label}</option>)}</select></label>
-      <button type="submit" className="findings-button">Apply filters</button>
-      <Link href="/studio" className="findings-reset">Reset filters</Link>
-    </form>
-    <p className="findings-count">{total} {total === 1 ? "artifact" : "artifacts"} · most recently generated first</p>
-    {items.length ? (
-      <ArtifactTable items={items} />
-    ) : (
-      <section className="findings-empty">
-        <h2>{total > 0 ? "No artifacts on this page" : kind === "blog_post_draft" ? status ? "No blog post drafts match this status" : "No blog post drafts recorded" : kind || status ? "No artifacts match these filters" : "No artifacts recorded"}</h2>
-        <p>{total > 0 ? "The requested page is beyond the available results." : kind === "blog_post_draft" && !status ? "No blog post draft has been recorded for this brand. You can review other artifact kinds in All artifacts." : "Change the filters to explore other recorded deliverables."}</p>
-        <Link href={total > 0 ? studioPageHref(filters, 1) : "/studio"}>{total > 0 ? "Return to the first page" : "View all artifacts"} →</Link>
-      </section>
-    )}
-    {total > PAGE_SIZE ? <nav className="findings-pagination" aria-label="Artifact pages"><span>{page <= pages ? `Page ${page} of ${pages}` : `${pages} pages available`}</span><div>{page > 1 ? <Link href={studioPageHref(filters, Math.min(page - 1, pages))}>← Previous</Link> : null}{page < pages ? <Link href={studioPageHref(filters, page + 1)}>Next →</Link> : null}</div></nav> : null}
-    <p className="studio-review-note">{STUDIO_REVIEW_NOTICE}</p>
+    <div className="drafting-shape">
+      <ArtifactRail tenantId={tenant.id} kind={kind || undefined} />
+      <div>
+        <form action="/studio" method="get" className="findings-filters">
+          <label>Kind<select name="kind" defaultValue={kind ?? ""}><option value="">All kinds</option>{kinds.map(value => <option key={value} value={value}>{fieldLabel(value)}</option>)}</select></label>
+          <label>Status<select name="status" defaultValue={status ?? ""}><option value="">All statuses</option>{Object.entries(ARTIFACT_STATUS).map(([value, presentation]) => <option key={value} value={value}>{presentation.label}</option>)}</select></label>
+          <button type="submit" className="findings-button">Apply filters</button>
+          <Link href="/studio" className="findings-reset">Reset filters</Link>
+        </form>
+        <p className="findings-count">{total} {total === 1 ? "artifact" : "artifacts"} · most recently generated first</p>
+        {items.length ? (
+          <ArtifactTable items={items} />
+        ) : (
+          <section className="findings-empty">
+            <h2>{total > 0 ? "No artifacts on this page" : kind === "blog_post_draft" ? status ? "No blog post drafts match this status" : "No blog post drafts recorded" : kind || status ? "No artifacts match these filters" : "No artifacts recorded"}</h2>
+            <p>{total > 0 ? "The requested page is beyond the available results." : kind === "blog_post_draft" && !status ? "No blog post draft has been recorded for this brand. You can review other artifact kinds in All artifacts." : "Change the filters to explore other recorded deliverables."}</p>
+            <Link href={total > 0 ? studioPageHref(filters, 1) : "/studio"}>{total > 0 ? "Return to the first page" : "View all artifacts"} →</Link>
+          </section>
+        )}
+        {total > PAGE_SIZE ? <nav className="findings-pagination" aria-label="Artifact pages"><span>{page <= pages ? `Page ${page} of ${pages}` : `${pages} pages available`}</span><div>{page > 1 ? <Link href={studioPageHref(filters, Math.min(page - 1, pages))}>← Previous</Link> : null}{page < pages ? <Link href={studioPageHref(filters, page + 1)}>Next →</Link> : null}</div></nav> : null}
+        <p className="studio-review-note">{STUDIO_REVIEW_NOTICE}</p>
+      </div>
+    </div>
   </div>;
 }

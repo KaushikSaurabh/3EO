@@ -7,10 +7,10 @@ import DirectAnswerPage, { dynamic as directDynamic } from "@/app/answers/direct
 import StudioArtifactPage from "@/app/studio/[id]/page";
 import { AnswersAuditPage } from "@/components/AnswersAuditPage";
 
-const mocks = vi.hoisted(() => ({ artifacts: vi.fn(), detail: vi.fn(), tenant: vi.fn(), findings: vi.fn(), severityBreakdown: vi.fn() }));
+const mocks = vi.hoisted(() => ({ artifacts: vi.fn(), detail: vi.fn(), tenant: vi.fn(), findings: vi.fn(), severityBreakdown: vi.fn(), statusBreakdown: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/tenant-data", () => ({ fetchPilotTenant: mocks.tenant }));
-vi.mock("@/lib/artifacts-data", () => ({ fetchArtifactsList: mocks.artifacts, fetchArtifactDetail: mocks.detail }));
+vi.mock("@/lib/artifacts-data", () => ({ fetchArtifactsList: mocks.artifacts, fetchArtifactDetail: mocks.detail, fetchArtifactsStatusBreakdown: mocks.statusBreakdown }));
 vi.mock("@/lib/findings-data", () => ({ fetchFindingsList: mocks.findings, fetchFindingsSeverityBreakdown: mocks.severityBreakdown }));
 
 // Render the actual async server components with isolated test-only observations.
@@ -37,6 +37,7 @@ beforeEach(() => {
   mocks.artifacts.mockResolvedValue({ items: [], total: 0 });
   mocks.findings.mockResolvedValue({ items: [], total: 0 });
   mocks.severityBreakdown.mockResolvedValue([]);
+  mocks.statusBreakdown.mockResolvedValue([]);
 });
 
 describe("AEO draft workspaces and existing Studio review", () => {

@@ -1,9 +1,9 @@
-import Link from "next/link";
 import { db } from "@/lib/db";
 import { fetchPilotTenant } from "@/lib/tenant-data";
 import { ANSWER_DRAFTS, ANSWER_MODULES, type AnswerDraftId } from "@/lib/answers-navigation";
 import { AnswersNav } from "@/components/AnswersNav";
 import { WorkspaceArtifacts } from "@/components/WorkspaceArtifacts";
+import { ArtifactRail } from "@/components/ArtifactRail";
 
 export async function AnswersDraftPage({ module: moduleId }: { module: AnswerDraftId }) {
   const tenant = await fetchPilotTenant(db);
@@ -16,16 +16,20 @@ export async function AnswersDraftPage({ module: moduleId }: { module: AnswerDra
       <p>{module.description}</p>
     </header>
     <AnswersNav current={moduleId} />
-    <nav className="finding-next" aria-label="Related AEO audits">
-      {module.audits.map(id => <Link key={id} href={ANSWER_MODULES[id].href}>Inspect {ANSWER_MODULES[id].label.toLowerCase()} findings →</Link>)}
-    </nav>
-    <WorkspaceArtifacts
-      tenantId={tenant.id}
-      kind={module.kind}
-      title={`${module.label} drafts`}
-      description="All review statuses are included. Open an artifact in Content studio to inspect its recorded content, lint output and review record. A draft does not establish that a change was implemented."
-      emptyTitle={module.emptyLabel}
-      emptyDescription="No draft of this kind has been recorded for this brand. Audit findings are available through the links above."
-    />
+    <div className="drafting-shape">
+      <ArtifactRail
+        tenantId={tenant.id}
+        kind={module.kind}
+        relatedLinks={module.audits.map(id => ({ href: ANSWER_MODULES[id].href, label: `Inspect ${ANSWER_MODULES[id].label.toLowerCase()} findings` }))}
+      />
+      <WorkspaceArtifacts
+        tenantId={tenant.id}
+        kind={module.kind}
+        title={`${module.label} drafts`}
+        description="All review statuses are included. Open an artifact in Content studio to inspect its recorded content, lint output and review record. A draft does not establish that a change was implemented."
+        emptyTitle={module.emptyLabel}
+        emptyDescription="No draft of this kind has been recorded for this brand. Audit findings are available through the links above."
+      />
+    </div>
   </div>;
 }

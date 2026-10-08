@@ -7,11 +7,11 @@ import { Sidebar } from "@/components/Sidebar";
 import type { FindingListItem, FindingListFilters } from "@/lib/findings-data";
 import type { FindingsSearchParams } from "@/lib/finding-list-query";
 
-const mocks = vi.hoisted(() => ({ tenant: vi.fn(), findings: vi.fn(), artifacts: vi.fn(), severityBreakdown: vi.fn() }));
+const mocks = vi.hoisted(() => ({ tenant: vi.fn(), findings: vi.fn(), artifacts: vi.fn(), severityBreakdown: vi.fn(), statusBreakdown: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/tenant-data", () => ({ fetchPilotTenant: mocks.tenant }));
 vi.mock("@/lib/findings-data", () => ({ fetchFindingsList: mocks.findings, fetchFindingsSeverityBreakdown: mocks.severityBreakdown }));
-vi.mock("@/lib/artifacts-data", () => ({ fetchArtifactsList: mocks.artifacts }));
+vi.mock("@/lib/artifacts-data", () => ({ fetchArtifactsList: mocks.artifacts, fetchArtifactsStatusBreakdown: mocks.statusBreakdown }));
 
 async function resolve(node: ReactNode): Promise<ReactNode> {
   if (Array.isArray(node)) return Promise.all(node.map(resolve));
@@ -42,6 +42,7 @@ beforeEach(() => {
   records = [];
   mocks.tenant.mockResolvedValue({ id: "pilot-tenant", name: "Test brand" });
   mocks.artifacts.mockResolvedValue({ items: [], total: 0 });
+  mocks.statusBreakdown.mockResolvedValue([]);
   mocks.findings.mockImplementation(async (_db: unknown, tenantId: string, filters: FindingListFilters, limit: number, offset: number) => {
     expect(tenantId).toBe("pilot-tenant");
     const filtered = records.filter(item => item.task_id === filters.taskId && (!filters.severity || item.severity === filters.severity) &&
