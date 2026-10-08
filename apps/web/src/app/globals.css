@@ -223,11 +223,13 @@ h3 { font: 650 15px/1.4 inherit; margin: 0; }
 .analytics-observations th, .analytics-observations td { padding: 8px 10px; border-bottom: 1px solid var(--line); }
 .analytics-observations th:last-child, .analytics-observations td:last-child { text-align: right; }
 
-/* Overview: first real page, round 011 brought it onto shared chrome
-   (it predates the component/class pattern other pages reuse). */
+/* Overview: round 011 brought it onto shared chrome; round 016 gave it
+   Signal's real bespoke composition (health-stage + work-grid, adapted
+   from signal/signal.css's .health-stage/.work-grid), not one of the 6
+   module shapes other pages use - real data only, no invented "next
+   action"/"daily brief" narrative Signal's own fixture uses. */
 .overview-tenant { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
 .overview-heading { margin: 0 0 24px; }
-.overview-stats { display: flex; gap: 24px; margin-bottom: 32px; flex-wrap: wrap; }
 .overview-stat { min-width: 200px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); padding: 20px; transition: box-shadow 0.12s; }
 .overview-stat:hover { box-shadow: var(--shadow-md); }
 .overview-stat-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
@@ -235,9 +237,33 @@ h3 { font: 650 15px/1.4 inherit; margin: 0; }
 .overview-stat-value.status { font-size: 18px; text-transform: capitalize; }
 .overview-stat-meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
 .overview-findings h2 { font-size: 16px; margin-bottom: 12px; }
-.overview-findings-table { border-collapse: collapse; width: 100%; max-width: 420px; }
+.overview-findings-table { border-collapse: collapse; width: 100%; max-width: 420px; margin-bottom: 16px; }
 .overview-findings-table td { padding: 10px 4px; border-bottom: 1px solid var(--line); }
 .overview-findings-table td:last-child { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.text-button-link { display: inline-block; color: var(--accent); font-size: 13px; font-weight: 600; }
+.text-button-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.overview-health-stage { display: grid; grid-template-columns: 220px minmax(0, 1fr) 230px; gap: 0; overflow: hidden; margin-bottom: 28px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); box-shadow: var(--shadow-sm); }
+.overview-health-summary { display: flex; flex-direction: column; justify-content: center; padding: 24px; border-right: 1px solid var(--line); background: var(--pearl); }
+.health-score { margin: 9px 0 4px; font: 650 52px/1 var(--display); letter-spacing: -2px; font-variant-numeric: tabular-nums; }
+.health-score span { margin-left: 4px; color: var(--muted); font-size: 15px; font-weight: 400; letter-spacing: 0; }
+.overview-health-summary .text-button-link { margin-top: 14px; }
+.overview-health-history { min-width: 0; padding: 12px 24px; }
+.overview-health-history .analytics-metric { border: 0; box-shadow: none; padding: 0; }
+.overview-health-breakdown { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 16px 20px; border-left: 1px solid var(--line); }
+.health-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 9px 4px; border-radius: var(--radius-sm); color: var(--ink); font-size: 13px; }
+.health-line:hover { background: var(--pearl); }
+.health-line strong { font: 650 17px var(--display); font-variant-numeric: tabular-nums; }
+.pillar-dot { display: inline-block; width: 7px; height: 7px; border-radius: 2px; background: var(--seo); margin-right: 4px; }
+.pillar-dot.aeo { background: var(--violet); }
+.pillar-dot.geo { background: var(--geo); }
+
+.overview-work-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(220px, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 1100px) {
+  .overview-health-stage { grid-template-columns: minmax(0, 1fr); }
+  .overview-health-summary, .overview-health-breakdown { border: 0; border-top: 1px solid var(--line); }
+  .overview-work-grid { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* Studio: compact review lists and readable recorded deliverables. */
 .studio-views { display: flex; flex-wrap: wrap; gap: 24px; margin-bottom: 20px; }

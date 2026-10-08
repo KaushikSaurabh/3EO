@@ -1,10 +1,19 @@
+import Link from "next/link";
 import { db } from "@/lib/db";
 import { fetchOverviewData } from "@/lib/overview-data";
+import { fetchMetricSeries } from "@/lib/metrics-data";
 import { SeverityLabel } from "@/components/SeverityLabel";
+import { MetricTrend } from "@/components/AnalyticsPage";
 
 // Live findings/runs/metrics, not static content - must be rendered per
 // request, never pre-rendered/cached at build time.
 export const dynamic = "force-dynamic";
+
+const PILLARS = [
+  { key: "health_score_seo" as const, label: "SEO", dotClass: "pillar-dot" },
+  { key: "health_score_aeo" as const, label: "AEO", dotClass: "pillar-dot aeo" },
+  { key: "health_score_geo" as const, label: "GEO", dotClass: "pillar-dot geo" },
+];
 
 export default async function OverviewPage() {
   const data = await fetchOverviewData(db);
@@ -18,47 +27,87 @@ export default async function OverviewPage() {
     );
   }
 
+  // Round 016: the history column reuses the exact trend used everywhere
+  // else (composite-health), not a second chart implementation - only the
+  // overall score's history is shown here, the full per-pillar trend is
+  // one click away at /composite-health.
+  const healthHistory = await fetchMetricSeries(db, data.tenant.id, "health_score_overall", 90);
+
   return (
     <div>
       <div className="overview-tenant">{data.tenant.name}</div>
       <h1 className="overview-heading">Overview</h1>
 
-      <section className="overview-stats">
-        <div className="overview-stat">
-          <div className="overview-stat-label">Composite health score</div>
-          <div className="overview-stat-value">
+      {/* Round 016: real health-stage, adapted from signal/signal.css's
+          .health-stage (220px summary + flexible history + breakdown) -
+          Signal's own fixture always shows a score; ours is honestly
+          empty right now (no health-score run yet in this pilot), same
+          wording /composite-health already established. */}
+      <section className="overview-health-stage" aria-label="Composite health">
+        <div className="overview-health-summary">
+          <span className="drafting-rail-eyebrow">Composite health</span>
+          <div className="health-score">
             {data.healthScore ? Number(data.healthScore.value).toFixed(0) : "—"}
+            <span>/100</span>
           </div>
-          <div className="overview-stat-meta">
+          <p className="overview-stat-meta">
             {data.healthScore ? `as of ${data.healthScore.period_date}` : "no health-score run yet"}
-          </div>
+          </p>
+          <Link href="/composite-health" className="text-button-link">Score breakdown →</Link>
         </div>
+        <div className="overview-health-history">
+          <MetricTrend
+            metric={{ key: "health_score_overall", label: "Health over time", description: "Composite health score, daily observations.", format: "score", color: "var(--accent)" }}
+            series={healthHistory}
+            health
+            headingLevel={3}
+          />
+        </div>
+        <div className="overview-health-breakdown">
+          {PILLARS.map((pillar) => {
+            const score = data.pillarScores[pillar.key];
+            return (
+              <Link key={pillar.key} href="/composite-health" className="health-line">
+                <div>
+                  <span className={pillar.dotClass} aria-hidden="true" /> {pillar.label}
+                </div>
+                <strong>{score ? Number(score.value).toFixed(0) : "—"}</strong>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
 
-        <div className="overview-stat">
+      {/* Real work-grid analog: the actionable findings signal (bigger,
+          left) beside a real latest-run status (narrower, right) - no
+          invented "next action" recommendation or "daily brief" activity
+          narrative, since neither has real data behind it. */}
+      <div className="overview-work-grid">
+        <section className="overview-findings">
+          <h2>Open findings by severity</h2>
+          {data.openFindingsBySeverity.length === 0 ? (
+            <p className="finding-muted" style={{ fontSize: 13 }}>No open findings.</p>
+          ) : (
+            <table className="overview-findings-table">
+              <tbody>
+                {data.openFindingsBySeverity.map((row) => (
+                  <tr key={row.severity}>
+                    <td><SeverityLabel severity={row.severity} /></td>
+                    <td>{row.count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <Link href="/opportunities" className="text-button-link">Go to Work queue →</Link>
+        </section>
+        <aside className="overview-stat">
           <div className="overview-stat-label">Latest run</div>
           <div className="overview-stat-value status">{data.latestRun?.status ?? "no runs yet"}</div>
           <div className="overview-stat-meta">
             {data.latestRun ? new Date(data.latestRun.started_at).toLocaleString("en-US") : ""}
           </div>
-        </div>
-      </section>
-
-      <div className="overview-findings">
-        <h2>Open findings by severity</h2>
-        {data.openFindingsBySeverity.length === 0 ? (
-          <p className="finding-muted" style={{ fontSize: 13 }}>No open findings.</p>
-        ) : (
-          <table className="overview-findings-table">
-            <tbody>
-              {data.openFindingsBySeverity.map((row) => (
-                <tr key={row.severity}>
-                  <td><SeverityLabel severity={row.severity} /></td>
-                  <td>{row.count}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+        </aside>
       </div>
     </div>
   );
