@@ -32,10 +32,14 @@ same as every round so far.
 | 010 | `010-reports.md` | Reports: Monthly report, Audit report | artifacts | **Done**, verified |
 | 011 | `011-visual-polish.md` | Foundation: Sidebar active-state (real functional gap, not just visual), shared panel/card/button/typography/empty-state/chart chrome in `globals.css` — prerequisite for 012-016, no layout restructuring itself | **shared chrome, cross-cutting** | **Done**, verified live with Playwright screenshots (`b570096`) |
 | 012 | `012-shape-monitor.md` | "Monitor" shape (content + 320px history rail): GSC health, sitemap, internal-link audit, AI crawler access, schema validation, AI discovery files, image alt-text audit, AI citation setup. Rail is a real severity breakdown (new `fetchFindingsSeverityBreakdown`), not a fabricated trend, for the many tasks with no correlated metric | **layout, 8 pages** | **Done**, verified live |
-| 013 | `013-shape-analytics.md` | "Analytics" shape (single column, metric-inline treatment): Search analytics, GA4 analytics, Composite health, **Core Web Vitals** (moved here from 012 - it's pure metrics, no findings table, doesn't fit monitor's data+rail split) | **layout, 4 pages** | Not started |
-| 014 | `014-shape-research.md` | "Research/competitive" shape (260px+1fr history-sheet, history before data): Backlinks, keyword research, rank tracking, competitor benchmark, AI citation tracking, battlecards | **layout, 6 pages** | Not started |
-| 015 | `015-shape-drafting.md` | "Drafting/report" shape (280px assignment/report-sheet aside + stacked main): Studio artifact review, AEO drafts, Reports, **On-page content health** (moved here from 012 - it's pure WorkspaceArtifacts, no findings table, fits the artifact-review shape better than monitor's) | **layout, ~7 pages/flows** | Not started |
-| 016 | `016-overview-shape.md` | Overview's bespoke `hero-grid`/`health-stage`/`work-grid` composition (not one of the 6 module families) | **layout, 1 page** | Not started |
+| 013 | (implemented directly, no doc) | "Analytics" shape (single column, metric-inline treatment): Search analytics, GA4 analytics, Composite health, **Core Web Vitals** (moved here from 012 - it's pure metrics, no findings table, doesn't fit monitor's data+rail split). CWV's desktop/mobile 2-column comparison kept deliberately - genuinely useful, Signal's fixture has no equivalent to defer to | **layout, 4 pages** | **Done**, verified live against Signal reference (`<pending commit>`) |
+| 014 | (to implement directly) | "Research/competitive" shape (260px+1fr history-sheet, history before data): Backlinks, keyword research, rank tracking, competitor benchmark, AI citation tracking, battlecards | **layout, 6 pages** | Not started |
+| 015 | (to implement directly) | "Drafting/report" shape (280px assignment/report-sheet aside + stacked main): Studio artifact review, AEO drafts, Reports, **On-page content health** (moved here from 012 - it's pure WorkspaceArtifacts, no findings table, fits the artifact-review shape better than monitor's) | **layout, ~7 pages/flows** | Not started |
+| 016 | (to implement directly) | Overview's bespoke `hero-grid`/`health-stage`/`work-grid` composition (not one of the 6 module families) | **layout, 1 page** | Not started |
+
+Rounds 013-016 have no task docs - they're implemented directly (see the
+"Would it be better if you attended it?" decision), not relayed to
+Codex, so there's no handoff doc to write for them.
 
 Both moves above are deliberate deviations from Signal's own fixture
 grouping (which lists CWV and on-page-content-health under "monitor"
