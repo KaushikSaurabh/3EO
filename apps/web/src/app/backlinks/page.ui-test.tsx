@@ -5,10 +5,10 @@ import BacklinksPage, { dynamic } from "@/app/backlinks/page";
 import StudioArtifactPage from "@/app/studio/[id]/page";
 import { Sidebar } from "@/components/Sidebar";
 
-const mocks = vi.hoisted(() => ({ metrics: vi.fn(), artifacts: vi.fn(), detail: vi.fn(), tenant: vi.fn() }));
+const mocks = vi.hoisted(() => ({ dimensions: vi.fn(), series: vi.fn(), artifacts: vi.fn(), detail: vi.fn(), tenant: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/tenant-data", () => ({ fetchPilotTenant: mocks.tenant }));
-vi.mock("@/lib/metrics-data", () => ({ fetchMetricSeriesWithDimensions: mocks.metrics }));
+vi.mock("@/lib/metrics-data", () => ({ fetchMetricDimensions: mocks.dimensions, fetchMetricSeriesWithDimensions: mocks.series }));
 vi.mock("@/lib/artifacts-data", () => ({ fetchArtifactsList: mocks.artifacts, fetchArtifactDetail: mocks.detail }));
 
 async function resolve(node: ReactNode): Promise<ReactNode> {
@@ -28,14 +28,18 @@ async function resolve(node: ReactNode): Promise<ReactNode> {
 async function html(node: ReactNode) { return renderToStaticMarkup(await resolve(node)); }
 
 const id = "00000000-0000-4000-8000-000000000001";
+const TWO_POINTS = [
+  { period_date: "2026-10-02", value: "335381.000000", dimensions: { rank: 51, referringDomains: 2983, backlinksSpamScore: 15 } },
+  { period_date: "2026-09-25", value: "330000.000000", dimensions: { rank: 50, referringDomains: 2900, backlinksSpamScore: 14 } },
+];
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.tenant.mockResolvedValue({ id: "pilot-tenant", name: "Test brand" });
   // Synthetic test-only observations; this suite never queries production.
-  mocks.metrics.mockResolvedValue([
-    { period_date: "2026-10-02", value: "335381.000000", dimensions: { rank: 51, referringDomains: 2983, backlinksSpamScore: 15 } },
-    { period_date: "2026-09-25", value: "330000.000000", dimensions: { rank: 50, referringDomains: 2900, backlinksSpamScore: 14 } },
-  ]);
+  // backlinks_summary's real dimensions_hash is "none" (confirmed live) -
+  // a single undimensioned series, not a real series name.
+  mocks.dimensions.mockResolvedValue([{ dimensions_hash: "none", dimensions: TWO_POINTS[0].dimensions }]);
+  mocks.series.mockResolvedValue(TWO_POINTS);
   mocks.artifacts.mockResolvedValue({ items: [1, 2].map(index => ({
     id: index === 1 ? id : "00000000-0000-4000-8000-000000000002",
     kind: "backlink_list", status: "pending_review", period_start: "2026-09-25", period_end: "2026-10-02",
@@ -44,17 +48,22 @@ beforeEach(() => {
 });
 
 describe("Backlinks workspace", () => {
-  it("renders exactly the two stored summary snapshots with all bundled fields and UTC dates", async () => {
+  it("renders the real metric+chart shape with the latest value and supporting dimension fields", async () => {
     expect(dynamic).toBe("force-dynamic");
     const output = await html(await BacklinksPage());
-    expect(mocks.metrics).toHaveBeenCalledWith({}, "pilot-tenant", "backlinks_summary", 90);
-    expect(output).toContain("2 recorded snapshots");
-    const table = output.match(/<table[^>]*backlinks-snapshot-table[^>]*>([\s\S]*?)<\/table>/)?.[1];
-    expect(table?.match(/<tr>/g)).toHaveLength(3); // Header + two observations only.
-    for (const value of ["335,381", "330,000", "2,983", "2,900", "51", "50", "15", "14", "2 Oct 2026", "25 Sept 2026"]) expect(table).toContain(value);
-    expect(output).not.toContain("<svg");
-    expect(output).not.toContain("% growth");
-    expect(output).toContain("Missing dates are not treated as zero");
+    expect(mocks.dimensions).toHaveBeenCalledWith({}, "pilot-tenant", "backlinks_summary");
+    expect(mocks.series).toHaveBeenCalledWith({}, "pilot-tenant", "backlinks_summary", 90, "none");
+    // Round 014: uses the shared SearchMetricSeries/MetricTrend shape, not
+    // a bespoke table - a real chart is expected here now (round 007's
+    // "no chart for sparse data" call is deliberately reversed this round).
+    expect(output).toContain("<svg");
+    expect(output).toContain("335,381");
+    expect(output).toContain("Total backlinks");
+    expect(output).not.toContain("Series none");
+    for (const [label, value] of [["Rank", "51"], ["Referring Domains", "2,983"], ["Backlinks Spam Score", "15"]]) {
+      expect(output).toMatch(new RegExp(`<dt[^>]*>${label}</dt><dd>${value}`));
+    }
+    expect(output).toContain("View 2 recorded observations");
   });
 
   it("lists both pending-review artifacts and links to Studio's existing review and kind filter", async () => {
@@ -86,36 +95,40 @@ describe("Backlinks workspace", () => {
   });
 
   it("renders independent honest empty states for missing summaries and artifacts", async () => {
-    mocks.metrics.mockResolvedValue([]);
+    mocks.dimensions.mockResolvedValue([]);
     mocks.artifacts.mockResolvedValue({ items: [], total: 0 });
     const output = await html(await BacklinksPage());
-    expect(output).toContain("No backlink summary snapshots recorded");
+    expect(output).toContain("No observations recorded for backlinks_summary");
     expect(output).toContain("No backlink lists recorded");
-    expect(output).not.toContain("backlinks-snapshot-table");
+    expect(mocks.series).not.toHaveBeenCalled();
     expect(output).not.toContain("335,381");
   });
 
-  it("keeps a single snapshot honest and distinguishes missing or invalid fields from recorded zero", async () => {
-    mocks.metrics.mockResolvedValue([{ period_date: "2026-10-02", value: "0", dimensions: { rank: null, referringDomains: "", backlinksSpamScore: 0 } }]);
+  it("distinguishes missing, null and recorded-zero dimension fields instead of hiding them", async () => {
+    mocks.dimensions.mockResolvedValue([{ dimensions_hash: "none", dimensions: { rank: null, referringDomains: 0 } }]);
+    mocks.series.mockResolvedValue([{ period_date: "2026-10-02", value: "0", dimensions: { rank: null, referringDomains: 0 } }]);
     const output = await html(await BacklinksPage());
-    expect(output).toContain("1 recorded snapshot");
-    expect(output).not.toContain("1 recorded snapshots");
-    expect(output).toContain("Not recorded");
-    expect(output).toContain("Invalid recorded value");
-    const table = output.match(/<table[^>]*backlinks-snapshot-table[^>]*>([\s\S]*?)<\/table>/)?.[1];
-    expect(table?.match(/<td>0<\/td>/g)).toHaveLength(2);
+    expect(output).toMatch(/<dt[^>]*>Rank<\/dt><dd><span class="finding-muted">Null \(recorded\)<\/span>/);
+    expect(output).toMatch(/<dt[^>]*>Referring Domains<\/dt><dd>0/);
+    // backlinksSpamScore absent from this point's dimensions entirely -
+    // must read as genuinely missing, not silently rendered as 0/empty.
+    expect(output).not.toContain("Backlinks Spam Score");
   });
 
   it("does not query tenant data when no tenant exists", async () => {
     mocks.tenant.mockResolvedValue(null);
     expect(await html(await BacklinksPage())).toContain("No tenant found");
-    expect(mocks.metrics).not.toHaveBeenCalled();
+    expect(mocks.dimensions).not.toHaveBeenCalled();
     expect(mocks.artifacts).not.toHaveBeenCalled();
   });
 
-  it.each(["metrics", "artifacts"] as const)("propagates a %s query failure without showing a clean empty result", async key => {
+  it.each(["dimensions", "artifacts"] as const)("propagates a %s query failure without showing a clean empty result", async key => {
     mocks[key].mockRejectedValueOnce(new Error(`${key} query failed`));
-    await expect(BacklinksPage()).rejects.toThrow(`${key} query failed`);
+    // "dimensions" fails inside SearchMetricSeries, nested one level below
+    // BacklinksPage's own body (unlike "artifacts", awaited directly) - the
+    // IIFE ensures either rejection point becomes a rejected promise
+    // expect().rejects can catch, instead of throwing through the test body.
+    await expect((async () => html(await BacklinksPage()))()).rejects.toThrow(`${key} query failed`);
   });
 
   it("makes the existing SEO Backlinks sidebar entry a real destination", async () => {
