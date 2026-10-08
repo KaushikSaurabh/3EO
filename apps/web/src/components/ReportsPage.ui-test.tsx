@@ -15,7 +15,12 @@ async function resolve(node: ReactNode): Promise<ReactNode> {
   if (Array.isArray(node)) return Promise.all(Children.toArray(node).map(resolve));
   if (!isValidElement<{ children?: ReactNode }>(node)) return node;
   if (typeof node.type === "function") {
-    const component = node.type as (props: unknown) => ReactNode | Promise<ReactNode>;
+    // Only manually invoke genuine async Server Components - renderToStaticMarkup
+    // can't await them natively. A sync component (Sidebar uses real hooks:
+    // useState/usePathname) must stay a real element so React's own render
+    // pass provides them, not a bare function call outside any render.
+    if (node.type.constructor.name !== "AsyncFunction") return node;
+    const component = node.type as (props: unknown) => Promise<ReactNode>;
     return resolve(await component(node.props));
   }
   return node.props.children === undefined ? node : cloneElement(node, undefined, await resolve(node.props.children));

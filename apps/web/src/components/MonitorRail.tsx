@@ -21,9 +21,14 @@ export async function MonitorRail({ tenantId, taskId, status, relatedLinks }: {
 
   return (
     <aside className="monitor-rail">
+      <span className="monitor-rail-eyebrow">{status === "open" ? "Open findings" : "Recorded findings"}</span>
+      <div className="monitor-rail-stat">{total}</div>
+      <p className="monitor-rail-note">
+        {total === 0 ? "No findings recorded for this module." : `Across ${breakdown.length} severity ${breakdown.length === 1 ? "level" : "levels"}, independent of the table's current filters.`}
+      </p>
       <h2>Severity breakdown</h2>
       {breakdown.length === 0 ? (
-        <p className="monitor-rail-empty">No recorded findings for this module.</p>
+        <p className="monitor-rail-empty">Nothing to break down yet.</p>
       ) : (
         <ul className="monitor-severity-list">
           {breakdown.map((row) => (
@@ -37,9 +42,6 @@ export async function MonitorRail({ tenantId, taskId, status, relatedLinks }: {
           ))}
         </ul>
       )}
-      <p className="monitor-rail-note">
-        {total} {status === "open" ? "open" : "recorded"} {total === 1 ? "finding" : "findings"} for this module, independent of the table&apos;s current filters.
-      </p>
       {relatedLinks?.length ? (
         <nav className="monitor-rail-links" aria-label="Related destinations">
           <ul>

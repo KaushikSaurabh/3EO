@@ -67,13 +67,25 @@ h3 { font: 650 15px/1.4 inherit; margin: 0; }
 
 /* Shell layout, moved out of layout.tsx's inline styles. */
 .app-shell { display: flex; }
+.app-content { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .app-main { flex: 1; min-width: 0; padding: 32px 40px; }
 
+/* Topbar, adapted from signal/index.html's real <header class="topbar">
+   breadcrumb structure. Deliberately omits Signal's search trigger/demo
+   label/avatar - see Topbar.tsx for why (no real feature behind them). */
+.topbar { display: flex; align-items: center; min-height: 52px; padding: 0 32px; border-bottom: 1px solid var(--line); background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(4px); position: sticky; top: 0; z-index: 10; }
+.topbar-breadcrumbs { display: flex; align-items: center; gap: 10px; font-size: 13px; min-width: 0; }
+.topbar-logo { font-weight: 700; color: var(--ink); }
+.topbar-tenant { color: var(--muted); }
+.topbar-slash { color: #aab4ac; }
+.topbar-section { font-weight: 650; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* Sidebar, adapted from signal/signal.css's .sidebar/.sidebar nav a rules -
-   real active-state (inset accent bar + tint + bold), not present before
-   this round. Next.js Link + usePathname replace Signal's hash-route
-   .active class toggling. */
-.sidebar { width: 260px; flex-shrink: 0; background: var(--pearl); border-right: 1px solid #dcdad3; padding: 20px 16px; min-height: 100vh; }
+   real active-state (inset accent bar + tint + bold) and real expandable
+   sub-navigation (signal/navigation.js's nav-group/nav-children), neither
+   present before round 011/this correction. Next.js Link + usePathname
+   replace Signal's hash-route .active class toggling. */
+.sidebar { width: 260px; flex-shrink: 0; background: var(--pearl); border-right: 1px solid #dcdad3; padding: 20px 16px; min-height: 100vh; overflow-y: auto; }
 .sidebar-brand { font-weight: 700; font-size: 18px; margin-bottom: 2px; }
 .sidebar-brand-dot { color: var(--accent); }
 .sidebar-caption { font-size: 11px; color: var(--muted); margin-bottom: 24px; }
@@ -81,12 +93,19 @@ h3 { font: 650 15px/1.4 inherit; margin: 0; }
 .sidebar-link:hover { background: #e2e7e0; color: var(--ink); }
 .sidebar-link[aria-current="page"] { background: #dce5f3; box-shadow: inset 3px 0 0 var(--accent); color: var(--accent); font-weight: 700; }
 .sidebar-section-label { margin-top: 16px; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; padding: 0 10px; }
-.sidebar-workspace-link { display: block; padding: 8px 10px; margin-top: 2px; color: var(--ink); font-size: 13px; font-weight: 400; }
+.sidebar-group { margin-top: 2px; }
+.sidebar-group-heading { display: flex; align-items: center; }
+.sidebar-workspace-link { flex: 1; min-width: 0; display: block; padding: 8px 10px; color: var(--ink); font-size: 13px; font-weight: 400; border-radius: var(--radius-sm); }
+.sidebar-workspace-link:hover { background: #e2e7e0; }
 .sidebar-workspace-link[aria-current="page"] { color: var(--accent); font-weight: 700; }
 .sidebar-link-destination { display: block; margin-top: 1px; color: var(--muted); font-size: 11px; font-weight: 400; }
 .sidebar-workspace-link[aria-current="page"] .sidebar-link-destination { color: #4a6bc4; }
-.sidebar-future { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; margin-top: 2px; color: #9aa0ab; font-size: 13px; cursor: not-allowed; }
-.sidebar-future-tag { font-size: 10px; }
+.sidebar-expand-toggle { flex: 0 0 24px; height: 24px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted); font-size: 15px; line-height: 1; cursor: pointer; }
+.sidebar-expand-toggle:hover { background: #dce4df; color: var(--ink); }
+.sidebar-subitems { list-style: none; margin: 2px 0 6px 10px; padding: 0 0 0 10px; border-left: 1px solid #cdd7cf; }
+.sidebar-subitems li a { display: block; padding: 5px 8px; border-radius: var(--radius-sm); color: #55615a; font-size: 12px; }
+.sidebar-subitems li a:hover { background: #e2e7e0; color: var(--ink); }
+.sidebar-subitems li a[aria-current="page"] { color: var(--accent); font-weight: 650; background: #dce5f3; }
 
 /* Findings: compact evidence tables and distinct investigation stages. */
 .findings-page { max-width: 1300px; }
@@ -256,7 +275,9 @@ h3 { font: 650 15px/1.4 inherit; margin: 0; }
    table in the main column, a real supporting rail on the right. */
 .monitor-shape { display: grid; grid-template-columns: minmax(0, 1fr) 320px; align-items: start; gap: 0; }
 .monitor-rail { min-width: 0; padding-left: 24px; border-left: 1px solid var(--line); }
-.monitor-rail h2 { font-size: 15px; margin: 0 0 14px; }
+.monitor-rail h2 { font-size: 15px; margin: 24px 0 14px; }
+.monitor-rail-eyebrow { display: block; color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; }
+.monitor-rail-stat { font: 650 42px/1.1 var(--display); letter-spacing: -1px; font-variant-numeric: tabular-nums; margin-top: 6px; }
 .monitor-rail-empty { color: var(--muted); font-size: 12px; }
 .monitor-severity-list { list-style: none; margin: 0 0 20px; padding: 0; }
 .monitor-severity-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
