@@ -1,3 +1,8 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
 // Nav shape matches the approved Signal design (apps/web/signal/navigation.js
 // signalNavigationGroups) - 8 capability groups explicitly naming
 // SEO/AEO/GEO, per CLAUDE_HANDOFF.md's "preserve these decisions".
@@ -15,83 +20,62 @@ const NAV_GROUPS = [
 ] as const;
 
 // Only these destinations are implemented within the capability groups.
-const WORKSPACE_LINKS: Record<string, { href: string; destination: string }> = {
-  technical: { href: "/technical/gsc-health", destination: "Health · Sitemaps · Core Web Vitals" },
-  search: { href: "/search-analytics", destination: "Analytics · Keywords · Ranks · Competitors" },
-  content: { href: "/ga4-analytics", destination: "GA4 · Content health · Internal links" },
-  backlinks: { href: "/backlinks", destination: "Summary snapshots · Backlink lists" },
-  answers: { href: "/answers/discovery-files", destination: "Audits · Schema drafts · Alt-text drafts · Answer drafts" },
-  ai: { href: "/ai/citation-tracking", destination: "Citations · Competitor discovery · Battlecards" },
-  studio: { href: "/studio", destination: "Artifact review" },
-  reports: { href: "/reports", destination: "Monthly reports · Audit reports" },
+// `prefixes` is every real route segment that should light this group up -
+// most groups have one, "search" and "content" each span two real roots.
+const WORKSPACE_LINKS: Record<string, { href: string; destination: string; prefixes: string[] }> = {
+  technical: { href: "/technical/gsc-health", destination: "Health · Sitemaps · Core Web Vitals", prefixes: ["/technical"] },
+  search: { href: "/search-analytics", destination: "Analytics · Keywords · Ranks · Competitors", prefixes: ["/search-analytics", "/search/"] },
+  content: { href: "/ga4-analytics", destination: "GA4 · Content health · Internal links", prefixes: ["/ga4-analytics", "/content"] },
+  backlinks: { href: "/backlinks", destination: "Summary snapshots · Backlink lists", prefixes: ["/backlinks"] },
+  answers: { href: "/answers/discovery-files", destination: "Audits · Schema drafts · Alt-text drafts · Answer drafts", prefixes: ["/answers"] },
+  ai: { href: "/ai/citation-tracking", destination: "Citations · Competitor discovery · Battlecards", prefixes: ["/ai"] },
+  studio: { href: "/studio", destination: "Artifact review", prefixes: ["/studio"] },
+  reports: { href: "/reports", destination: "Monthly reports · Audit reports", prefixes: ["/reports"] },
 };
 
+function isActive(pathname: string, prefixes: string[]) {
+  return prefixes.some((prefix) => pathname === prefix || pathname.startsWith(prefix.endsWith("/") ? prefix : `${prefix}/`) || pathname === prefix);
+}
+
 export function Sidebar() {
+  const pathname = usePathname();
+
   return (
-    <nav
-      style={{
-        width: 260,
-        flexShrink: 0,
-        background: "var(--pearl)",
-        borderRight: "1px solid #dcdad3",
-        padding: "20px 16px",
-        minHeight: "100vh",
-      }}
-    >
-      <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 2 }}>
-        3EO<span style={{ color: "var(--accent)" }}>&middot;</span>
+    <nav className="sidebar" aria-label="Primary">
+      <div className="sidebar-brand">
+        3EO<span className="sidebar-brand-dot">&middot;</span>
       </div>
-      <div style={{ fontSize: 11, color: "var(--muted)", marginBottom: 24 }}>Search. Answers. Presence.</div>
+      <div className="sidebar-caption">Search. Answers. Presence.</div>
 
-      <a
-        href="/"
-        style={{ display: "block", padding: "8px 10px", borderRadius: 4, color: "#424b5b", fontWeight: 600, marginBottom: 4 }}
-      >
+      <Link href="/" className="sidebar-link" aria-current={pathname === "/" ? "page" : undefined}>
         Overview
-      </a>
-      <a
-        href="/composite-health"
-        style={{ display: "block", padding: "8px 10px", borderRadius: 4, color: "#424b5b", fontWeight: 600, marginBottom: 4 }}
-      >
+      </Link>
+      <Link href="/composite-health" className="sidebar-link" aria-current={pathname.startsWith("/composite-health") ? "page" : undefined}>
         Composite health
-      </a>
-      <a
-        href="/opportunities"
-        style={{ display: "block", padding: "8px 10px", borderRadius: 4, color: "#424b5b", fontWeight: 600, marginBottom: 4 }}
-      >
+      </Link>
+      <Link href="/opportunities" className="sidebar-link" aria-current={pathname.startsWith("/opportunities") ? "page" : undefined}>
         Work queue
-      </a>
+      </Link>
 
-      <div style={{ marginTop: 16, fontSize: 11, fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", padding: "0 10px" }}>
-        Workspaces
-      </div>
-      {NAV_GROUPS.map((group) => WORKSPACE_LINKS[group.id] ? (
-        <a
-          key={group.id}
-          href={WORKSPACE_LINKS[group.id].href}
-          style={{ display: "block", padding: "8px 10px", color: "var(--ink)", fontSize: 13 }}
-        >
-          {group.label}
-          <span style={{ display: "block", fontSize: 11, color: "var(--muted)" }}>{WORKSPACE_LINKS[group.id].destination}</span>
-        </a>
-      ) : (
-        <span
-          key={group.id}
-          title="Not yet built in the real app - see apps/web/signal/ for the design reference"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: "8px 10px",
-            color: "#9aa0ab",
-            fontSize: 13,
-            cursor: "not-allowed",
-          }}
-        >
-          {group.label}
-          <span style={{ fontSize: 10 }}>soon</span>
-        </span>
-      ))}
+      <div className="sidebar-section-label">Workspaces</div>
+      {NAV_GROUPS.map((group) => {
+        const link = WORKSPACE_LINKS[group.id];
+        if (!link) {
+          return (
+            <span key={group.id} className="sidebar-future" title="Not yet built in the real app - see apps/web/signal/ for the design reference">
+              {group.label}
+              <span className="sidebar-future-tag">soon</span>
+            </span>
+          );
+        }
+        const active = isActive(pathname, link.prefixes);
+        return (
+          <Link key={group.id} href={link.href} className="sidebar-link sidebar-workspace-link" aria-current={active ? "page" : undefined}>
+            {group.label}
+            <span className="sidebar-link-destination">{link.destination}</span>
+          </Link>
+        );
+      })}
     </nav>
   );
 }

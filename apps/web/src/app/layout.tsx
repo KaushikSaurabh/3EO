@@ -11,9 +11,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
-        <div style={{ display: "flex" }}>
+        <div className="app-shell">
           <Sidebar />
-          <main style={{ flex: 1, minWidth: 0, padding: "32px 40px" }}>{children}</main>
+          <main className="app-main">{children}</main>
         </div>
       </body>
     </html>

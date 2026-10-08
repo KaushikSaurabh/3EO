@@ -30,10 +30,28 @@ same as every round so far.
 | 008 | `008-search.md` | Search intelligence remainder: Keyword research, Rank tracking, Competitor SERP benchmark | findings + metrics | **Done**, verified |
 | 009 | `009-geo.md` | GEO · AI visibility: AI citation tracking (+ Competitor discovery, a derived view — see note below), Competitor battlecards | findings + artifacts | **Done**, verified |
 | 010 | `010-reports.md` | Reports: Monthly report, Audit report | artifacts | **Done**, verified |
+| 011 | `011-visual-polish.md` | Foundation: Sidebar active-state (real functional gap, not just visual), shared panel/card/button/typography/empty-state/chart chrome in `globals.css` — prerequisite for 012-016, no layout restructuring itself | **shared chrome, cross-cutting** | Not started |
+| 012 | `012-shape-monitor.md` | "Monitor" shape (content + 320px history rail): GSC health, sitemap, CWV, on-page content health, internal-link audit, AI crawler access, schema validation, AI discovery files, image alt-text audit | **layout, 9 pages** | Not started |
+| 013 | `013-shape-analytics.md` | "Analytics" shape (single column, metric-inline treatment): Search analytics, GA4 analytics, Composite health | **layout, 3 pages** | Not started |
+| 014 | `014-shape-research.md` | "Research/competitive" shape (260px+1fr history-sheet, history before data): Backlinks, keyword research, rank tracking, competitor benchmark, AI citation tracking, battlecards | **layout, 6 pages** | Not started |
+| 015 | `015-shape-drafting.md` | "Drafting/report" shape (280px assignment/report-sheet aside + stacked main): Studio artifact review, AEO drafts, Reports | **layout, ~6 pages/flows** | Not started |
+| 016 | `016-overview-shape.md` | Overview's bespoke `hero-grid`/`health-stage`/`work-grid` composition (not one of the 6 module families) | **layout, 1 page** | Not started |
 
-All 10 rounds complete as of 2026-10-07. None of this is committed yet —
-every round's changes sit uncommitted in the working tree, verified round
-by round but never checked in.
+All 10 catalog rounds complete as of 2026-10-07 and committed (`9b9a4ef`).
+Rounds 011-016 are a real structural-parity initiative against the
+approved Signal design (full layout parity, chosen explicitly over a
+chrome-only pass after an honest assessment of the gap — see round 011's
+doc for the "why this exists" writeup and the real per-family layout
+patterns read directly from `signal/workspace.js` and
+`signal/module-views.js`, not CSS alone). Round 011 is a hard prerequisite
+for 012-016 (the shared panel/typography/button system every shape
+composition is built on). Zero data-layer changes across any of these
+rounds — this is presentation-only, on top of already-verified data.
+
+One known mismatch to resolve during 012/015, not now: Signal groups
+`ai-citation-setup-suggestion` under its "drafting" family even though it
+writes to `findings` (built as a findings page in round 005/006 by data
+shape). Note it, don't silently force it into one shape without a reason.
 
 ## Real data-layer fixes made along the way (not in the original plan)
 
