@@ -4,15 +4,16 @@ import { fetchOverviewData } from "@/lib/overview-data";
 import { fetchMetricSeries } from "@/lib/metrics-data";
 import { SeverityLabel } from "@/components/SeverityLabel";
 import { MetricTrend } from "@/components/AnalyticsPage";
+import { Sparkline } from "@/components/Sparkline";
 
 // Live findings/runs/metrics, not static content - must be rendered per
 // request, never pre-rendered/cached at build time.
 export const dynamic = "force-dynamic";
 
 const PILLARS = [
-  { key: "health_score_seo" as const, label: "SEO", dotClass: "pillar-dot" },
-  { key: "health_score_aeo" as const, label: "AEO", dotClass: "pillar-dot aeo" },
-  { key: "health_score_geo" as const, label: "GEO", dotClass: "pillar-dot geo" },
+  { key: "health_score_seo" as const, label: "SEO", dotClass: "pillar-dot", color: "var(--seo)" },
+  { key: "health_score_aeo" as const, label: "AEO", dotClass: "pillar-dot aeo", color: "var(--violet)" },
+  { key: "health_score_geo" as const, label: "GEO", dotClass: "pillar-dot geo", color: "var(--geo)" },
 ];
 
 export default async function OverviewPage() {
@@ -27,11 +28,22 @@ export default async function OverviewPage() {
     );
   }
 
-  // Round 016: the history column reuses the exact trend used everywhere
-  // else (composite-health), not a second chart implementation - only the
-  // overall score's history is shown here, the full per-pillar trend is
-  // one click away at /composite-health.
-  const healthHistory = await fetchMetricSeries(db, data.tenant.id, "health_score_overall", 90);
+  // The history column reuses the exact trend used everywhere else
+  // (composite-health). The three pillar rows get a real sparkline each
+  // (same fetchMetricSeries call, just plotted small) instead of a bare
+  // number - the full per-pillar trend is one click away at
+  // /composite-health either way.
+  const [healthHistory, seoHistory, aeoHistory, geoHistory] = await Promise.all([
+    fetchMetricSeries(db, data.tenant.id, "health_score_overall", 90),
+    fetchMetricSeries(db, data.tenant.id, "health_score_seo", 90),
+    fetchMetricSeries(db, data.tenant.id, "health_score_aeo", 90),
+    fetchMetricSeries(db, data.tenant.id, "health_score_geo", 90),
+  ]);
+  const pillarHistory: Record<typeof PILLARS[number]["key"], typeof healthHistory> = {
+    health_score_seo: seoHistory, health_score_aeo: aeoHistory, health_score_geo: geoHistory,
+  };
+  const sortedValues = (series: typeof healthHistory) =>
+    [...series].sort((a, b) => a.period_date.localeCompare(b.period_date)).map((point) => Number(point.value));
 
   return (
     <div>
@@ -66,11 +78,13 @@ export default async function OverviewPage() {
         <div className="overview-health-breakdown">
           {PILLARS.map((pillar) => {
             const score = data.pillarScores[pillar.key];
+            const values = sortedValues(pillarHistory[pillar.key]);
             return (
               <Link key={pillar.key} href="/composite-health" className="health-line">
                 <div>
                   <span className={pillar.dotClass} aria-hidden="true" /> {pillar.label}
                 </div>
+                <Sparkline values={values} color={pillar.color} />
                 <strong>{score ? Number(score.value).toFixed(0) : "—"}</strong>
               </Link>
             );

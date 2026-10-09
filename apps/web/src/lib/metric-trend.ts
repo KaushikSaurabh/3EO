@@ -46,5 +46,23 @@ export function prepareTrend(series: MetricPoint[], format: MetricFormat) {
     const connected = !ambiguousDates && index > 0 && point.time - points[index - 1].time === DAY;
     return `${connected ? "L" : "M"}${point.x.toFixed(2)},${point.y.toFixed(2)}`;
   }).join(" ");
-  return { points, path, min, max, ambiguousDates };
+
+  // Area fill follows the same connected-day segments as the line above -
+  // each run of consecutive days closes down to the baseline (y at the
+  // chart's own min, always 178 given the y() scale) as its own filled
+  // shape, instead of one path spanning gaps it shouldn't visually bridge.
+  const BASELINE_Y = 178;
+  let areaPath = "";
+  points.forEach((point, index) => {
+    const connected = !ambiguousDates && index > 0 && point.time - points[index - 1].time === DAY;
+    if (!connected) {
+      if (index > 0) areaPath += `L${points[index - 1].x.toFixed(2)},${BASELINE_Y} Z `;
+      areaPath += `M${point.x.toFixed(2)},${BASELINE_Y} L${point.x.toFixed(2)},${point.y.toFixed(2)} `;
+    } else {
+      areaPath += `L${point.x.toFixed(2)},${point.y.toFixed(2)} `;
+    }
+  });
+  areaPath += `L${points[points.length - 1].x.toFixed(2)},${BASELINE_Y} Z`;
+
+  return { points, path, areaPath, min, max, ambiguousDates };
 }

@@ -205,9 +205,19 @@ h3 { font: 650 15px/1.4 inherit; margin: 0; }
 .analytics-latest { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: baseline; margin-bottom: 20px; }
 .analytics-value { display: block; color: var(--ink); font-size: 36px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .analytics-latest > span { font-size: 11px; color: var(--muted); }
-.analytics-chart { display: block; width: 100%; height: auto; }
+.analytics-chart-wrap { position: relative; }
+.analytics-chart { display: block; width: 100%; height: auto; cursor: crosshair; }
 .analytics-gridline { stroke: #e9ede7; stroke-width: 1; stroke-dasharray: 2 5; vector-effect: non-scaling-stroke; }
 .analytics-axis { fill: var(--muted); font-size: 11px; font-family: inherit; }
+.analytics-hover-line { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+.analytics-tooltip {
+  position: absolute; top: 4px; transform: translateX(-50%); pointer-events: none;
+  background: var(--ink); color: var(--paper); border-radius: var(--radius-sm);
+  padding: 6px 10px; font-size: 11px; line-height: 1.5; white-space: nowrap;
+  box-shadow: var(--shadow-md); z-index: 1;
+}
+.analytics-tooltip strong { display: block; font-weight: 650; }
+.pillar-sparkline { display: block; width: 72px; height: 24px; flex-shrink: 0; }
 .analytics-note { color: var(--muted); font-size: 12px; }
 .analytics-key { display: block; color: var(--muted); font-size: 11px; margin-top: 20px; overflow-wrap: anywhere; }
 .analytics-empty { border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); padding: 32px; margin-bottom: 24px; text-align: center; }
@@ -251,7 +261,7 @@ h3 { font: 650 15px/1.4 inherit; margin: 0; }
 .overview-health-history { min-width: 0; padding: 12px 24px; }
 .overview-health-history .analytics-metric { border: 0; box-shadow: none; padding: 0; }
 .overview-health-breakdown { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 16px 20px; border-left: 1px solid var(--line); }
-.health-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 9px 4px; border-radius: var(--radius-sm); color: var(--ink); font-size: 13px; }
+.health-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 9px 4px; border-radius: var(--radius-sm); color: var(--ink); font-size: 13px; }
 .health-line:hover { background: var(--pearl); }
 .health-line strong { font: 650 17px var(--display); font-variant-numeric: tabular-nums; }
 .pillar-dot { display: inline-block; width: 7px; height: 7px; border-radius: 2px; background: var(--seo); margin-right: 4px; }

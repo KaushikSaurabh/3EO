@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { fetchPilotTenant } from "@/lib/tenant-data";
 import { fetchMetricSeriesMulti, type MetricPoint } from "@/lib/metrics-data";
 import { formatMetric, metricDate, prepareTrend, type MetricFormat } from "@/lib/metric-trend";
+import { MetricChart } from "@/components/MetricChart";
 
 export interface MetricDefinition {
   key: string;
@@ -42,33 +43,18 @@ export function MetricTrend({ metric, series, health = false, idSuffix, headingL
               <time dateTime={latestDate}>{metricDate(latestDate!)}</time> · UTC
             </span>
           </div>
-          <svg className="analytics-chart" viewBox="0 0 560 210" role="img" aria-labelledby={`${headingId}-chart-title ${headingId}-chart-description`}>
-            <title id={`${headingId}-chart-title`}>{metric.label} over time</title>
-            <desc id={`${headingId}-chart-description`}>
-              {trend.points.length} recorded observations. Only consecutive daily observations are connected.
-              Missing days are not filled. Exact values are available in the observations table below.
-            </desc>
-            {[trend.max, (trend.max + trend.min) / 2, trend.min].map((value, index) => (
-              <g key={index}>
-                <line x1="64" x2="542" y1={16 + index * 81} y2={16 + index * 81} className="analytics-gridline" />
-                <text x="55" y={20 + index * 81} textAnchor="end" className="analytics-axis">{formatMetric(value, metric.format, true)}</text>
-              </g>
-            ))}
-            <path d={trend.path} fill="none" stroke={metric.color} strokeWidth="2" vectorEffect="non-scaling-stroke" />
-            {trend.points.map((point, index) => (
-              <circle key={index} cx={point.x} cy={point.y} r="3.5" fill={metric.color} stroke="var(--paper)" strokeWidth="1">
-                <title>{metricDate(point.period_date)}: {formatMetric(point.value, metric.format, false, metric.unit)}</title>
-              </circle>
-            ))}
-            {trend.points[0].time === trend.points[trend.points.length - 1].time ? (
-              <text x="303" y="203" textAnchor="middle" className="analytics-axis">{metricDate(trend.points[0].period_date)}</text>
-            ) : (
-              <>
-                <text x="64" y="203" className="analytics-axis">{metricDate(trend.points[0].period_date)}</text>
-                <text x="542" y="203" textAnchor="end" className="analytics-axis">{metricDate(trend.points[trend.points.length - 1].period_date)}</text>
-              </>
-            )}
-          </svg>
+          <MetricChart
+            points={trend.points}
+            path={trend.path}
+            areaPath={trend.areaPath}
+            min={trend.min}
+            max={trend.max}
+            color={metric.color}
+            format={metric.format}
+            unit={metric.unit}
+            headingId={headingId}
+            description={`${trend.points.length} recorded observations. Only consecutive daily observations are connected. Missing days are not filled. Exact values are available in the observations table below.`}
+          />
           {trend.ambiguousDates ? (
             <p className="analytics-note">Multiple observations share a date within this chart. Points are shown separately without a joined trend or combined value.</p>
           ) : trend.points.length === 1 ? (
