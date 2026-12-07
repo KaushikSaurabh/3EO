@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { rankTrackingTask, toMetricsRows } from "./index.js";
 import type { SerpResult } from "../types.js";
+import { syncSerpFindings } from "../serp-findings.js";
+
+// The findings sync is tested against real Postgres in serp-findings.integration.test.ts;
+// here we only check what this task hands it.
+vi.mock("../serp-findings.js", () => ({ syncSerpFindings: vi.fn().mockResolvedValue(undefined) }));
 
 describe("toMetricsRows", () => {
   it("produces correctly formatted metric rows", () => {
@@ -90,7 +95,7 @@ describe("rankTrackingTask.steps[0]", () => {
 
     expect(insertInto).toHaveBeenCalledWith("metrics");
     expect(recordUsage).toHaveBeenCalledWith("dataforseo", 0.05 + 0.02 + 0.1);
-    expect(result).toEqual({ metricsWritten: 1, costUsd: 0.17 });
+    expect(result).toEqual({ metricsWritten: 1, keywordsProcessed: 1, keywordsFailed: 0, costUsd: 0.17 });
     
     // Grab the actual inserted rows argument
     const insertedRows = valuesMetrics.mock.calls[0][0];
@@ -98,7 +103,7 @@ describe("rankTrackingTask.steps[0]", () => {
   });
 
   it("not-ranked path: returns domains but no match, writes finding instead of metric", async () => {
-    const { ctx, isSerpTaskReady, getSerpResult, valuesFindings, insertInto } = setupMocks();
+    const { ctx, isSerpTaskReady, getSerpResult } = setupMocks();
     
     isSerpTaskReady.mockResolvedValueOnce({ data: true, costUsd: 0.01 });
 
@@ -118,11 +123,8 @@ describe("rankTrackingTask.steps[0]", () => {
     await vi.runAllTimersAsync();
     const result = await promise;
 
-    expect(result).toEqual({ metricsWritten: 0, costUsd: 0.16 });
-    expect(insertInto).toHaveBeenCalledWith("findings");
-    const findingRows = valuesFindings.mock.calls[0][0];
-    expect(findingRows[0].finding_type).toBe("keyword_not_ranked");
-    expect(findingRows[0].detail).toBe(JSON.stringify({ keyword: "seo" }));
+    expect(result).toEqual({ metricsWritten: 0, keywordsProcessed: 1, keywordsFailed: 0, costUsd: 0.16 });
+    expect(syncSerpFindings).toHaveBeenCalledWith(ctx, "rank-tracking", "run-1", [{ keyword: "seo" }], [], 1);
   });
 
   it("timeout path: task never ready, skips keyword and logs warning", async () => {
@@ -145,7 +147,9 @@ describe("rankTrackingTask.steps[0]", () => {
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("task not ready for keyword"), expect.any(Object));
     expect(insertInto).not.toHaveBeenCalled(); // No metrics written
     expect(recordUsage).toHaveBeenCalledWith("dataforseo", 0.17);
-    expect(result).toEqual({ metricsWritten: 0, costUsd: 0.17 });
+    expect(result).toEqual({ metricsWritten: 0, keywordsProcessed: 0, keywordsFailed: 1, costUsd: 0.17 });
+    // Nothing could be checked: the helper must be told, so a visible finding is raised.
+    expect(syncSerpFindings).toHaveBeenCalledWith(ctx, "rank-tracking", "run-1", [], [{ keyword: "seo", reason: "SERP task not ready after 60s" }], 0);
   });
 
   it("multiple keywords: one timeouts, one succeeds", async () => {

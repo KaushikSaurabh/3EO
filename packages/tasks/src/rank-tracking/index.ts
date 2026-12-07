@@ -1,4 +1,5 @@
 import type { StepContext, TaskModule } from "../types.js";
+import { syncSerpFindings, type SerpFailure } from "../serp-findings.js";
 
 export interface RankTrackingInput {
   keywords: string[];
@@ -64,6 +65,7 @@ export const rankTrackingTask: TaskModule = {
         const { keywords, locationCode, languageCode, siteDomain, runId } = input;
         const rankData: RankTrackingData[] = [];
         const findingsData: RankTrackingFinding[] = [];
+        const failures: SerpFailure[] = [];
         let totalCostUsd = 0;
 
         for (const keyword of keywords) {
@@ -90,6 +92,7 @@ export const rankTrackingTask: TaskModule = {
 
             if (!isReady) {
               ctx.logger.warn(`rank-tracking: task not ready for keyword "${keyword}" after 60s`, { taskId });
+              failures.push({ keyword, reason: "SERP task not ready after 60s" });
               continue; // skip this keyword gracefully
             }
 
@@ -116,6 +119,7 @@ export const rankTrackingTask: TaskModule = {
               });
             }
           } catch (error: any) {
+            failures.push({ keyword, reason: String(error?.message ?? error) });
             ctx.logger.warn(`rank-tracking: failed to process keyword "${keyword}"`, { error: error.message });
           }
         }
@@ -147,31 +151,20 @@ export const rankTrackingTask: TaskModule = {
           metricsWritten = metricsRows.length;
         }
 
-        if (findingsData.length > 0) {
-          const now = new Date();
-          const findingRows = findingsData.map((f) => ({
-            tenant_id: ctx.tenantId,
-            task_id: "rank-tracking",
-            run_id: runId,
-            finding_type: "keyword_not_ranked",
-            severity: "info",
-            detail: JSON.stringify({ keyword: f.keyword }),
-            first_seen_at: now,
-            last_seen_at: now,
-          }));
-          await ctx.db
-            .insertInto("findings")
-            .values(findingRows)
-            .execute();
-        }
+        const keywordsProcessed = rankData.length + findingsData.length;
+        await syncSerpFindings(ctx, "rank-tracking", runId, findingsData, failures, keywordsProcessed);
 
         ctx.logger.info("rank-tracking: completed track step", {
           metricsWritten,
+          keywordsProcessed,
+          keywordsFailed: failures.length,
           costUsd: totalCostUsd,
         });
 
         return {
           metricsWritten,
+          keywordsProcessed,
+          keywordsFailed: failures.length,
           costUsd: totalCostUsd,
         };
       },

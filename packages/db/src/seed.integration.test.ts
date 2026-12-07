@@ -33,7 +33,7 @@ describe("seed database", () => {
 
     await withTenant(db, tenantId, async (trx) => {
       const properties = await trx.selectFrom("tenant_properties").selectAll().execute();
-      expect(properties).toHaveLength(3);
+      expect(properties).toHaveLength(5) // gsc, ga4, base_url + ai tracked_platforms/tracked_prompts;
       expect(properties.find((p) => p.provider === "gsc" && p.property_type === "site_url")?.property_id).toBe(demoSiteUrl);
       expect(properties.find((p) => p.provider === "ga4" && p.property_type === "property_id")?.property_id).toBe("demo_ga4_property");
       // demoBaseUrl defaults to demoSiteUrl when not explicitly overridden -
@@ -41,7 +41,7 @@ describe("seed database", () => {
       expect(properties.find((p) => p.provider === "site" && p.property_type === "base_url")?.property_id).toBe(demoSiteUrl);
 
       const schedules = await trx.selectFrom("tenant_task_schedules").selectAll().execute();
-      expect(schedules).toHaveLength(12); // Expected number of schedules should not change since this bug only fixes missing task row, not schedules.
+      expect(schedules).toHaveLength(13); // 12 daily/monthly tasks + health-score (monthly, added 2026-12-07)
     });
 
     await db.destroy();
@@ -56,10 +56,10 @@ describe("seed database", () => {
 
     await withTenant(db, tenantId, async (trx) => {
       const properties2 = await trx.selectFrom("tenant_properties").selectAll().execute();
-      expect(properties2).toHaveLength(3);
+      expect(properties2).toHaveLength(5);
 
       const schedules2 = await trx.selectFrom("tenant_task_schedules").selectAll().execute();
-      expect(schedules2).toHaveLength(12);
+      expect(schedules2).toHaveLength(13);
     });
 
     await db.destroy();

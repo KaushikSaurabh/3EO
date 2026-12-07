@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { competitorSerpBenchmarkTask } from "./index.js";
 import type { SerpResult } from "../types.js";
+import { syncSerpFindings } from "../serp-findings.js";
+
+// Findings sync is covered against real Postgres in serp-findings.integration.test.ts.
+vi.mock("../serp-findings.js", () => ({ syncSerpFindings: vi.fn().mockResolvedValue(undefined) }));
 
 describe("competitorSerpBenchmarkTask.steps[0]", () => {
   beforeEach(() => {
@@ -51,7 +55,7 @@ describe("competitorSerpBenchmarkTask.steps[0]", () => {
   };
 
   it("happy path: ranks own and competitor domains correctly and computes share of voice", async () => {
-    const { ctx, isSerpTaskReady, getSerpResult, insertInto, recordUsage, valuesMetrics, valuesFindings } = setupMocks();
+    const { ctx, isSerpTaskReady, getSerpResult, insertInto, recordUsage, valuesMetrics } = setupMocks();
 
     isSerpTaskReady
       .mockResolvedValueOnce({ data: false, costUsd: 0.01 })
@@ -86,7 +90,7 @@ describe("competitorSerpBenchmarkTask.steps[0]", () => {
     // serp_rank_position rows: 1 keyword * 3 domains = 3 rows
     // serp_share_of_voice rows: 3 domains = 3 rows
     // Total: 6 rows
-    expect(result).toEqual({ metricsWritten: 5, costUsd: 0.17 });
+    expect(result).toEqual({ metricsWritten: 5, keywordsProcessed: 1, keywordsFailed: 0, costUsd: 0.17 });
 
     // Grab the actual inserted rows argument
     const insertedRows = valuesMetrics.mock.calls[0][0];
@@ -103,11 +107,7 @@ describe("competitorSerpBenchmarkTask.steps[0]", () => {
     expect(comp1Rank.value).toBe("3");
     expect(JSON.parse(comp1Rank.dimensions).isOwnSite).toBe(false);
 
-    expect(insertInto).toHaveBeenCalledWith("findings");
-    const findingRows = valuesFindings.mock.calls[0][0];
-    expect(findingRows).toHaveLength(1);
-    expect(findingRows[0].finding_type).toBe("keyword_not_ranked");
-    expect(findingRows[0].detail).toBe(JSON.stringify({ keyword: "seo", domain: "comp2.com" }));
+    expect(syncSerpFindings).toHaveBeenCalledWith(ctx, "competitor-serp-benchmark", "run-1", [{ keyword: "seo", domain: "comp2.com" }], [], 1);
 
     // serp_share_of_voice checks
     const sovRows = insertedRows.filter((r: any) => r.metric_key === "serp_share_of_voice");
@@ -127,7 +127,7 @@ describe("competitorSerpBenchmarkTask.steps[0]", () => {
   });
 
   it("not-ranked path: returns domains but no match, writes finding and 0 share of voice", async () => {
-    const { ctx, isSerpTaskReady, getSerpResult, valuesMetrics, valuesFindings, insertInto } = setupMocks();
+    const { ctx, isSerpTaskReady, getSerpResult, valuesMetrics } = setupMocks();
 
     isSerpTaskReady.mockResolvedValueOnce({ data: true, costUsd: 0.01 });
 
@@ -148,7 +148,7 @@ describe("competitorSerpBenchmarkTask.steps[0]", () => {
     await vi.runAllTimersAsync();
     const result = await promise;
 
-    expect(result).toEqual({ metricsWritten: 2, costUsd: 0.16 });
+    expect(result).toEqual({ metricsWritten: 2, keywordsProcessed: 1, keywordsFailed: 0, costUsd: 0.16 });
     const insertedRows = valuesMetrics.mock.calls[0][0];
 
     for (const row of insertedRows) {
@@ -158,11 +158,8 @@ describe("competitorSerpBenchmarkTask.steps[0]", () => {
       }
     }
 
-    expect(insertInto).toHaveBeenCalledWith("findings");
-    const findingRows = valuesFindings.mock.calls[0][0];
-    expect(findingRows).toHaveLength(2);
-    expect(findingRows[0].finding_type).toBe("keyword_not_ranked");
-    expect(findingRows[1].finding_type).toBe("keyword_not_ranked");
+    expect(syncSerpFindings).toHaveBeenCalledWith(ctx, "competitor-serp-benchmark", "run-1",
+      [{ keyword: "seo", domain: "mysite.com" }, { keyword: "seo", domain: "comp1.com" }], [], 1);
   });
 
   it("timeout path: task never ready, skips keyword and logs warning", async () => {
@@ -186,7 +183,8 @@ describe("competitorSerpBenchmarkTask.steps[0]", () => {
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("task not ready for keyword"), expect.any(Object));
     expect(insertInto).not.toHaveBeenCalled(); // No metrics written
     expect(recordUsage).toHaveBeenCalledWith("dataforseo", 0.17);
-    expect(result).toEqual({ metricsWritten: 0, costUsd: 0.17 });
+    expect(result).toEqual({ metricsWritten: 0, keywordsProcessed: 0, keywordsFailed: 1, costUsd: 0.17 });
+    expect(syncSerpFindings).toHaveBeenCalledWith(ctx, "competitor-serp-benchmark", "run-1", [], [{ keyword: "seo", reason: "SERP task not ready after 60s" }], 0);
   });
 
   it("multiple keywords: computes share of voice correctly across all keywords", async () => {

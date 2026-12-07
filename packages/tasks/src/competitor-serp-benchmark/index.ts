@@ -1,4 +1,5 @@
 import type { StepContext, TaskModule } from "../types.js";
+import { syncSerpFindings, type SerpFailure } from "../serp-findings.js";
 
 export interface CompetitorSerpBenchmarkInput {
   keywords: string[];
@@ -44,6 +45,7 @@ export const competitorSerpBenchmarkTask: TaskModule = {
         }
 
         let processedKeywordsCount = 0;
+        const failures: SerpFailure[] = [];
 
         for (const keyword of keywords) {
           try {
@@ -69,6 +71,7 @@ export const competitorSerpBenchmarkTask: TaskModule = {
 
             if (!isReady) {
               ctx.logger.warn(`competitor-serp-benchmark: task not ready for keyword "${keyword}" after 60s`, { taskId });
+              failures.push({ keyword, reason: "SERP task not ready after 60s" });
               continue; // skip this keyword gracefully
             }
 
@@ -112,6 +115,7 @@ export const competitorSerpBenchmarkTask: TaskModule = {
               }
             }
           } catch (error: any) {
+            failures.push({ keyword, reason: String(error?.message ?? error) });
             ctx.logger.warn(`competitor-serp-benchmark: failed to process keyword "${keyword}"`, { error: error.message });
           }
         }
@@ -186,31 +190,19 @@ export const competitorSerpBenchmarkTask: TaskModule = {
           metricsWritten = metricsRows.length;
         }
 
-        if (findingsData.length > 0) {
-          const now = new Date();
-          const findingRows = findingsData.map((f) => ({
-            tenant_id: ctx.tenantId,
-            task_id: "competitor-serp-benchmark",
-            run_id: runId,
-            finding_type: "keyword_not_ranked",
-            severity: "info",
-            detail: JSON.stringify({ keyword: f.keyword, domain: f.domain }),
-            first_seen_at: now,
-            last_seen_at: now,
-          }));
-          await ctx.db
-            .insertInto("findings")
-            .values(findingRows)
-            .execute();
-        }
+        await syncSerpFindings(ctx, "competitor-serp-benchmark", runId, findingsData, failures, processedKeywordsCount);
 
         ctx.logger.info("competitor-serp-benchmark: completed benchmark step", {
           metricsWritten,
+          keywordsProcessed: processedKeywordsCount,
+          keywordsFailed: failures.length,
           costUsd: totalCostUsd,
         });
 
         return {
           metricsWritten,
+          keywordsProcessed: processedKeywordsCount,
+          keywordsFailed: failures.length,
           costUsd: totalCostUsd,
         };
       },
