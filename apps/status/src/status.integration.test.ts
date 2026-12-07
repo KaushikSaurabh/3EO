@@ -164,7 +164,7 @@ describe("Status app integration tests", () => {
     }
   });
 
-  it("handles artifacts listing and approval route", async () => {
+  it("handles artifacts listing, and no longer approves", async () => {
     // 1. Seed tenant
     const tenant = await testDb.db
       .insertInto("tenants")
@@ -212,138 +212,21 @@ describe("Status app integration tests", () => {
     expect(html).toContain("test_report");
     expect(html).toContain("pending_review");
     expect(html).toContain("This is a preview content");
-    expect(html).toContain(`action="/artifacts/${artifact.id}/approve"`);
+    // Approval moved to the web app (role-checked, records who approved). The status page lists only.
+    expect(html).not.toContain("/approve");
+    expect(html).not.toContain("<button");
 
-    // 4. Test approval route
     const server = createStatusServer(testDb.db);
-    await new Promise<void>((resolve) =>
-      server.listen(0, "127.0.0.1", resolve),
-    );
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const address = server.address();
-    const port =
-      typeof address === "object" && address !== null ? address.port : 0;
-    const baseUrl = `http://127.0.0.1:${port}`;
-
+    const port = typeof address === "object" && address !== null ? address.port : 0;
     try {
-      const approveRes = await fetch(
-        `${baseUrl}/artifacts/${artifact.id}/approve`,
-        {
-          method: "POST",
-          // fetch() follows redirects by default, which would transparently
-          // land on "/" and report ITS 200, not the approve route's own 302 -
-          // the exact mistake this test was written to catch. Same fix as the
-          // manual verification scripts used earlier this project.
-          redirect: "manual",
-        },
-      );
-      expect(approveRes.status).toBe(302);
-      expect(approveRes.headers.get("location")).toBe("/");
-
-      // Verify DB update - must go through withTenant() same as the approve
-      // route itself. A bare query here is exactly the mistake already
-      // caught once in this project's own throwaway verification scripts:
-      // post the 0005 RLS NULLIF fix, an unscoped query no longer crashes,
-      // it just correctly sees zero rows (tenant_id compares against NULL).
-      const updatedArtifact = await withTenant(testDb.db, tenant.id, (trx) =>
-        trx
-          .selectFrom("artifacts")
-          .where("id", "=", artifact.id)
-          .selectAll()
-          .executeTakeFirstOrThrow(),
-      );
-
-      expect(updatedArtifact.status).toBe("approved");
-      expect(updatedArtifact.approved_at).not.toBeNull();
+      const res = await fetch(`http://127.0.0.1:${port}/artifacts/${artifact.id}/approve`, { method: "POST", redirect: "manual" });
+      expect(res.status).toBe(405);
+      const row = await withTenant(testDb.db, tenant.id, (trx) => trx.selectFrom("artifacts").select("status").where("id", "=", artifact.id).executeTakeFirstOrThrow());
+      expect(row.status).toBe("pending_review");
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
-    }
-  });
-
-  it("rejects the approve route without the correct x-status-secret header when STATUS_APPROVE_SECRET is set", async () => {
-    const tenant = await testDb.db
-      .insertInto("tenants")
-      .values({ name: "Secret Gate Test Tenant" })
-      .returningAll()
-      .executeTakeFirstOrThrow();
-
-    const run = await withTenant(testDb.db, tenant.id, (trx) =>
-      trx
-        .insertInto("runs")
-        .values({ tenant_id: tenant.id, cadence: "monthly", trigger_source: "cron", status: "succeeded" })
-        .returningAll()
-        .executeTakeFirstOrThrow(),
-    );
-
-    const artifact = await withTenant(testDb.db, tenant.id, (trx) =>
-      trx
-        .insertInto("artifacts")
-        .values({
-          tenant_id: tenant.id,
-          run_id: run.id,
-          kind: "test_report",
-          period_start: "2026-09-01",
-          period_end: "2026-09-30",
-          storage_ref: "inline",
-          status: "pending_review",
-        })
-        .returningAll()
-        .executeTakeFirstOrThrow(),
-    );
-
-    const previousSecret = process.env.STATUS_APPROVE_SECRET;
-    process.env.STATUS_APPROVE_SECRET = "test-shared-secret";
-    try {
-      const server = createStatusServer(testDb.db);
-      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-      const address = server.address();
-      const port = typeof address === "object" && address !== null ? address.port : 0;
-      const baseUrl = `http://127.0.0.1:${port}`;
-
-      try {
-        // No header at all -> 401, and the artifact must NOT be approved
-        const noHeaderRes = await fetch(`${baseUrl}/artifacts/${artifact.id}/approve`, {
-          method: "POST",
-          redirect: "manual",
-        });
-        expect(noHeaderRes.status).toBe(401);
-
-        // Wrong header value -> also 401
-        const wrongHeaderRes = await fetch(`${baseUrl}/artifacts/${artifact.id}/approve`, {
-          method: "POST",
-          redirect: "manual",
-          headers: { "x-status-secret": "not-the-right-secret" },
-        });
-        expect(wrongHeaderRes.status).toBe(401);
-
-        const stillPending = await withTenant(testDb.db, tenant.id, (trx) =>
-          trx.selectFrom("artifacts").where("id", "=", artifact.id).selectAll().executeTakeFirstOrThrow(),
-        );
-        expect(stillPending.status).toBe("pending_review");
-
-        // Correct header -> succeeds exactly like the unsecured case
-        const correctHeaderRes = await fetch(`${baseUrl}/artifacts/${artifact.id}/approve`, {
-          method: "POST",
-          redirect: "manual",
-          headers: { "x-status-secret": "test-shared-secret" },
-        });
-        expect(correctHeaderRes.status).toBe(302);
-
-        const nowApproved = await withTenant(testDb.db, tenant.id, (trx) =>
-          trx.selectFrom("artifacts").where("id", "=", artifact.id).selectAll().executeTakeFirstOrThrow(),
-        );
-        expect(nowApproved.status).toBe("approved");
-      } finally {
-        await new Promise<void>((resolve) => server.close(() => resolve()));
-      }
-    } finally {
-      // process.env coerces undefined to the STRING "undefined" (truthy) on
-      // direct assignment - delete when it was unset, or the auth gate
-      // leaks into every test that runs after this one in the same file.
-      if (previousSecret === undefined) {
-        delete process.env.STATUS_APPROVE_SECRET;
-      } else {
-        process.env.STATUS_APPROVE_SECRET = previousSecret;
-      }
     }
   });
 
@@ -496,89 +379,6 @@ describe("Status app integration tests", () => {
       expect(healthRes.status).toBe(500);
       const healthBody = await healthRes.text();
       expect(healthBody).toContain("Database connection failure");
-    } finally {
-      await new Promise<void>((resolve) => server.close(() => resolve()));
-    }
-  });
-
-  it("handles artifacts listing and approval route edge cases (404 and 500)", async () => {
-    // We add a dummy tenant so db.selectFrom("tenants") yields results,
-    // which pushes the handler past the initial tenant fetch and into the withTenant update loop.
-    await testDb.db
-      .insertInto("tenants")
-      .values({ name: "Dummy Tenant for 404 test" })
-      .execute();
-
-    const server = createStatusServer(testDb.db);
-    await new Promise<void>((resolve) =>
-      server.listen(0, "127.0.0.1", resolve),
-    );
-    const address = server.address();
-    const port =
-      typeof address === "object" && address !== null ? address.port : 0;
-    const baseUrl = `http://127.0.0.1:${port}`;
-
-    try {
-      // 404 Case: non-existent id
-      const approveRes404 = await fetch(
-        `${baseUrl}/artifacts/00000000-0000-0000-0000-000000000000/approve`,
-        { method: "POST", redirect: "manual" },
-      );
-      expect(approveRes404.status).toBe(404);
-      const notFoundBody = await approveRes404.text();
-      expect(notFoundBody).toContain("Artifact not found");
-
-    } finally {
-      await new Promise<void>((resolve) => server.close(() => resolve()));
-    }
-  });
-
-  it("handles artifacts approval route db failure (500)", async () => {
-    // 500 Case: simulated DB failure.
-    // We add a dummy tenant first so the loop executes.
-    await testDb.db
-      .insertInto("tenants")
-      .values({ name: "Dummy Tenant for 500 test" })
-      .execute();
-
-    // Clone DB instance and override getExecutor to reject executions.
-    // In index.ts the db call starts with `await db.selectFrom("tenants")` before withTenant
-    // so we need this level of executeQuery to fail.
-    const failingDb = testDb.db.withoutPlugins();
-    const originalExecutor = failingDb.getExecutor();
-    (failingDb as any).getExecutor = () => ({
-      ...originalExecutor,
-      executeQuery: () => {
-        // We reject the query so that the 500 route is hit
-        return Promise.reject(new Error("Simulated DB Failure"));
-      }
-    });
-
-    // Also, if withTenant throws it might be caught differently, but returning a Promise.reject
-    // at the query execution level will surface to the main catch block.
-    // For good measure, we can just replace selectFrom directly.
-    failingDb.selectFrom = () => {
-      throw new Error("Simulated DB Failure");
-    }
-
-    // Make sure we pass the customized DB instance
-    const server = createStatusServer(failingDb as any);
-    await new Promise<void>((resolve) =>
-      server.listen(0, "127.0.0.1", resolve),
-    );
-    const address = server.address();
-    const port =
-      typeof address === "object" && address !== null ? address.port : 0;
-    const baseUrl = `http://127.0.0.1:${port}`;
-
-    try {
-      const approveRes500 = await fetch(
-        `${baseUrl}/artifacts/00000000-0000-0000-0000-000000000000/approve`,
-        { method: "POST", redirect: "manual" },
-      );
-      expect(approveRes500.status).toBe(500);
-      const failBody = await approveRes500.text();
-      expect(failBody).toContain("Failed to approve artifact: Simulated DB Failure");
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }

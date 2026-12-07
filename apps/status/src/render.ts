@@ -309,7 +309,6 @@ export function renderStatusHtml(data: StatusData): string {
           <th>Status</th>
           <th>Attempt Count</th>
           <th>Content Preview</th>
-          <th>Action</th>
         </tr>
       </thead>
       <tbody>
@@ -322,7 +321,6 @@ export function renderStatusHtml(data: StatusData): string {
             // column isn't just "-" for every non-lint-gated report kind.
             const body = a.content || a.storage_ref;
             const preview = body ? (body.length > 100 ? body.substring(0, 100) + "..." : body) : "-";
-            const canApprove = a.status === "pending_review" || a.status === "lint_failed";
             return `<tr>
           <td class="code-text">${escapeHtml(a.id)}</td>
           <td>
@@ -333,7 +331,6 @@ export function renderStatusHtml(data: StatusData): string {
           <td><span class="status-badge status-${escapeHtml(a.status.toLowerCase())}">${escapeHtml(a.status)}</span></td>
           <td>${escapeHtml(a.attempt_count)}</td>
           <td class="code-text">${escapeHtml(preview)}</td>
-          <td>${canApprove ? `<form method="post" action="/artifacts/${escapeHtml(a.id)}/approve"><button type="submit">Approve</button></form>` : "-"}</td>
         </tr>`;
           })
           .join("")}

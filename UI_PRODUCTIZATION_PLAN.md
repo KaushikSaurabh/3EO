@@ -156,6 +156,17 @@ must be visible there too.
     **Still open:** Supabase dashboard redirect URL + custom SMTP (see `apps/web/README.md`), HTTPS/production
     site URL before any deploy, then the write flows (invite, roles, brand creation) and run-time enforcement
     of the Tier C budget.
+13. **Studio made readable (2026-12-07).** Monthly and audit reports are plain-language (metric and
+    issue catalogs, no raw JSON); DataForSEO figures read "sample" until DataForSEO is live. The two
+    November reports approved earlier keep the old data (Johnny: leave them).
+14. **Article flow (migration 0025, `f98c8d2`).** `/studio/articles`: suggested topics (niche research,
+    tracked prompts, target keywords) or your own, within `tenants.monthly_article_cap` (default 4 per UTC
+    month, enforced under a row lock). The web app only records an `article_requests` row; the runner's
+    `article-writer` (hourly cadence = every tick) writes up to 3 per run through the prose lint gate.
+    First real draft pending (needs a request + the next tick).
+15. **DataForSEO LLM citation path built, sandbox only** (`9d6f2bc`). Not live by decision. Before going
+    live: check current pricing, then add a weekly schedule for `ai-citation-tracking`. The old status-app
+    approve route is gone; approval is web only.
 
 Everything else below (pillar retagging, OSS feature scope) reflects real discussion and was
 never blocked on the UI question. The §1/§3 nav/IA content below is superseded by item 7 and

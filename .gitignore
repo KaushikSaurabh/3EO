@@ -23,3 +23,7 @@ coverage/
 *-service-account.json
 credentials.json
 __pycache__/
+
+# Next.js-generated upgrade reminders; local findings backup (referenced in the plan doc)
+apps/web/AGENTS.md
+findings-backup-*.json
