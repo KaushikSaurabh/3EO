@@ -188,6 +188,17 @@ must be visible there too.
     so hostile ones are dropped at the source and again before the prompt (prompt-injection finding from the
     automated review). The web app sends standard security headers (no script CSP yet).
 
+19. **First real article, and what it taught (2026-12-07 16:09 tick).** The tick succeeded (12 runs, 0 failed
+    steps; health-score's first run: SEO 73, AEO 81, GEO 84, overall 80). The article writer produced its first draft,
+    and review showed it was mostly invented: specific dates, figures, rule changes and citations to documents that do
+    not exist, with only 3 of ~40 claims marked. Root cause: the prompt and the shared house style told the model to
+    cite a named source and year for every figure; a model with no web access complies by inventing sources. Fixed:
+    no specifics and no sources from the model, `[SOURCE NEEDED: ...]` for research gaps, and code that marks every
+    sentence containing a figure or citation `[CHECK]` (43 of ~58 on the real draft). The same policy now covers
+    competitor battlecards. The live draft was withdrawn (status `lint_failed`) and the request re-queued. **Not yet
+    proven against a live model**: Gemini was overloaded and the local Groq key is invalid. **Next real step for
+    article quality is retrieval** (feed the writer verified facts or source text), not more prompting.
+
 Everything else below (pillar retagging, OSS feature scope) reflects real discussion and was
 never blocked on the UI question. The §1/§3 nav/IA content below is superseded by item 7 and
 kept only as a record of what was tried and rejected, not as a spec to build against.
