@@ -89,7 +89,7 @@ export interface Database {
     tenant_id: string;
     cadence: string;
     trigger_source: "cron" | "manual";
-    status: Generated<"running" | "succeeded" | "failed">;
+    status: Generated<"running" | "succeeded" | "failed" | "skipped">;
     started_at: Generated<Date>;
     finished_at: Date | null;
   };

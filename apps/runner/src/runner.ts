@@ -10,6 +10,7 @@ import { sendSlackNotification, sendTelegramNotification, pingHeartbeat } from "
 import { createDefaultRegistry, type TaskRegistry } from "./registry.js";
 import { checkDriftAlerts } from "./drift-alerts.js";
 import { checkRegistryConsistency } from "./registry-guard.js";
+import { applyTierCGate } from "./spend-gate.js";
 
 export interface RunnerConfig {
   slackWebhookUrl?: string;
@@ -102,6 +103,23 @@ export async function runTick(options: RunTickOptions): Promise<RunTickResult> {
       if (!entry) {
         logger.error(`No task module registered for task_id: ${schedule.task_id}`);
         failedCount++;
+        continue;
+      }
+
+      // Paid (Tier C) tasks only run while the brand has them enabled and is under this month's budget.
+      // A blocked task is recorded (skipped run + finding) and the schedule moves on, so it is not
+      // retried every tick.
+      const gate = await applyTierCGate(db, schedule.tenant_id, schedule.task_id, now);
+      if (!gate.allowed) {
+        logger.warn(`Tier C gate blocked ${schedule.task_id} for tenant ${schedule.tenant_id}: ${gate.decision.allowed ? "" : gate.decision.reason}`);
+        await withTenant(db, schedule.tenant_id, (trx) =>
+          trx
+            .updateTable("tenant_task_schedules")
+            .set({ next_run_at: calculateNextRunAt(schedule.cadence, schedule.next_run_at) })
+            .where("id", "=", schedule.id)
+            .execute()
+        );
+        skippedCount++;
         continue;
       }
 
