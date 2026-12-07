@@ -41,7 +41,7 @@ describe("seed database", () => {
       expect(properties.find((p) => p.provider === "site" && p.property_type === "base_url")?.property_id).toBe(demoSiteUrl);
 
       const schedules = await trx.selectFrom("tenant_task_schedules").selectAll().execute();
-      expect(schedules).toHaveLength(13); // 12 daily/monthly tasks + health-score (monthly, added 2026-12-07)
+      expect(schedules).toHaveLength(14); // 12 daily/monthly tasks + health-score (monthly) + article-writer (hourly)
     });
 
     await db.destroy();
@@ -59,7 +59,7 @@ describe("seed database", () => {
       expect(properties2).toHaveLength(5);
 
       const schedules2 = await trx.selectFrom("tenant_task_schedules").selectAll().execute();
-      expect(schedules2).toHaveLength(13);
+      expect(schedules2).toHaveLength(14);
     });
 
     await db.destroy();

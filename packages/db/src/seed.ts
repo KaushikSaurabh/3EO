@@ -223,6 +223,8 @@ export async function runSeed(
         // health_score_* metrics ever existed and the web Overview showed
         // "no health-score run". Monthly: it scores the previous calendar month.
         { task_id: "health-score", tracker_id: "TSK-036", tier: "A" as const, pillar: "Cross" as const, cadence: "monthly" as const },
+        // Drains the article requests people make in Studio. Hourly = every tick; with an empty queue it does nothing.
+        { task_id: "article-writer", tracker_id: "TSK-038", tier: "B" as const, pillar: "SEO" as const, cadence: "hourly" as const },
       ];
 
       // blog-post-draft (DEL-001) is Tier B: it spends real Claude API

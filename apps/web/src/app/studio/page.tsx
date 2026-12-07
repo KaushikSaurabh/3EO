@@ -30,6 +30,7 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
     <nav className="studio-views" aria-label="Studio views">
       <Link href="/studio" aria-current={!kind && !status ? "page" : undefined}>All artifacts</Link>
       <Link href="/studio?kind=blog_post_draft" aria-current={kind === "blog_post_draft" && !status ? "page" : undefined}>Blog post drafts</Link>
+      <Link href="/studio/articles">Write an article</Link>
     </nav>
     <div className="drafting-shape">
       <ArtifactRail tenantId={tenant.id} kind={kind || undefined} />

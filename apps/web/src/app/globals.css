@@ -473,3 +473,13 @@ h3 { font: 650 15px/1.4 inherit; margin: 0; }
 @media (max-width: 700px) {
   .report-issue-facts > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }
+.article-ok { background: #eef6f3; border-color: #b9dccf; border-left-color: var(--green); }
+.article-topics { list-style: none; margin: 12px 0 0; padding: 0; }
+.article-topics li { border-bottom: 1px solid var(--line); }
+.article-topics .findings-button { background: transparent; color: var(--accent); border: 1px solid var(--accent); white-space: nowrap; }
+.article-topics .findings-button:hover, .article-topics .findings-button:focus-visible { background: var(--accent); color: #fff; }
+.article-topics form { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 12px 0; }
+.article-custom { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 8px; }
+.article-custom label { flex-basis: 100%; }
+.article-custom input { flex: 1 1 320px; font: inherit; font-size: 13px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); }
+@media (max-width: 700px) { .article-topics form { flex-direction: column; align-items: stretch; } }
