@@ -119,6 +119,32 @@ must be visible there too.
      genuinely pass, including 3 new suites this round: navigation, refinements,
      tenancy/onboarding, palette/periods).
 
+**As of 2026-12-07 (supersedes the "next" notes above; details in `apps/web/CODEX_RESUME.md`,
+`apps/web/codex-tasks/ROADMAP.md`, `apps/web/CLAUDE_PROGRESS.md`):**
+
+8. **The real Next.js app is built.** `apps/web/src/app` holds all 28 module screens (rounds
+   001-010, Overview/Opportunities/Findings flow, Reports last) plus Signal-parity visual rounds
+   011-016 (closed 2026-10-09, last commit `a991c31`, interactive trend chart engine). `signal/`
+   stays a frozen reference. Tests: `npx vitest run --config vitest.ui.config.ts` (96 pass).
+9. **Live-data verification done 2026-12-07** against production Supabase (dev server with
+   `DATABASE_URL` set to the Supabase URL, read-only): every route 200, counts match the DB,
+   filters/pagination/404s and nested evidence correct. It found backend problems, not UI ones:
+   - **Production ran stale code.** The tick runs from GitLab CI, whose `master` was 48 commits
+     behind (stopped 2026-09-29), so PR#64's findings dedup never ran in prod. Fixed by pushing
+     master to GitLab and GitHub. **Always push to BOTH remotes** (`gitlab`, `origin`).
+   - **Findings clean-up:** 1,505 -> 21 rows, backup `findings-backup-2026-12-07.json`.
+   - **`health-score` had no schedule row**, so Composite health was empty. Migrations 0018-0023
+     applied to prod, schedule inserted, added to `seed.ts`. First real run pending.
+   - **`sitemap-review`** audited `/sitemap.xml`; the site's is `/sitemap-index.xml`. Optional
+     `site/sitemap_url` property now supported and set for the pilot.
+   - **OPEN:** `rank-tracking` and `competitor-serp-benchmark` succeed with zero output every
+     week (no `serp_rank_position` rows). Needs a decision on surfacing "nothing processed".
+10. **`finding_type` filter is now a real SQL predicate** in `fetchFindingsList`; the in-memory
+    scan across all pages is gone.
+11. **Next UI round: Organization / Brand / People settings and brand onboarding** (migration
+    `0023` is applied but unwired; every page still resolves the single pilot tenant).
+    Runner move to Railway remains a deliberate later step (GitLab CI works).
+
 Everything else below (pillar retagging, OSS feature scope) reflects real discussion and was
 never blocked on the UI question. The §1/§3 nav/IA content below is superseded by item 7 and
 kept only as a record of what was tried and rejected, not as a spec to build against.
