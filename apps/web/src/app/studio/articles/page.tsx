@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { fetchPilotTenant } from "@/lib/tenant-data";
 import { ARTICLE_NOTICE, ARTICLE_STATUS_LABEL, canRequestArticle, fetchArticleRequests, fetchArticleUsage, fetchTopicSuggestions, isArticleNoticeCode } from "@/lib/article-requests";
 import { timestamp } from "@/lib/finding-presentation";
-import { requestArticleAction } from "./actions";
+import { cancelArticleAction, requestArticleAction, retryArticleAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -71,7 +71,14 @@ export default async function ArticlesPage({ searchParams }: { searchParams?: Pr
             <td>{ARTICLE_STATUS_LABEL[r.status] ?? r.status}</td>
             <td className="finding-date">{timestamp(r.requestedAt)}</td>
             <td>{r.requestedBy ?? <span className="finding-muted">Unknown</span>}</td>
-            <td>{r.artifactId ? <Link href={`/studio/${r.artifactId}`}>Review the draft &rarr;</Link> : r.status === "failed" ? <span>{r.error ?? "No reason recorded."} <span className="finding-muted">This did not use one of your articles.</span></span> : <span className="finding-muted">Not written yet</span>}</td>
+            <td>
+              {r.artifactId ? <Link href={`/studio/${r.artifactId}`}>Review the draft &rarr;</Link>
+                : r.status === "failed" ? <span>{r.error ?? "No reason recorded."} <span className="finding-muted">This did not use one of your articles.</span></span>
+                : r.status === "cancelled" ? <span className="finding-muted">Cancelled</span>
+                : <span className="finding-muted">Not written yet</span>}
+              {canRequest && r.status === "requested" ? <form action={cancelArticleAction} className="article-inline"><input type="hidden" name="requestId" value={r.id} /><button type="submit" className="findings-reset">Cancel</button></form> : null}
+              {canRequest && r.status === "failed" ? <form action={retryArticleAction} className="article-inline"><input type="hidden" name="requestId" value={r.id} /><button type="submit" className="findings-reset">Try again</button></form> : null}
+            </td>
           </tr>)}</tbody>
         </table>
       </div>}

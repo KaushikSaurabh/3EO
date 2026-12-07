@@ -483,3 +483,4 @@ h3 { font: 650 15px/1.4 inherit; margin: 0; }
 .article-custom label { flex-basis: 100%; }
 .article-custom input { flex: 1 1 320px; font: inherit; font-size: 13px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); }
 @media (max-width: 700px) { .article-topics form { flex-direction: column; align-items: stretch; } }
+.article-inline { display: inline; margin-left: 12px; }

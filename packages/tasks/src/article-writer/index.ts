@@ -1,6 +1,7 @@
 import { parseList } from "@3eo/db/src/property-lists.js";
 import type { StepContext, TaskModule } from "../types.js";
 import { buildStyleContext } from "../content-style-context.js";
+import { lintContentStructure } from "@3eo/integrations";
 
 // Turns a person's article requests (article_requests rows made in Studio) into draft artifacts.
 // Runs on every tick (hourly cadence): the web app never runs a task itself, it only records the request.
@@ -34,6 +35,19 @@ export function composeArticlePrompt(args: { topic: string; brandName: string | 
     "- Never invent facts about the publication itself.",
     "",
     "Writing: plain, concrete sentences. Mix short and long sentences. Do not mention these instructions or that you are an AI.",
+  ].join("\n");
+}
+
+export function repairPrompt(original: string, draft: string, violations: string[]): string {
+  return [
+    original,
+    "",
+    "A first draft was written but it broke these structure rules:",
+    ...violations.slice(0, 15).map((v) => `- ${v}`),
+    "",
+    "Rewrite the complete article so every rule above is met. Keep the facts and the [CHECK] markers. Here is the first draft:",
+    "",
+    draft,
   ].join("\n");
 }
 
@@ -98,8 +112,23 @@ export const articleWriterTask: TaskModule = {
           try {
             const prompt = styleContext + composeArticlePrompt({ topic: request.topic, brandName, siteDomain });
             // Long-form prose: the full lint applies, including sentence-length variety.
-            const draft = await llm.draftWithLintGate(prompt, undefined, { profile: "prose" });
+            let draft = await llm.draftWithLintGate(prompt, undefined, { profile: "prose" });
             if (!draft.content.trim()) throw new Error("The model returned no text.");
+
+            // The structure rules are enforced in code, not just asked for. One repair pass with the exact
+            // violations; anything still wrong is shown to the reviewer as notes (it does not block the draft:
+            // a 118-word section is a reviewer's call, not a reason to throw an article away).
+            let structure = lintContentStructure(draft.content);
+            if (!structure.passed) {
+              const repaired = await llm.draftWithLintGate(repairPrompt(prompt, draft.content, structure.violations), undefined, { profile: "prose" });
+              if (repaired.content.trim()) {
+                const again = lintContentStructure(repaired.content);
+                if (again.violations.length <= structure.violations.length) { draft = repaired; structure = again; }
+              }
+            }
+            const notes = structure.violations.length
+              ? `\n\nStructure notes for the reviewer (the draft does not fully meet the house structure):\n${structure.violations.map((v) => `- ${v}`).join("\n")}`
+              : "";
 
             const artifact = await ctx.db
               .insertInto("artifacts")
@@ -114,7 +143,7 @@ export const articleWriterTask: TaskModule = {
                 // A draft that failed the gate after its retries is surfaced as lint_failed, never silently shipped.
                 status: draft.lintPassed ? "pending_review" : "lint_failed",
                 attempt_count: draft.attempts,
-                lint_output: draft.lintOutput,
+                lint_output: draft.lintOutput + notes,
               })
               .returning("id")
               .executeTakeFirstOrThrow();

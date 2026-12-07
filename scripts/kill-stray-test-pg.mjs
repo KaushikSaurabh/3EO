@@ -67,3 +67,30 @@ for (const port of TEST_PORTS) {
     killPort(port);
   }
 }
+
+// Orphaned postgres worker processes (their postmaster is gone) keep the test data directory locked, so the next
+// run's initdb fails with "directory exists but is not empty". Kill only orphans: a worker whose parent process
+// no longer exists. The persistent dev DB's workers have a live parent, so they are never touched.
+try {
+  const ps = `$all = Get-CimInstance Win32_Process; $ids = $all | ForEach-Object { $_.ProcessId }; ` +
+    `$all | Where-Object { $_.Name -eq 'postgres.exe' -and $_.CommandLine -like '*embedded-postgres*' -and ($ids -notcontains $_.ParentProcessId) } | ` +
+    `ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $_.ProcessId }`;
+  const killed = execFileSync("powershell", ["-NoProfile", "-Command", ps], { encoding: "utf-8" }).trim();
+  if (killed) console.log(`[pretest] killed orphaned postgres workers: ${killed.split(/\s+/).join(", ")}`);
+} catch {
+  // best effort
+}
+
+// Stale data directories from a run that did not tear down. Only for ports that are free now.
+import { rmSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+for (const base of ["packages/db", "apps/web", "apps/runner", "packages/tasks", "."]) {
+  let names = [];
+  try { names = readdirSync(base); } catch { continue; }
+  for (const name of names) {
+    const m = /^\.tmp-pg-(\d+)$/.exec(name);
+    if (m && TEST_PORTS.includes(Number(m[1])) && (await isFree(Number(m[1])))) {
+      try { rmSync(join(base, name), { recursive: true, force: true }); console.log(`[pretest] removed stale ${join(base, name)}`); } catch { /* still locked: leave it */ }
+    }
+  }
+}

@@ -28,6 +28,10 @@ export const ARTICLE_NOTICE = {
   topic_short: { ok: false, text: "Describe the topic in a few more words (at least 8 characters)." },
   topic_long: { ok: false, text: "Keep the topic under 200 characters." },
   topic_invalid: { ok: false, text: "The topic has characters that are not allowed. Use plain text on one line." },
+  cancelled: { ok: true, text: "Cancelled. That article no longer counts against this month." },
+  retried: { ok: true, text: "Requested again. The article is written at the next scheduled run." },
+  not_allowed: { ok: false, text: "That request has already started or finished, so it cannot be changed." },
+  not_found: { ok: false, text: "That request could not be found." },
 } as const;
 export type ArticleNoticeCode = keyof typeof ARTICLE_NOTICE;
 export const isArticleNoticeCode = (v: unknown): v is ArticleNoticeCode => typeof v === "string" && Object.prototype.hasOwnProperty.call(ARTICLE_NOTICE, v);
@@ -101,6 +105,54 @@ export async function requestArticle(
     if (usage.remaining <= 0) return { status: "cap_reached" } as const;
     await trx.insertInto("article_requests").values({ tenant_id: input.tenantId, topic: check.topic, topic_source: input.source, requested_by: input.userId }).execute();
     return { status: "requested" } as const;
+  });
+}
+
+export type ChangeResult = { status: "cancelled" | "retried" | "forbidden" | "not_found" | "not_allowed" | "cap_reached" | "duplicate" };
+
+// Only a request that has not started can be cancelled (a request being written cannot be taken back). The status
+// check is part of the UPDATE, so a request the runner claims at the same moment is simply not cancelled.
+export async function cancelArticleRequest(
+  db: Kysely<Database>,
+  input: { tenantId: string; role: OrgRole; requestId: string }
+): Promise<ChangeResult> {
+  if (!canRequestArticle(input.role)) return { status: "forbidden" };
+  return withTenant(db, input.tenantId, async (trx) => {
+    const res = await trx
+      .updateTable("article_requests")
+      .set({ status: "cancelled", finished_at: new Date() })
+      .where("id", "=", input.requestId)
+      .where("tenant_id", "=", input.tenantId)
+      .where("status", "=", "requested")
+      .executeTakeFirst();
+    if (Number(res.numUpdatedRows) > 0) return { status: "cancelled" } as const;
+    const exists = await trx.selectFrom("article_requests").select("id").where("id", "=", input.requestId).where("tenant_id", "=", input.tenantId).executeTakeFirst();
+    return { status: exists ? "not_allowed" : "not_found" } as const;
+  });
+}
+
+// A failed request did not use an article, so trying again takes a fresh slot: same cap check, same lock. Its date
+// resets to now so a failure from last month cannot be used to get around this month's cap.
+export async function retryArticleRequest(
+  db: Kysely<Database>,
+  input: { tenantId: string; role: OrgRole; requestId: string; now?: Date }
+): Promise<ChangeResult> {
+  if (!canRequestArticle(input.role)) return { status: "forbidden" };
+  const now = input.now ?? new Date();
+  return withTenant(db, input.tenantId, async (trx) => {
+    await trx.selectFrom("tenants").select("id").where("id", "=", input.tenantId).forUpdate().executeTakeFirstOrThrow();
+    const row = await trx.selectFrom("article_requests").select(["topic", "status"]).where("id", "=", input.requestId).where("tenant_id", "=", input.tenantId).executeTakeFirst();
+    if (!row) return { status: "not_found" } as const;
+    if (row.status !== "failed") return { status: "not_allowed" } as const;
+    const open = await trx.selectFrom("article_requests").select("topic").where("tenant_id", "=", input.tenantId).where("status", "in", ["requested", "generating"]).execute();
+    if (open.some((r) => r.topic.toLowerCase() === row.topic.toLowerCase())) return { status: "duplicate" } as const;
+    if ((await usageIn(trx, input.tenantId, now)).remaining <= 0) return { status: "cap_reached" } as const;
+    await trx
+      .updateTable("article_requests")
+      .set({ status: "requested", requested_at: now, started_at: null, finished_at: null, error: null })
+      .where("id", "=", input.requestId)
+      .execute();
+    return { status: "retried" } as const;
   });
 }
 

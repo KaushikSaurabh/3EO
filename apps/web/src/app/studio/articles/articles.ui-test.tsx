@@ -5,7 +5,7 @@ import ArticlesPage from "./page";
 const mocks = vi.hoisted(() => ({ tenant: vi.fn(), usage: vi.fn(), requests: vi.fn(), suggestions: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/tenant-data", () => ({ fetchPilotTenant: mocks.tenant }));
-vi.mock("./actions", () => ({ requestArticleAction: vi.fn() }));
+vi.mock("./actions", () => ({ requestArticleAction: vi.fn(), cancelArticleAction: vi.fn(), retryArticleAction: vi.fn() }));
 vi.mock("@/lib/article-requests", async (original) => ({
   ...(await original<object>()),
   fetchArticleUsage: mocks.usage, fetchArticleRequests: mocks.requests, fetchTopicSuggestions: mocks.suggestions,
@@ -78,6 +78,31 @@ describe("write an article page", () => {
     expect(html).toContain("Could not be written");
     expect(html).toContain("provider is down");
     expect(html).toContain("did not use one of your articles");
+  });
+
+  it("offers Cancel on a waiting request and Try again on a failed one, only to people who can request", async () => {
+    mocks.requests.mockResolvedValue([
+      request({ id: "11111111-1111-4111-8111-111111111111" }),
+      request({ id: "22222222-2222-4222-8222-222222222222", status: "failed", error: "provider is down" }),
+      request({ id: "33333333-3333-4333-8333-333333333333", status: "done", artifactId: "44444444-4444-4444-8444-444444444444" }),
+      request({ id: "55555555-5555-4555-8555-555555555555", status: "cancelled" }),
+    ]);
+    const html = await render("editor");
+    expect(html.match(/>Cancel<\/button>/g)).toHaveLength(1);
+    expect(html.match(/>Try again<\/button>/g)).toHaveLength(1);
+    expect(html).toContain('name="requestId" value="11111111-1111-4111-8111-111111111111"');
+    expect(html).toContain('name="requestId" value="22222222-2222-4222-8222-222222222222"');
+    expect(html).toContain("Cancelled");
+    const viewer = await render("viewer");
+    expect(viewer).not.toContain(">Cancel</button>");
+    expect(viewer).not.toContain(">Try again</button>");
+  });
+
+  it("shows fixed messages for the cancel and retry outcomes", async () => {
+    expect(await render("editor", { notice: "cancelled" })).toContain("no longer counts against this month");
+    expect(await render("editor", { notice: "retried" })).toContain("Requested again");
+    expect(await render("editor", { notice: "not_allowed" })).toContain("already started or finished");
+    expect(await render("editor", { notice: "not_found" })).toContain("could not be found");
   });
 
   it("shows a fixed message for a known notice code, and never reflects anything else from the URL", async () => {

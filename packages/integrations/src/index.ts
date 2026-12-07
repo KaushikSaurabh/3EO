@@ -12,3 +12,4 @@ export * from "./cdp-capture.js";
 export * from "./ai-capture.js";
 export * from "./cdp/types.js";
 export * from "./website-excerpt.js";
+export * from "./content-structure-lint.js";

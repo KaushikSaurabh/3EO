@@ -118,6 +118,46 @@ describe("article-writer against real Postgres", () => {
     expect((await states(otherId))[0]!.status).toBe("requested");
   });
 
+  const words = (n: number) => Array.from({ length: n }, (_, i) => `word${i}`).join(" ");
+  const GOOD = `# A Clear Title\n\n## Why does this matter?\n\n${words(70)}\n\n${words(70)}\n\n## Frequently Asked Questions\n\n### Q: What is it?\n\n${words(35)}\n\n## Conclusion\n\n${words(60)}`;
+  const BAD = `# A Clear Title\n\n## Not a question heading\n\nToo short.`;
+
+  it("repairs a draft that breaks the structure rules, once, feeding back the exact violations", async () => {
+    await clear();
+    await request(tenantId, "A topic whose first draft is badly structured");
+    const calls: string[] = [];
+    const client = llm(async (prompt) => { calls.push(prompt); return draft({ content: calls.length === 1 ? BAD : GOOD }); });
+    await run(client);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toContain("broke these structure rules");
+    expect(calls[1]).toContain("does not end in a question mark");
+    expect(calls[1]).toContain(BAD); // the first draft is included for the rewrite
+    const [a] = await withTenant(t.db, tenantId, (trx) => trx.selectFrom("artifacts").select(["content", "lint_output", "status"]).where("kind", "=", "blog_post_draft").orderBy("generated_at", "desc").limit(1).execute());
+    expect(a!.content).toBe(GOOD);
+    expect(a!.status).toBe("pending_review");
+    expect(a!.lint_output).not.toContain("Structure notes");
+  });
+
+  it("when the repair does not help, keeps the draft for review and lists what is still wrong", async () => {
+    await clear();
+    await request(tenantId, "A topic the model cannot structure properly");
+    const client = llm(async () => draft({ content: BAD }));
+    await run(client);
+    expect(client.draftWithLintGate).toHaveBeenCalledTimes(2); // never loops beyond one repair
+    const [a] = await withTenant(t.db, tenantId, (trx) => trx.selectFrom("artifacts").select(["lint_output", "status"]).where("kind", "=", "blog_post_draft").orderBy("generated_at", "desc").limit(1).execute());
+    expect(a!.status).toBe("pending_review");
+    expect(a!.lint_output).toContain("Structure notes for the reviewer");
+    expect(a!.lint_output).toContain("does not end in a question mark");
+  });
+
+  it("does not call the model a second time for a draft that already meets the structure", async () => {
+    await clear();
+    await request(tenantId, "A topic with a well structured draft");
+    const client = llm(async () => draft({ content: GOOD }));
+    await run(client);
+    expect(client.draftWithLintGate).toHaveBeenCalledTimes(1);
+  });
+
   it("fails clearly when no model client is configured", async () => {
     await expect(withTenant(t.db, tenantId, (trx) => step.run({ tenantId, db: trx, logger, usage: { record: vi.fn() }, clients: {} } as unknown as StepContext, { runId }))).rejects.toThrow(/llm client is not configured/);
   });

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { startTestDb, type TestDb } from "../../../../packages/db/src/test-db.js";
 import { withTenant } from "../../../../packages/db/src/client.js";
-import { fetchArticleRequests, fetchArticleUsage, fetchTopicSuggestions, requestArticle } from "./article-requests";
+import { cancelArticleRequest, fetchArticleRequests, fetchArticleUsage, fetchTopicSuggestions, requestArticle, retryArticleRequest } from "./article-requests";
 
 // Real Postgres incl. row-level security and row locks: the monthly cap is a hard business limit.
 describe("article requests against real Postgres", () => {
@@ -93,6 +93,89 @@ describe("article requests against real Postgres", () => {
     expect((await ask("Topic for the other brand", "editor", { tenant: otherId })).status).toBe("requested");
     expect(await fetchArticleRequests(t.db, otherId)).toHaveLength(1);
     expect((await fetchArticleUsage(t.db, otherId, NOW)).used).toBe(1);
+  });
+
+  describe("cancel and retry", () => {
+    const first = async () => (await fetchArticleRequests(t.db, tenantId))[0]!;
+    const cancel = (id: string, role: "owner" | "admin" | "editor" | "viewer" = "editor", tenant = tenantId) => cancelArticleRequest(t.db, { tenantId: tenant, role, requestId: id });
+    const retry = (id: string, role: "owner" | "admin" | "editor" | "viewer" = "editor", now = NOW) => retryArticleRequest(t.db, { tenantId, role, requestId: id, now });
+    const setStatus = (id: string, status: string) => withTenant(t.db, tenantId, (trx) => trx.updateTable("article_requests").set({ status } as never).where("id", "=", id).execute());
+
+    it("cancels a waiting request and gives its slot back", async () => {
+      await clear(); await setCap(tenantId, 1);
+      await ask("A request that will be cancelled");
+      const r = await first();
+      expect(await ask("Blocked while the slot is taken")).toEqual({ status: "cap_reached" });
+      expect(await cancel(r.id)).toEqual({ status: "cancelled" });
+      expect((await fetchArticleUsage(t.db, tenantId, NOW)).used).toBe(0);
+      expect((await ask("Fits now that the slot is free")).status).toBe("requested");
+      await setCap(tenantId, 4);
+    });
+
+    it("cannot cancel a request that has started, finished or failed, and a viewer cannot cancel", async () => {
+      await clear();
+      await ask("A request in several states");
+      const r = await first();
+      expect(await cancel(r.id, "viewer")).toEqual({ status: "forbidden" });
+      for (const s of ["generating", "done", "failed", "cancelled"]) { await setStatus(r.id, s); expect(await cancel(r.id)).toEqual({ status: "not_allowed" }); }
+      expect(await cancel("00000000-0000-4000-8000-000000000000")).toEqual({ status: "not_found" });
+    });
+
+    it("cannot touch another brand's request (cancel or retry)", async () => {
+      await clear();
+      await ask("Belongs to the other brand", "editor", { tenant: otherId });
+      const theirs = (await fetchArticleRequests(t.db, otherId))[0]!;
+      expect(await cancel(theirs.id, "owner", tenantId)).toEqual({ status: "not_found" });
+      await withTenant(t.db, otherId, (trx) => trx.updateTable("article_requests").set({ status: "failed" }).execute());
+      expect(await retry(theirs.id)).toEqual({ status: "not_found" });
+      expect((await fetchArticleRequests(t.db, otherId))[0]!.status).toBe("failed");
+    });
+
+    it("retries only a failed request, takes a fresh slot, and clears the old error", async () => {
+      await clear(); await setCap(tenantId, 1);
+      await ask("A request that failed once");
+      const r = await first();
+      expect(await retry(r.id)).toEqual({ status: "not_allowed" }); // still waiting
+      await withTenant(t.db, tenantId, (trx) => trx.updateTable("article_requests").set({ status: "failed", error: "provider is down", finished_at: new Date() }).execute());
+      expect((await fetchArticleUsage(t.db, tenantId, NOW)).used).toBe(0); // failure used nothing
+      expect(await retry(r.id, "viewer")).toEqual({ status: "forbidden" });
+      expect(await retry(r.id)).toEqual({ status: "retried" });
+      const after = await first();
+      expect(after).toMatchObject({ status: "requested", error: null });
+      expect((await fetchArticleUsage(t.db, tenantId, NOW)).used).toBe(1);
+      await setCap(tenantId, 4);
+    });
+
+    it("refuses a retry when the allowance is used up, or the same topic is already waiting", async () => {
+      await clear(); await setCap(tenantId, 1);
+      await ask("Failed then the slot is taken");
+      const r = await first();
+      await setStatus(r.id, "failed");
+      await ask("Something else took the only slot");
+      expect(await retry(r.id)).toEqual({ status: "cap_reached" });
+      await setCap(tenantId, 4);
+      await ask("Failed then the slot is taken"); // the same topic is waiting again
+      expect(await retry(r.id)).toEqual({ status: "duplicate" });
+    });
+
+    it("a retry counts in the month it is made, not the month it first failed", async () => {
+      await clear(); await setCap(tenantId, 1);
+      await insert("failed", new Date("2026-11-20T10:00:00Z"), "Failed last month and retried now");
+      const r = await first();
+      expect(await retry(r.id)).toEqual({ status: "retried" });
+      expect((await fetchArticleUsage(t.db, tenantId, NOW)).used).toBe(1); // counted this month
+      await setCap(tenantId, 4);
+    });
+
+    it("two retries of the last slot at once: exactly one wins", async () => {
+      await clear(); await setCap(tenantId, 1);
+      await insert("failed", NOW, "First failed topic here"); await insert("failed", NOW, "Second failed topic here");
+      const ids = (await fetchArticleRequests(t.db, tenantId)).map((x) => x.id);
+      const results = await Promise.all(ids.map((id) => retry(id)));
+      expect(results.filter((x) => x.status === "retried")).toHaveLength(1);
+      expect(results.filter((x) => x.status === "cap_reached")).toHaveLength(1);
+      await setCap(tenantId, 4);
+    });
   });
 
   it("suggests topics from the research, the tracked prompts and the keywords, mixed, skipping ones already requested", async () => {
