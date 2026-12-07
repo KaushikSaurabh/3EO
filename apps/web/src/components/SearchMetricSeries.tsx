@@ -6,12 +6,12 @@ import { MetricTrend, type MetricDefinition } from "@/components/AnalyticsPage";
 
 function RecordedValue({ value }: { value: unknown }) {
   if (value === undefined) return <span className="finding-muted">Not recorded</span>;
-  if (value === null) return <span className="finding-muted">Null (recorded)</span>;
+  if (value === null) return <span className="finding-muted">No value recorded</span>;
   return <>{typeof value === "number" ? formatMetric(value, "number") : typeof value === "object" ? JSON.stringify(value) : String(value)}</>;
 }
 
 function CpcValue({ dimensions }: { dimensions: Record<string, unknown> }) {
-  if (dimensions.cpc === null) return <span className="finding-muted">No CPC data (recorded null)</span>;
+  if (dimensions.cpc === null) return <span className="finding-muted">No CPC data available</span>;
   return <RecordedValue value={dimensions.cpc} />;
 }
 

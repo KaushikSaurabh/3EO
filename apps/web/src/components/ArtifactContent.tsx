@@ -12,7 +12,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function PayloadValue({ value }: { value: unknown }) {
-  if (value === null) return <span className="finding-muted">Null (recorded)</span>;
+  if (value === null) return <span className="finding-muted">No value recorded</span>;
   if (value === undefined) return <span className="finding-muted">Not recorded</span>;
   if (typeof value === "boolean") return <span>{value ? "Yes" : "No"}</span>;
   if (Array.isArray(value)) {

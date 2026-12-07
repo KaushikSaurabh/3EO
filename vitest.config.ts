@@ -34,12 +34,17 @@ export default defineConfig({
           ],
           exclude: ["**/node_modules/**", "**/dist/**"],
           fileParallelism: false,
+          // Stopping an embedded Postgres can take longer than the 10s default when the machine is busy
+          // (seen 2026-12-07: a clean suite failed on deliverables' afterAll alone).
+          hookTimeout: 120_000,
         },
       },
       {
         extends: true,
         test: {
           name: "unit",
+          // The ai_tell_lint.py self-check starts Python, which took 6.4s under load against the 5s default.
+          testTimeout: 30_000,
           exclude: [
             "**/node_modules/**",
             "**/dist/**",

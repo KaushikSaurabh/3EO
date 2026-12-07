@@ -67,7 +67,7 @@ describe("Search intelligence workspace", () => {
     expect(output.match(/<circle /g)).toHaveLength(8);
     expect(output).toContain("2 findings");
     expect(output.match(/href="\/findings\//g)).toHaveLength(2);
-    expect(output).toContain("No CPC data (recorded null)");
+    expect(output).toContain("No CPC data available");
     expect(output).toContain("LOW");
     expect(output).toContain("HIGH");
     expect(output).toContain("1.25");

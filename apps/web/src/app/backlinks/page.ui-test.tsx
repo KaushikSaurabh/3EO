@@ -110,7 +110,7 @@ describe("Backlinks workspace", () => {
     mocks.dimensions.mockResolvedValue([{ dimensions_hash: "none", dimensions: { rank: null, referringDomains: 0 } }]);
     mocks.series.mockResolvedValue([{ period_date: "2026-10-02", value: "0", dimensions: { rank: null, referringDomains: 0 } }]);
     const output = await html(await BacklinksPage());
-    expect(output).toMatch(/<dt[^>]*>Rank<\/dt><dd><span class="finding-muted">Null \(recorded\)<\/span>/);
+    expect(output).toMatch(/<dt[^>]*>Rank<\/dt><dd><span class="finding-muted">No value recorded<\/span>/);
     expect(output).toMatch(/<dt[^>]*>Referring Domains<\/dt><dd>0/);
     // backlinksSpamScore absent from this point's dimensions entirely -
     // must read as genuinely missing, not silently rendered as 0/empty.

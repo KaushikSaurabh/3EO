@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { db } from "@/lib/db";
 import { fetchPilotTenant } from "@/lib/tenant-data";
 import { SEARCH_MODULES, type SearchModuleId } from "@/lib/search-navigation";
@@ -20,6 +21,6 @@ export async function SearchWorkspacePage({ module: moduleId, searchParams }: {
   return <div className="analytics-page search-workspace">
     {findings}
     <p className="analytics-scope">Metrics are independent of the findings filters. Up to 90 latest stored observations per metric and dimension. Dates use UTC. Missing days are not treated as zero; lines connect consecutive days only.</p>
-    {metrics}
+    {metrics.map((series, index) => <Fragment key={module.metrics[index]!.key}>{series}</Fragment>)}
   </div>;
 }

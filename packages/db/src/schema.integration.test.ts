@@ -27,6 +27,7 @@ describe("Database schema & migrations against a real Postgres", () => {
     expect(names).toEqual(
       [
         "_migrations",
+        "article_requests",
         "artifacts",
         "findings",
         "job_run_steps",
