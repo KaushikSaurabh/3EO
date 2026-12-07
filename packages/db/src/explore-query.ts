@@ -49,13 +49,15 @@ export async function exploreQuery(
     let metricsQuery = trx
       .selectFrom("metrics")
       .select([
-        sql<string>`date_trunc(${sql.lit(groupBy)}, period_date)`.as("period"),
+        // ::date so the driver yields the plain "YYYY-MM-DD" string (see client.ts DATE parser), not a
+        // timestamp it would turn into a local-timezone Date that shifts every bucket by a day off UTC.
+        sql<string>`date_trunc(${sql.lit(groupBy)}, period_date)::date`.as("period"),
         "metric_key",
         "dimensions",
         sql<number>`sum(value)`.as("value")
       ])
       .groupBy([
-        sql`date_trunc(${sql.lit(groupBy)}, period_date)`,
+        sql`date_trunc(${sql.lit(groupBy)}, period_date)::date`,
         "metric_key",
         "dimensions"
       ])

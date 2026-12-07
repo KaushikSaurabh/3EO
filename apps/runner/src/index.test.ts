@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { pathToFileURL } from "node:url";
 
-describe("index entrypoint", () => {
+// Importing the entrypoint loads every task module and its dependencies: ~9s cold on this machine,
+// over vitest's 5s default. A slow import is not a failure; a hang would still hit this ceiling.
+describe("index entrypoint", { timeout: 60_000 }, () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.resetModules();
