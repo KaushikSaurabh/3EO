@@ -14,7 +14,15 @@ export function siteUrl(): string {
 // Where to send the browser after sign-in. Relative paths only: an absolute or
 // protocol-relative target would turn the callback into an open redirect.
 export function safeNext(value: string | null | undefined): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return "/";
-  if (value.startsWith("/login") || value.startsWith("/auth")) return "/";
-  return value;
+  // Control characters and backslashes are rejected up front: the URL parser silently strips
+  // tab/CR/LF, so "/\t/evil.com" passes a naive prefix check yet resolves to "//evil.com".
+  if (!value || /[\u0000-\u001f\u007f\\]/.test(value) || !value.startsWith("/") || value.startsWith("//")) return "/";
+  // Then trust only what the parser itself says: it must stay on the same origin.
+  const BASE = "http://same-origin.invalid";
+  let url: URL;
+  try { url = new URL(value, BASE); } catch { return "/"; }
+  if (url.origin !== BASE) return "/";
+  const path = url.pathname + url.search;
+  if (path.startsWith("/login") || path.startsWith("/auth")) return "/";
+  return path;
 }

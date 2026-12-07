@@ -18,7 +18,11 @@ export async function GET(request: NextRequest) {
   if (error) return to("/login?error=link_invalid");
 
   const claims = await getClaims();
-  const user = claims ? await linkAuthUser(db, claims) : null;
+  // Ask the auth server (not the token) whether this email was actually confirmed, and that it is
+  // the same address the verified token carries.
+  const { data: authUser } = await supabase.auth.getUser();
+  const emailConfirmed = !!authUser.user?.email_confirmed_at && authUser.user.email?.toLowerCase() === claims?.email.toLowerCase() && authUser.user.id === claims?.sub;
+  const user = claims ? await linkAuthUser(db, { ...claims, emailConfirmed }) : null;
   if (!user) {
     await supabase.auth.signOut();
     return to("/login?error=not_registered");

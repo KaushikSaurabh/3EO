@@ -28,16 +28,31 @@ export async function userExistsByEmail(db: Kysely<Database>, email: string): Pr
 
 // First sign-in: bind the Supabase identity (sub) to the registered user. Refuses to rebind a user
 // already bound to a DIFFERENT identity, so a second account claiming the same email cannot take over.
-export async function linkAuthUser(db: Kysely<Database>, claims: { sub: string; email: string }): Promise<AppUser | null> {
+export async function linkAuthUser(db: Kysely<Database>, claims: { sub: string; email: string; emailConfirmed: boolean }): Promise<AppUser | null> {
+  // Binding an identity to a registered user is only safe if the identity PROVED it controls
+  // that email. `emailConfirmed` must come from the auth server (getUser().email_confirmed_at),
+  // never from token claims the client can influence.
+  if (!claims.emailConfirmed) return null;
   const user = await db
     .selectFrom("users")
     .select(["id", "email", "name", "auth_provider", "external_id"])
     .where((eb) => eb(eb.fn("lower", ["email"]), "=", normalize(claims.email)))
     .executeTakeFirst();
   if (!user) return null;
-  if (user.external_id && (user.external_id !== claims.sub || user.auth_provider !== PROVIDER)) return null;
-  if (!user.external_id) {
-    await db.updateTable("users").set({ auth_provider: PROVIDER, external_id: claims.sub }).where("id", "=", user.id).execute();
+  const alreadyMine = (u: { auth_provider: string | null; external_id: string | null }) => u.external_id === claims.sub && u.auth_provider === PROVIDER;
+  if (user.external_id) return alreadyMine(user) ? { id: user.id, email: user.email, name: user.name } : null;
+
+  // Atomic: bind only while still unbound, so two first sign-ins racing cannot both win.
+  const bound = await db
+    .updateTable("users")
+    .set({ auth_provider: PROVIDER, external_id: claims.sub })
+    .where("id", "=", user.id)
+    .where("external_id", "is", null)
+    .returning("id")
+    .executeTakeFirst();
+  if (!bound) {
+    const now = await db.selectFrom("users").select(["auth_provider", "external_id"]).where("id", "=", user.id).executeTakeFirst();
+    if (!now || !alreadyMine(now)) return null;
   }
   return { id: user.id, email: user.email, name: user.name };
 }

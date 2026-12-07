@@ -11,17 +11,11 @@ export interface OverviewData {
   pillarScores: Record<"health_score_seo" | "health_score_aeo" | "health_score_geo", { value: string; period_date: string } | null>;
 }
 
-// Phase 1, single-tenant scope (no org/brand switcher yet - that's Phase 2,
-// see UI_PRODUCTIZATION_PLAN.md section 3). Takes the first tenant exactly
-// like apps/status's own fallback does at pilot scale (one real tenant);
-// revisit once a real brand switcher exists.
-export async function fetchOverviewData(db: Kysely<Database>): Promise<OverviewData> {
-  const tenants = await db.selectFrom("tenants").select(["id", "name"]).orderBy("created_at", "asc").limit(1).execute();
-  const tenant = tenants[0] ?? null;
-
-  if (!tenant) {
-    return { tenant: null, latestRun: null, openFindingsBySeverity: [], healthScore: null, pillarScores: { health_score_seo: null, health_score_aeo: null, health_score_geo: null } };
-  }
+// The caller passes the brand it already authorized via fetchPilotTenant. This function must
+// NEVER choose a tenant itself: doing so once bypassed the access check (it picked the oldest
+// brand regardless of who was signed in). auth-guard.test.ts fails if a data function does that again.
+export async function fetchOverviewData(db: Kysely<Database>, brand: { id: string; name: string }): Promise<OverviewData> {
+  const tenant = { id: brand.id, name: brand.name };
 
   return withTenant(db, tenant.id, async (trx) => {
     const latestRun = await trx

@@ -63,16 +63,34 @@ describe("auth-data against real Postgres", () => {
   });
 
   it("binds a Supabase identity once, idempotently, and refuses a second identity for the same email", async () => {
-    const first = await linkAuthUser(t.db, { sub: "sub-owner", email: "OWNER@a.test" });
+    const first = await linkAuthUser(t.db, { sub: "sub-owner", email: "OWNER@a.test", emailConfirmed: true });
     expect(first?.id).toBe(id.owner);
-    expect((await linkAuthUser(t.db, { sub: "sub-owner", email: "owner@a.test" }))?.id).toBe(id.owner);
-    expect(await linkAuthUser(t.db, { sub: "sub-attacker", email: "owner@a.test" })).toBeNull();
+    expect((await linkAuthUser(t.db, { sub: "sub-owner", email: "owner@a.test", emailConfirmed: true }))?.id).toBe(id.owner);
+    expect(await linkAuthUser(t.db, { sub: "sub-attacker", email: "owner@a.test", emailConfirmed: true })).toBeNull();
     expect((await findUserByAuthId(t.db, "sub-owner"))?.id).toBe(id.owner);
     expect(await findUserByAuthId(t.db, "sub-attacker")).toBeNull();
   });
 
   it("does not sign in an unregistered email", async () => {
-    expect(await linkAuthUser(t.db, { sub: "sub-x", email: "stranger@a.test" })).toBeNull();
+    expect(await linkAuthUser(t.db, { sub: "sub-x", email: "stranger@a.test", emailConfirmed: true })).toBeNull();
     expect(await findUserByAuthId(t.db, "sub-x")).toBeNull();
+  });
+
+  it("refuses to bind an identity whose email was never confirmed, and leaves the user unbound", async () => {
+    expect(await linkAuthUser(t.db, { sub: "sub-unconfirmed", email: "admin@a.test", emailConfirmed: false })).toBeNull();
+    expect(await findUserByAuthId(t.db, "sub-unconfirmed")).toBeNull();
+    // still free to be claimed by the genuine, confirmed identity afterwards
+    expect((await linkAuthUser(t.db, { sub: "sub-admin", email: "admin@a.test", emailConfirmed: true }))?.id).toBe(id.admin);
+  });
+
+  it("when two different identities race to bind the same unbound user, exactly one wins", async () => {
+    const results = await Promise.all([
+      linkAuthUser(t.db, { sub: "race-1", email: "editor@a.test", emailConfirmed: true }),
+      linkAuthUser(t.db, { sub: "race-2", email: "editor@a.test", emailConfirmed: true }),
+    ]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    const winner = results[0] ? "race-1" : "race-2";
+    expect((await findUserByAuthId(t.db, winner))?.id).toBe(id.editor);
+    expect(await findUserByAuthId(t.db, winner === "race-1" ? "race-2" : "race-1")).toBeNull();
   });
 });

@@ -19,7 +19,8 @@ function reachesChokePoint(file: string, seen = new Set<string>(), depth = 0): b
   if (seen.has(file) || depth > 3) return false;
   seen.add(file);
   const text = readFileSync(file, "utf8");
-  if (/fetchPilotTenant|fetchFindingPageData/.test(text) && file !== join(SRC, "lib", "tenant-data.ts")) return true;
+  // A real CALL, not an import or a comment that merely mentions the name.
+  if (/\b(fetchPilotTenant|fetchFindingPageData)\(/.test(text) && file !== join(SRC, "lib", "tenant-data.ts")) return true;
   return Array.from(text.matchAll(/from "@\/([^"]+)"/g)).some((m) => {
     const base = join(SRC, m[1]!);
     const target = [".tsx", ".ts"].map((ext) => base + ext).find((p) => { try { return statSync(p).isFile(); } catch { return false; } });
@@ -38,6 +39,21 @@ describe("every data page goes through the authorization choke point", () => {
   }
 });
 
+// The Overview once chose "the oldest tenant" inside its own data function and so bypassed the
+// access check entirely, while the page still looked guarded. A data function must receive the
+// brand its caller authorized; only these two files may pick one.
+describe("no data function chooses a tenant on its own", () => {
+  const ALLOWED = [join(SRC, "lib", "tenant-data.ts"), join(SRC, "lib", "auth-data.ts")];
+  const sources = walk(SRC).filter((f) => /\.(ts|tsx)$/.test(f) && !/\.(test|ui-test|integration\.test)\./.test(f) && !ALLOWED.includes(f));
+
+  for (const file of sources) {
+    it(relative(SRC, file), () => {
+      const text = readFileSync(file, "utf8");
+      expect(/selectFrom\("tenants"\)[\s\S]*?\.limit\(1\)/.test(text), "selects an arbitrary tenant with limit(1)").toBe(false);
+    });
+  }
+});
+
 describe("safeNext only allows same-site relative paths", () => {
   it.each([
     ["/reports", "/reports"],
@@ -50,5 +66,12 @@ describe("safeNext only allows same-site relative paths", () => {
     ["javascript:alert(1)", "/"],
     ["/login", "/"],
     ["/auth/callback", "/"],
+    // parser differentials: the URL parser strips tab/CR/LF, turning these into "//evil.test"
+    ["/\t/evil.test", "/"],
+    ["/\n/evil.test", "/"],
+    ["/\r/evil.test", "/"],
+    ["/\u0000/evil.test", "/"],
+    ["/%2F/evil.test", "/%2F/evil.test"],
+    ["/a/../../evil.test", "/evil.test"],
   ])("%s -> %s", (input, expected) => expect(safeNext(input)).toBe(expected));
 });

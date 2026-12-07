@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { fetchOverviewData } from "@/lib/overview-data";
+import { fetchPilotTenant } from "@/lib/tenant-data";
 import { fetchMetricSeries } from "@/lib/metrics-data";
 import { SeverityLabel } from "@/components/SeverityLabel";
 import { MetricTrend } from "@/components/AnalyticsPage";
@@ -17,16 +18,17 @@ const PILLARS = [
 ];
 
 export default async function OverviewPage() {
-  const data = await fetchOverviewData(db);
-
-  if (!data.tenant) {
+  const brand = await fetchPilotTenant(db);
+  if (!brand) {
     return (
       <div>
-        <h1>No tenant found</h1>
-        <p className="finding-muted">The tenants table is empty - nothing to show yet.</p>
+        <h1>No brand available</h1>
+        <p className="finding-muted">Your account has not been given access to a brand yet.</p>
       </div>
     );
   }
+  const data = await fetchOverviewData(db, brand);
+  if (!data.tenant) return null; // unreachable: fetchOverviewData always echoes the authorized brand
 
   // The history column reuses the exact trend used everywhere else
   // (composite-health). The three pillar rows get a real sparkline each
