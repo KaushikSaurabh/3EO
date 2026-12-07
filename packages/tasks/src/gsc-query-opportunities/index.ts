@@ -1,5 +1,6 @@
 import { sql } from "kysely";
 import type { GscQueryRow, StepContext, TaskModule } from "../types.js";
+import { usableQuestion } from "../untrusted-text.js";
 
 // What do people search to find this site, and where is there room to win more? This is the "learning" behind the
 // article suggestions in Studio: searches where the site already appears but sits just off the first page.
@@ -37,7 +38,8 @@ export function selectOpportunities(rows: GscQueryRow[], brandTerms: string[]): 
   const seen = new Set<string>();
   return rows
     .map((r) => ({ ...r, query: r.query.trim().replace(/\s+/g, " ") }))
-    .filter((r) => r.query.length >= 4)
+    // public input: plain, short, single-line text only (no links, markup or instruction-like phrasing)
+    .filter((r) => usableQuestion(r.query) !== null)
     .filter((r) => r.impressions >= MIN_IMPRESSIONS && r.position > MIN_POSITION && r.position <= MAX_POSITION)
     .filter((r) => !terms.some((t) => r.query.toLowerCase().includes(t)))
     .filter((r) => { const k = r.query.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; })

@@ -66,7 +66,7 @@ describe("write an article page", () => {
     mocks.suggestions.mockResolvedValue([{ topic: "UGC NET exam changes", source: "keyword", label: "From your target keywords" }]);
     const none = await render("editor");
     expect(none).not.toContain("Led by searches");
-    expect(none).toContain("appear once the weekly search review has run");
+    expect(none).toContain("once the site is shown often enough in Google results");
     expect(without).toBeTruthy();
   });
 
