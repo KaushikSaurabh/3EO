@@ -365,10 +365,14 @@ export function createDefaultRegistry(): TaskRegistry {
           );
         }
         const baseUrl = await requireBaseUrl(trx, tenantId, "sitemap-review");
+        // Optional override: sites whose sitemap isn't /sitemap.xml (e.g. Astro's
+        // /sitemap-index.xml) declare it in robots.txt; the task defaults to /sitemap.xml.
+        const sitemap = await getProperty(trx, tenantId, "site", "sitemap_url");
 
         return {
           siteUrl: prop.property_id,
           baseUrl,
+          sitemapUrl: sitemap?.property_id,
           runId,
         };
       },
