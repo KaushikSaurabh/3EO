@@ -1,5 +1,5 @@
 import type { ArtifactDetail } from "@/lib/artifacts-data";
-import { artifactPayload } from "@/lib/artifact-presentation";
+import { artifactPayload, emphasiseCheckMarkers } from "@/lib/artifact-presentation";
 import { fieldLabel, webUrl } from "@/lib/finding-presentation";
 import { parseAuditReport, parseBacklinkList, parseMonthlyReport } from "@/lib/report-view";
 import { MarkdownContent } from "@/components/MarkdownContent";
@@ -56,7 +56,7 @@ export function ArtifactContent({ artifact }: { artifact: Pick<ArtifactDetail, "
     const code = artifact.kind !== undefined && CODE_KINDS.has(artifact.kind);
     return <section className="studio-content" aria-labelledby="studio-content-heading">
       <h2 id="studio-content-heading">Drafted content</h2>
-      {code ? <pre className="studio-recorded-text">{payload.text}</pre> : <MarkdownContent text={payload.text} />}
+      {code ? <pre className="studio-recorded-text">{payload.text}</pre> : <MarkdownContent text={emphasiseCheckMarkers(payload.text)} />}
       {code ? null : <details className="studio-nested"><summary>View the original text</summary><div className="studio-draft">{payload.text}</div></details>}
     </section>;
   }

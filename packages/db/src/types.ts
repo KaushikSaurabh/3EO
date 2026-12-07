@@ -19,6 +19,8 @@ export interface Database {
     tier_c_monthly_budget_usd: Generated<string>; // NUMERIC comes back as string
     // migrations/0025: how many articles this brand may request per calendar month (UTC).
     monthly_article_cap: Generated<number>;
+    // migrations/0026: offboarding. NULL = active; once this moment passes, scheduled tasks stop (data is kept).
+    suspend_at: Date | null;
   };
   organizations: {
     id: Generated<string>;

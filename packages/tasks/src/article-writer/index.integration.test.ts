@@ -34,6 +34,8 @@ describe("article-writer against real Postgres", () => {
     await withTenant(t.db, tenantId, (trx) => trx.insertInto("tenant_properties").values([
       { tenant_id: tenantId, provider: "brand", property_type: "name", property_id: "Writer Brand, Inc.\nWB", verified_at: null },
       { tenant_id: tenantId, provider: "site", property_type: "base_url", property_id: "https://www.writer.test", verified_at: null },
+      { tenant_id: tenantId, provider: "ai", property_type: "tracked_prompts", property_id: "Why are visa rejections rising in 2026, really?\nIs a GIFT City degree worth it?", verified_at: null },
+      { tenant_id: tenantId, provider: "seo", property_type: "target_keywords", property_id: "UGC NET exam changes\nNIRF ranking methodology", verified_at: null },
     ]).execute());
   }, 180_000);
   afterAll(async () => { await t.teardown(); });
@@ -70,6 +72,10 @@ describe("article-writer against real Postgres", () => {
     expect(prompt).toContain("Writer Brand, Inc. (writer.test)"); // first brand name, comma intact; www stripped
     expect(prompt).toContain("House style (hard rules");
     expect(prompt).toContain("[CHECK]");
+    // the brand's real questions and keywords reach the model; a prompt containing a comma stays whole
+    expect(prompt).toContain("* Why are visa rejections rising in 2026, really?");
+    expect(prompt).toContain("* Is a GIFT City degree worth it?");
+    expect(prompt).toContain("UGC NET exam changes; NIRF ranking methodology");
   });
 
   it("surfaces a draft that failed the lint gate as lint_failed instead of shipping it", async () => {
@@ -158,6 +164,15 @@ describe("article-writer against real Postgres", () => {
     expect(client.draftWithLintGate).toHaveBeenCalledTimes(1);
   });
 
+  it("always writes the first request, but starts no new one once the time budget is used, leaving the rest queued", async () => {
+    await clear();
+    for (let i = 1; i <= 3; i++) await request(tenantId, `Budget topic number ${i} for the writer`, { requested_at: new Date(Date.UTC(2026, 11, 3, 0, i)) });
+    const client = llm(async () => draft({ content: GOOD }));
+    const result = await withTenant(t.db, tenantId, (trx) => step.run({ tenantId, db: trx, logger, usage: { record: vi.fn() }, clients: { llm: client } } as unknown as StepContext, { runId, timeBudgetMs: 0 }));
+    expect(result).toEqual({ processed: 1, done: 1, failed: 0 });
+    expect((await states(tenantId)).map((r) => r.status)).toEqual(["done", "requested", "requested"]);
+  });
+
   it("fails clearly when no model client is configured", async () => {
     await expect(withTenant(t.db, tenantId, (trx) => step.run({ tenantId, db: trx, logger, usage: { record: vi.fn() }, clients: {} } as unknown as StepContext, { runId }))).rejects.toThrow(/llm client is not configured/);
   });
@@ -169,6 +184,27 @@ describe("composeArticlePrompt", () => {
     expect(p).toContain('"How NIRF ranks universities"');
     expect(p).toContain("edunews.today (edunews.today)");
     for (const required of ["single H1", "every subheading as a question", "Frequently Asked Questions", "100 words or fewer", "[CHECK]", "no web access"]) expect(p).toContain(required);
+  });
+  it("limits the FAQ to the real questions it is given, and says never to invent", () => {
+    const p = composeArticlePrompt({ topic: "A topic for the article", brandName: "B", siteDomain: null, faqQuestions: ["What is NIRF?", "How is NAAC graded?"] });
+    expect(p).toContain("Use ONLY questions from this list");
+    expect(p).toContain("* What is NIRF?");
+    expect(p).toContain("Never invent a question");
+    expect(p).not.toContain("leave out the Frequently Asked Questions");
+  });
+  it("leaves the FAQ out when there are no real questions, instead of inviting invented ones", () => {
+    const p = composeArticlePrompt({ topic: "A topic for the article", brandName: "B", siteDomain: null, faqQuestions: [] });
+    expect(p).toContain("leave out the Frequently Asked Questions section");
+    expect(p).not.toContain("Use ONLY questions from this list");
+  });
+  it("asks for target keywords used naturally, a table for comparisons, and the 1,800 word floor", () => {
+    const p = composeArticlePrompt({ topic: "A topic for the article", brandName: "B", siteDomain: null, keywords: ["nirf ranking", "naac grade"] });
+    expect(p).toContain("nirf ranking; naac grade");
+    expect(p).toContain("never stuffed");
+    expect(p).toContain("Use a table when the topic compares options");
+    expect(p).toContain("1,800 words or more");
+    expect(p).not.toContain("1,200");
+    expect(composeArticlePrompt({ topic: "A topic for the article", brandName: "B", siteDomain: null })).not.toContain("Target keywords");
   });
   it("copes with no brand and no site", () => {
     expect(composeArticlePrompt({ topic: "A topic for the article", brandName: null, siteDomain: null })).toContain("for the publication on this topic");

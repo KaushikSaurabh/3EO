@@ -8,26 +8,49 @@ import { lintContentStructure } from "@3eo/integrations";
 
 export interface ArticleWriterInput {
   runId: string;
+  /** Stop starting new requests after this long (the first always runs). Default TIME_BUDGET_MS. */
+  timeBudgetMs?: number;
 }
 
 /** At most this many requests are written per run, so one run stays within the CI job's time budget. */
 export const MAX_PER_RUN = 3;
+/**
+ * The CI tick has a 30 minute limit shared with every other task, and a draft can take several model calls (the
+ * lint gate retries, plus one structure repair). No new request is started after this long; the rest stay queued.
+ */
+export const TIME_BUDGET_MS = 12 * 60_000;
 /** A request claimed ("generating") longer ago than this is assumed orphaned by a crashed run and re-queued. */
 export const STALE_CLAIM_MINUTES = 60;
 
-export function composeArticlePrompt(args: { topic: string; brandName: string | null; siteDomain: string | null }): string {
+export function composeArticlePrompt(args: {
+  topic: string; brandName: string | null; siteDomain: string | null;
+  /** The brand's target keywords: used naturally, never stuffed. */
+  keywords?: string[];
+  /** Real questions the brand tracks or the app researched. The FAQ may use only these (CONTENT_STANDARDS: never invented). */
+  faqQuestions?: string[];
+}): string {
   const publication = args.brandName ? `${args.brandName}${args.siteDomain ? ` (${args.siteDomain})` : ""}` : args.siteDomain ?? "the publication";
+  const keywords = (args.keywords ?? []).slice(0, 8);
+  const questions = (args.faqQuestions ?? []).slice(0, 15);
   return [
     `Write a complete article for ${publication} on this topic:`,
     `"${args.topic}"`,
+    ...(keywords.length ? ["", `Target keywords (use one or two where they fit naturally, never stuffed): ${keywords.join("; ")}`] : []),
     "",
     "Structure (every point is required):",
     "- One title as the single H1. Use real H2 and H3 headings, and phrase every subheading as a question a reader would ask.",
     "- Open with a short definition or direct answer, two or three sentences, before any background.",
     "- Each section has at least two paragraphs and about 120 words or more. Cut a section rather than pad it.",
     "- End the body with one conclusion paragraph of 100 words or fewer.",
-    "- Then a section titled \"Frequently Asked Questions\": one H3 per question, each starting \"Q:\", each answer 30 to 50 words.",
-    "- Total length 1,200 to 1,800 words. Do not stretch a narrow topic to reach a number.",
+    "- Use a table when the topic compares options.",
+    ...(questions.length
+      ? [
+          "- Then a section titled \"Frequently Asked Questions\": one H3 per question, each starting \"Q:\", each answer 30 to 50 words.",
+          "  Use ONLY questions from this list, and only those that fit the article. Never invent a question. Include fewer than three if fewer fit:",
+          ...questions.map((q) => `    * ${q}`),
+        ]
+      : ["- No real reader questions are available for this brand, so leave out the Frequently Asked Questions section. Never invent questions."]),
+    "- Aim for 1,800 words or more when the topic supports it. A narrow topic should be shorter, not padded.",
     "",
     "Facts (you have no web access, so be strict):",
     "- State no statistic, date, quote or named finding unless you can attribute it to a named source and year in the sentence.",
@@ -93,12 +116,32 @@ export const articleWriterTask: TaskModule = {
           const url = prop("site", "base_url");
           try { return url ? new URL(url).hostname.replace(/^www\./, "") : null; } catch { return null; }
         })();
+        const keywords = parseList(prop("seo", "target_keywords") ?? "");
+        // Real questions only: what the brand tracks in AI answers, plus the app's own niche research.
+        const research = await ctx.db
+          .selectFrom("findings").select("detail")
+          .where("tenant_id", "=", ctx.tenantId).where("task_id", "=", "ai-citation-setup-suggestion").where("resolved_at", "is", null)
+          .orderBy("last_seen_at", "desc").executeTakeFirst();
+        let nicheQuestions: string[] = [];
+        try {
+          const d = research ? (typeof research.detail === "string" ? JSON.parse(research.detail) : research.detail) as { nicheQueries?: Array<{ query?: unknown }> } : null;
+          nicheQuestions = (d?.nicheQueries ?? []).map((q) => q?.query).filter((q): q is string => typeof q === "string");
+        } catch { /* unreadable research is simply not used */ }
+        const faqQuestions = [...parseList(prop("ai", "tracked_prompts") ?? ""), ...nicheQuestions].filter((q) => q.trim().length >= 8);
         const styleContext = await buildStyleContext(ctx.db, ctx.tenantId, "blog_post_draft");
         const today = new Date().toISOString().slice(0, 10);
 
         let done = 0;
         let failed = 0;
+        let handled = 0;
+        const startedAt = Date.now();
+        const budget = _input.timeBudgetMs ?? TIME_BUDGET_MS;
         for (const request of queued) {
+          if (handled > 0 && Date.now() - startedAt >= budget) {
+            ctx.logger.info("article-writer: time budget used, leaving the rest queued for the next run", { left: queued.length - handled });
+            break;
+          }
+          handled++;
           // Claim it. The conditional update is the lock: if anything else took it, we get no row and skip.
           const claimed = await ctx.db
             .updateTable("article_requests")
@@ -110,7 +153,7 @@ export const articleWriterTask: TaskModule = {
           if (!claimed) continue;
 
           try {
-            const prompt = styleContext + composeArticlePrompt({ topic: request.topic, brandName, siteDomain });
+            const prompt = styleContext + composeArticlePrompt({ topic: request.topic, brandName, siteDomain, keywords, faqQuestions });
             // Long-form prose: the full lint applies, including sentence-length variety.
             let draft = await llm.draftWithLintGate(prompt, undefined, { profile: "prose" });
             if (!draft.content.trim()) throw new Error("The model returned no text.");
@@ -168,8 +211,8 @@ export const articleWriterTask: TaskModule = {
           }
         }
 
-        ctx.logger.info("article-writer: run complete", { processed: queued.length, done, failed });
-        return { processed: queued.length, done, failed };
+        ctx.logger.info("article-writer: run complete", { processed: handled, done, failed });
+        return { processed: handled, done, failed };
       },
     },
   ],

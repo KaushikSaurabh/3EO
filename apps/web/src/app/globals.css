@@ -484,3 +484,6 @@ h3 { font: 650 15px/1.4 inherit; margin: 0; }
 .article-custom input { flex: 1 1 320px; font: inherit; font-size: 13px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); }
 @media (max-width: 700px) { .article-topics form { flex-direction: column; align-items: stretch; } }
 .article-inline { display: inline; margin-left: 12px; }
+.studio-notes { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
+.article-inline button { font: inherit; font-size: 13px; background: transparent; color: var(--accent); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 3px 10px; cursor: pointer; }
+.article-inline button:hover, .article-inline button:focus-visible { border-color: var(--accent); }

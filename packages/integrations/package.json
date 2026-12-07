@@ -14,6 +14,6 @@
     "linkedom": "^0.16.11",
     "playwright": "^1.63.0",
     "robots-parser": "^3.0.1",
-    "vitest": "4.1.11"
+    "vitest": "4.1.12"
   }
 }

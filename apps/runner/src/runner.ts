@@ -106,6 +106,15 @@ export async function runTick(options: RunTickOptions): Promise<RunTickResult> {
         continue;
       }
 
+      // Offboarded brand: once its grace period ends, scheduled tasks stop (nothing is deleted). The schedule is
+      // left alone so reactivating the brand resumes it.
+      const suspended = await db.selectFrom("tenants").select("suspend_at").where("id", "=", schedule.tenant_id).executeTakeFirst();
+      if (suspended?.suspend_at && suspended.suspend_at <= now) {
+        logger.info(`Tenant ${schedule.tenant_id} is suspended (since ${suspended.suspend_at.toISOString()}); skipping ${schedule.task_id}`);
+        skippedCount++;
+        continue;
+      }
+
       // Paid (Tier C) tasks only run while the brand has them enabled and is under this month's budget.
       // A blocked task is recorded (skipped run + finding) and the schedule moves on, so it is not
       // retried every tick.

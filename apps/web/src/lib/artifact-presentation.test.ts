@@ -40,3 +40,28 @@ describe("Studio navigation", () => {
     expect(isArtifactId("not-a-uuid")).toBe(false);
   });
 });
+
+import { countCheckMarkers, emphasiseCheckMarkers, splitStructureNotes } from "./artifact-presentation";
+
+describe("review aids for drafts", () => {
+  it("counts and emphasises [CHECK] markers without touching the stored text", () => {
+    const text = "Visas fell 12% [CHECK]. Another claim [CHECK] here.";
+    expect(countCheckMarkers(text)).toBe(2);
+    expect(countCheckMarkers("no markers")).toBe(0);
+    expect(emphasiseCheckMarkers(text)).toBe("Visas fell 12% **[CHECK]**. Another claim **[CHECK]** here.");
+    expect(emphasiseCheckMarkers("no markers")).toBe("no markers");
+  });
+
+  it("separates the writing check from the structure notes", () => {
+    const stored = "0 high-severity tell(s).\n\nStructure notes for the reviewer (the draft does not fully meet the house structure):\n- H2 'X' does not end in a question mark.\n- Conclusion is 120 words.";
+    expect(splitStructureNotes(stored)).toEqual({
+      check: "0 high-severity tell(s).",
+      notes: ["H2 'X' does not end in a question mark.", "Conclusion is 120 words."],
+    });
+  });
+
+  it("returns the output unchanged when there are no structure notes", () => {
+    expect(splitStructureNotes("0 high-severity tell(s).")).toEqual({ check: "0 high-severity tell(s).", notes: [] });
+    expect(splitStructureNotes("")).toEqual({ check: "", notes: [] });
+  });
+});

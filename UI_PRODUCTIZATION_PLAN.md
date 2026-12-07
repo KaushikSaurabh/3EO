@@ -168,6 +168,18 @@ must be visible there too.
     live: check current pricing, then add a weekly schedule for `ai-citation-tracking`. The old status-app
     approve route is gone; approval is web only.
 
+16. **Autonomous hardening pass (2026-12-07).** Tier C budget is now enforced in the runner
+    (`apps/runner/src/spend-gate.ts`: enabled + month-to-date DataForSEO/Elmo spend under
+    `tier_c_monthly_budget_usd`; blocked = skipped run + `tier_c_spend_blocked` finding; pilot set to enabled,
+    10.00 as a placeholder). Tenant suspension (`suspend_at`, migration 0026) stops a departed brand's scheduled
+    tasks; set it by SQL, there is no admin UI yet. Article flow gained cancel/retry, a structure lint with one
+    repair pass, a 12 minute time budget (the CI tick is capped at 30), and a FAQ limited to real questions.
+    Error and not-found pages exist. Rendering every page on real data found and fixed missing React keys and
+    "null" leaking into text. `npm audit`: 16 -> 6 moderate (googleapis chain; fix is a breaking downgrade).
+17. **Two things from the old Jules branches were NOT merged on purpose:** the status-app Offboard buttons
+    (the status app no longer mutates anything) and the Jules UI scaffolds (replaced by `apps/web`). About 80
+    stale remote branches remain; they hold no unmerged value but deleting them is Johnny's call.
+
 Everything else below (pillar retagging, OSS feature scope) reflects real discussion and was
 never blocked on the UI question. The §1/§3 nav/IA content below is superseded by item 7 and
 kept only as a record of what was tried and rejected, not as a spec to build against.

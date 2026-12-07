@@ -5,7 +5,7 @@ import { fetchPilotTenant } from "@/lib/tenant-data";
 import { fetchArtifactDetail } from "@/lib/artifacts-data";
 import { APPROVAL_NOTICE, canApprove, type ApprovalResult } from "@/lib/artifact-approval";
 import { approveArtifactAction } from "./actions";
-import { STUDIO_DETAIL_NOTICE, artifactPeriod, isArtifactId, studioPageHref } from "@/lib/artifact-presentation";
+import { STUDIO_DETAIL_NOTICE, artifactPayload, artifactPeriod, countCheckMarkers, isArtifactId, splitStructureNotes, studioPageHref } from "@/lib/artifact-presentation";
 import { fieldLabel, timestamp } from "@/lib/finding-presentation";
 import { ArtifactStatus } from "@/components/ArtifactStatus";
 import { ArtifactContent } from "@/components/ArtifactContent";
@@ -16,11 +16,15 @@ export default async function StudioArtifactPage({ params, searchParams }: { par
   const { id } = await params;
   if (!isArtifactId(id)) notFound();
   const requested = (await searchParams)?.approval;
-  const notice = typeof requested === "string" && requested in APPROVAL_NOTICE ? APPROVAL_NOTICE[requested as ApprovalResult] : null;
+  // own keys only: "constructor" / "__proto__" are `in` every object and would render an empty alert
+  const notice = typeof requested === "string" && Object.prototype.hasOwnProperty.call(APPROVAL_NOTICE, requested) ? APPROVAL_NOTICE[requested as ApprovalResult] : null;
   const tenant = await fetchPilotTenant(db);
   if (!tenant) return <div><h1>No tenant found</h1><p className="finding-muted">The tenants table is empty - nothing to show yet.</p></div>;
   const artifact = await fetchArtifactDetail(db, tenant.id, id);
   if (!artifact) notFound();
+  const payload = artifactPayload(artifact);
+  const checks = payload.type === "text" ? countCheckMarkers(payload.text) : 0;
+  const lint = artifact.lint_output !== null ? splitStructureNotes(artifact.lint_output) : null;
 
   return <div className="findings-page studio-page">
     <nav className="finding-breadcrumb" aria-label="Breadcrumb"><Link href="/studio">Content studio</Link><span aria-hidden="true">/</span><span>{fieldLabel(artifact.kind)}</span></nav>
@@ -51,8 +55,14 @@ export default async function StudioArtifactPage({ params, searchParams }: { par
         {artifact.lint_output !== null ? <>
           <h3>Writing quality check</h3>
           <p className="finding-muted">{artifact.status === "lint_failed" ? "This draft did not pass the automatic writing check, so it cannot be approved. The details say what to fix." : "This draft passed the automatic writing check."}</p>
-          {artifact.lint_output.trim() ? <details className="studio-nested"><summary>View the check&rsquo;s details</summary><pre className="studio-recorded-text">{artifact.lint_output}</pre></details> : null}
+          {lint && lint.check.trim() ? <details className="studio-nested"><summary>View the check&rsquo;s details</summary><pre className="studio-recorded-text">{lint.check}</pre></details> : null}
         </> : null}
+        {lint && lint.notes.length ? <>
+          <h3>Structure notes</h3>
+          <p className="finding-muted">The draft does not fully meet the house article structure. Fix these while reviewing, or accept them knowingly.</p>
+          <ul className="studio-notes">{lint.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+        </> : null}
+        {checks > 0 ? <p className="report-banner" role="note"><strong>{checks} {checks === 1 ? "claim needs" : "claims need"} checking.</strong> They are marked <strong>[CHECK]</strong> in the text. Verify each against a real source, then edit it out, before you approve.</p> : null}
         {notice ? <p role={notice.ok ? "status" : "alert"} style={{ color: notice.ok ? "var(--green)" : "var(--red)", fontSize: 13 }}>{notice.text}</p> : null}
         {artifact.status === "pending_review" && canApprove(tenant.role)
           ? <form action={approveArtifactAction}><input type="hidden" name="id" value={artifact.id} /><button type="submit" className="findings-button">Approve</button></form>

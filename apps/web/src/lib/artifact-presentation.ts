@@ -54,3 +54,30 @@ export function studioPageHref(filters: ArtifactListFilters, page: number) {
   if (page > 1) params.set("page", String(page));
   return `/studio${params.size ? `?${params}` : ""}`;
 }
+
+// Claims the writer could not source are marked [CHECK] in a draft; a reviewer verifies each before approving.
+const CHECK_MARKER = "[CHECK]";
+
+export function countCheckMarkers(text: string): number {
+  return text.split(CHECK_MARKER).length - 1;
+}
+
+/** For display only: makes each marker bold so it stands out in the rendered draft. The stored text is unchanged. */
+export function emphasiseCheckMarkers(text: string): string {
+  return text.split(CHECK_MARKER).join("**" + CHECK_MARKER + "**");
+}
+
+const NOTES_HEADING = "Structure notes for the reviewer";
+
+/** Splits the stored check output into the automatic writing check and the structure notes the writer appended. */
+export function splitStructureNotes(lintOutput: string): { check: string; notes: string[] } {
+  const at = lintOutput.indexOf(NOTES_HEADING);
+  if (at === -1) return { check: lintOutput, notes: [] };
+  const notes = lintOutput
+    .slice(at)
+    .split("\n")
+    .slice(1)
+    .map((line) => line.replace(/^\s*-\s*/, "").trim())
+    .filter(Boolean);
+  return { check: lintOutput.slice(0, at).trim(), notes };
+}
