@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createGscClient, createGa4Client, createPsiClient, createCruxClient, createCrawlerClient, createLlmClient, createDataforseoClient, createLlmRouter, createElmoClient, cdpCapture } from "@3eo/integrations";
+import { createGscClient, createGa4Client, createPsiClient, createCruxClient, createCrawlerClient, createLlmClient, createDataforseoClient, createLlmRouter, createElmoClient, cdpCapture, createAiCapture } from "@3eo/integrations";
 import type { LlmRouterEntry } from "@3eo/integrations";
 import type { StepContext, Logger } from "@3eo/tasks";
 
@@ -184,6 +184,17 @@ export function buildClients(env = process.env, logger?: Logger): StepContext["c
     ready.push("cdpCapture");
   } else {
     missing.push("cdpCapture not configured - set CDP_CAPTURE_URL");
+  }
+
+  // 7b. AI-answer capture for ai-citation-tracking: DataForSEO LLM Responses (ChatGPT, Claude, Perplexity)
+  // and/or the browser capture (Google AI Mode, Copilot, Grok). Present when EITHER source is configured;
+  // the router fails loudly per platform that neither can serve. DataForSEO sandbox/live follows
+  // DATAFORSEO_SANDBOX above (sandbox unless explicitly "false").
+  if (clients.dataforseo || cdpCaptureUrl) {
+    clients.aiCapture = createAiCapture({ dataforseo: clients.dataforseo, cdp: cdpCaptureUrl ? cdpCapture : undefined });
+    ready.push(`aiCapture (${[clients.dataforseo ? "dataforseo" : "", cdpCaptureUrl ? "browser" : ""].filter(Boolean).join(" + ")})`);
+  } else {
+    missing.push("aiCapture not configured - needs DataForSEO and/or CDP_CAPTURE_URL");
   }
 
   // 8. Summarize

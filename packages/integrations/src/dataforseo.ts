@@ -37,6 +37,20 @@ export function createDataforseoClient(
 
   return {
     sandbox: baseUrl.includes("sandbox"),
+    async llmResponse(path, prompt, options) {
+      // DataForSEO caps user_prompt at 500 characters; refuse here rather than pay for a rejected call.
+      if (prompt.length > 500) throw new Error(`DataForSEO LLM prompt is ${prompt.length} characters; the limit is 500`);
+      const body: Record<string, unknown> = { user_prompt: prompt, model_name: options.model, web_search: options.webSearch ?? true };
+      if (options.countryIsoCode) body.web_search_country_iso_code = options.countryIsoCode;
+      const endpoint = `/ai_optimization/${path}/llm_responses/live`;
+      const { data: json, costUsd } = await makeRequest<any>("POST", endpoint, [body]);
+      const task = json?.tasks?.[0];
+      // A 200 HTTP response can still carry a failed task (bad model name, rate limit): that is an error, not an empty answer.
+      if (!task || task.status_code !== 20000) {
+        throw new Error(`DataForSEO ${endpoint} task failed (${task?.status_code ?? "no task"}): ${task?.status_message ?? "no task returned"}`);
+      }
+      return { data: task.result?.[0] ?? {}, costUsd };
+    },
     async postSerpTask(keyword: string, locationCode: number, languageCode: string) {
       const result = await makeRequest<any>("POST", "/serp/google/organic/task_post", [{ keyword, location_code: locationCode, language_code: languageCode }]);
       return {

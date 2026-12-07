@@ -1,4 +1,4 @@
-import type { StepContext, TaskModule } from "../types.js";
+import type { AiCaptureClient, AiCaptureResult, StepContext, TaskModule } from "../types.js";
 import { sql } from "kysely";
 import { toFindingsRows, toVisibilityMetrics, findContentGaps, analyzeWebQueries, selectRepresentativePrompts, findDiscoveredCompetitors, type FullPromptRun } from "./helpers.js";
 import { analyzeQueryFanOut } from "./query-fan-out.js";
@@ -20,16 +20,33 @@ export const aiCitationTrackingTask: TaskModule = {
     {
       name: "fetch",
       run: async (ctx: StepContext, input: AiCitationTrackingStepInput) => {
-        if (!ctx.clients.cdpCapture) {
-          throw new Error("Client 'cdpCapture' is not configured on ctx.clients");
+        // aiCapture (DataForSEO API and/or browser) is preferred; a bare browser client still works.
+        const cdp = ctx.clients.cdpCapture;
+        const capture: AiCaptureClient | undefined = ctx.clients.aiCapture
+          ?? (cdp ? { supports: () => true, run: (platform, prompt, options) => cdp.run(platform, prompt, options) as Promise<AiCaptureResult> } : undefined);
+        if (!capture) {
+          throw new Error("ai-citation-tracking: no capture path is configured. Set DataForSEO credentials (ChatGPT, Claude, Perplexity) and/or CDP_CAPTURE_URL (browser capture).");
+        }
+
+        // A platform nothing can serve is skipped and reported in this step's result, never silently
+        // dropped and never turned into one error per prompt.
+        const platforms = input.platforms.filter((p) => capture.supports(p));
+        const skippedPlatforms = input.platforms.filter((p) => !capture.supports(p));
+        if (platforms.length === 0) {
+          throw new Error(`ai-citation-tracking: none of the tracked platforms (${input.platforms.join(", ")}) can be captured with the configured sources.`);
+        }
+        if (skippedPlatforms.length > 0) {
+          ctx.logger.warn("ai-citation-tracking: skipping platforms with no capture path", { skippedPlatforms });
         }
 
         const captures = [];
+        let costUsd = 0;
 
-        for (const platform of input.platforms) {
+        for (const platform of platforms) {
           for (const prompt of input.prompts) {
             try {
-              const result = await ctx.clients.cdpCapture.run(platform, prompt, { webSearch: true });
+              const result = await capture.run(platform, prompt, { webSearch: true });
+              costUsd += result.costUsd ?? 0;
               captures.push({ platform, prompt, result });
             } catch (err) {
               captures.push({ platform, prompt, error: err instanceof Error ? err.message : String(err) });
@@ -37,14 +54,20 @@ export const aiCitationTrackingTask: TaskModule = {
           }
         }
 
+        if (costUsd > 0) await ctx.usage.record("dataforseo", costUsd);
+
         ctx.logger.info("ai-citation-tracking: fetch complete", {
-          platforms: input.platforms.length,
+          platforms: platforms.length,
+          skippedPlatforms: skippedPlatforms.length,
           prompts: input.prompts.length,
-          captures: captures.length
+          captures: captures.length,
+          costUsd,
         });
 
         return {
           captures,
+          skippedPlatforms,
+          costUsd,
           siteDomain: input.siteDomain,
           competitorDomains: input.competitorDomains,
           competitorNames: input.competitorNames,

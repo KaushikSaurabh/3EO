@@ -9,5 +9,6 @@ export * from "./llm-router.js";
 export * from "./dataforseo.js";
 export * from "./elmo.js";
 export * from "./cdp-capture.js";
+export * from "./ai-capture.js";
 export * from "./cdp/types.js";
 export * from "./website-excerpt.js";

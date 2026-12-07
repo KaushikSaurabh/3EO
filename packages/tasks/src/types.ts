@@ -220,6 +220,12 @@ export interface KeywordVolume {
 export interface DataforseoClient {
   /** True when pointed at DataForSEO's sandbox: free dummy data, NOT real measurements. Reports label it. */
   sandbox?: boolean;
+  /** One live LLM answer (ai_optimization/{path}/llm_responses/live). `data` is `tasks[0].result[0]`. */
+  llmResponse(
+    path: "chat_gpt" | "claude" | "perplexity" | "gemini",
+    prompt: string,
+    options: { model: string; webSearch?: boolean; countryIsoCode?: string }
+  ): Promise<{ data: unknown; costUsd: number }>;
   postSerpTask(
     keyword: string,
     locationCode: number,
@@ -333,7 +339,38 @@ export interface StepContext {
     dataforseo?: DataforseoClient;
     elmo?: ElmoClient;
     cdpCapture?: import("@3eo/integrations").Provider;
+    /** AI-answer capture (DataForSEO LLM Responses and/or browser capture). Preferred over cdpCapture. */
+    aiCapture?: AiCaptureClient;
   };
+}
+
+export interface AiCitation {
+  url: string;
+  domain: string;
+  title?: string;
+  citationIndex: number;
+}
+
+export interface AiCaptureOptions {
+  webSearch?: boolean;
+}
+
+/** One captured AI answer. Same shape the browser capture produces, plus the API cost when there is one. */
+export interface AiCaptureResult {
+  textContent: string;
+  rawOutput: unknown;
+  webQueries: string[];
+  citations: AiCitation[];
+  modelVersion?: string;
+  screenshot?: Uint8Array;
+  /** USD charged for this capture (API path only). */
+  costUsd?: number;
+}
+
+export interface AiCaptureClient {
+  /** True when some capture path can serve this platform (ChatGPT/Claude/Perplexity via DataForSEO, the rest via browser). */
+  supports(platform: string): boolean;
+  run(platform: string, prompt: string, options?: AiCaptureOptions): Promise<AiCaptureResult>;
 }
 
 export interface Ga4Client {

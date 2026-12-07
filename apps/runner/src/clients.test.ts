@@ -36,3 +36,23 @@ describe("buildClients: DataForSEO sandbox fail-safe default", () => {
     expect(createDataforseoClient).toHaveBeenCalledWith("user", "pass");
   });
 });
+
+describe("buildClients: AI capture for ai-citation-tracking", () => {
+  const dfs = { DATAFORSEO_LOGIN: "user", DATAFORSEO_PASSWORD: "pass" };
+
+  it("is available from DataForSEO alone (ChatGPT, Claude, Perplexity) but cannot serve browser-only platforms", () => {
+    const clients = buildClients(dfs as unknown as NodeJS.ProcessEnv);
+    expect(clients.aiCapture).toBeDefined();
+    expect(clients.aiCapture!.supports("chatgpt")).toBe(true);
+    expect(clients.aiCapture!.supports("grok")).toBe(false);
+  });
+
+  it("serves browser-only platforms once a browser capture URL is set", () => {
+    const clients = buildClients({ ...dfs, CDP_CAPTURE_URL: "http://localhost:9222" } as unknown as NodeJS.ProcessEnv);
+    expect(clients.aiCapture!.supports("grok")).toBe(true);
+  });
+
+  it("is absent, not half-configured, when neither source exists", () => {
+    expect(buildClients({} as unknown as NodeJS.ProcessEnv).aiCapture).toBeUndefined();
+  });
+});

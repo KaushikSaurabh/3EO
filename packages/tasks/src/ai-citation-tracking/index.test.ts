@@ -209,12 +209,55 @@ describe("ai-citation-tracking", () => {
   describe("task module", () => {
     const step = aiCitationTrackingTask.steps[0];
 
-    it("throws an error if cdpCapture client is missing", async () => {
+    const input = (platforms: string[], prompts = ["hello"]) => ({ platforms, prompts, siteDomain: "site.com", competitorDomains: [], competitorNames: [], brandNames: [], runId: "r-1" });
+
+    it("throws a clear error if no capture path is configured", async () => {
       const ctx = {
         clients: {},
       } as unknown as StepContext;
 
-      await expect(step.run(ctx, { platforms: ["chatgpt"], prompts: ["hello"], siteDomain: "site.com", competitorDomains: [], competitorNames: [], brandNames: [], runId: "r-1" })).rejects.toThrow("Client 'cdpCapture' is not configured on ctx.clients");
+      await expect(step.run(ctx, input(["chatgpt"]))).rejects.toThrow("no capture path is configured");
+    });
+
+    it("prefers aiCapture, records the API cost once, and reports platforms nothing can serve instead of failing per prompt", async () => {
+      const run = vi.fn().mockResolvedValue({ textContent: "ok", citations: [], webQueries: [], rawOutput: {}, costUsd: 0.02 });
+      const record = vi.fn();
+      const warn = vi.fn();
+      const ctx = {
+        tenantId: "t-1",
+        usage: { record },
+        clients: { aiCapture: { supports: (p: string) => p !== "grok", run }, cdpCapture: { run: vi.fn() } },
+        logger: { info: vi.fn(), warn },
+      } as unknown as StepContext;
+
+      const result = await step.run(ctx, input(["chatgpt", "claude", "grok"], ["p one here", "p two here"]));
+
+      expect(run).toHaveBeenCalledTimes(4); // 2 platforms x 2 prompts, nothing for grok
+      expect(result.skippedPlatforms).toEqual(["grok"]);
+      expect(result.captures).toHaveLength(4);
+      expect(result.costUsd).toBeCloseTo(0.08);
+      expect(record).toHaveBeenCalledTimes(1);
+      expect(record).toHaveBeenCalledWith("dataforseo", expect.closeTo(0.08));
+      expect(warn).toHaveBeenCalled();
+    });
+
+    it("fails the step when none of the tracked platforms can be captured, rather than succeeding with nothing", async () => {
+      const ctx = {
+        usage: { record: vi.fn() },
+        clients: { aiCapture: { supports: () => false, run: vi.fn() } },
+        logger: { info: vi.fn(), warn: vi.fn() },
+      } as unknown as StepContext;
+      await expect(step.run(ctx, input(["copilot", "grok"]))).rejects.toThrow(/none of the tracked platforms \(copilot, grok\)/);
+    });
+
+    it("records a failed capture as an error entry (visible later as a finding), not as silence", async () => {
+      const ctx = {
+        usage: { record: vi.fn() },
+        clients: { aiCapture: { supports: () => true, run: vi.fn().mockRejectedValue(new Error("DataForSEO task failed (40501)")) } },
+        logger: { info: vi.fn(), warn: vi.fn() },
+      } as unknown as StepContext;
+      const result = await step.run(ctx, input(["chatgpt"]));
+      expect(result.captures[0]).toMatchObject({ platform: "chatgpt", error: "DataForSEO task failed (40501)" });
     });
 
     it("fetches via cdpCapture", async () => {
