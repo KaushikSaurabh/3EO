@@ -6,7 +6,14 @@ export const SEVERITY_COLOR: Record<string, string> = {
   info: "var(--accent)",
 };
 
+// Plain-language names for types where the automatic wording reads wrongly.
+const LABELS: Record<string, string> = {
+  tier_c_spend_blocked: "Paid task paused (budget)",
+  search_query_opportunity: "Search where you could rank higher",
+};
+
 export function fieldLabel(value: string) {
+  if (Object.prototype.hasOwnProperty.call(LABELS, value)) return LABELS[value]!;
   const label = value.replace(/[_-]+/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2");
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
