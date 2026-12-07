@@ -219,6 +219,10 @@ export async function runSeed(
         // actually compile (a calendar-month reporting window).
         { task_id: "monthly-report", tracker_id: "TSK-024", tier: "A" as const, pillar: "Cross" as const, cadence: "monthly" as const },
         { task_id: "audit-report", tracker_id: "DEL-005", tier: "A" as const, pillar: "Cross" as const, cadence: "monthly" as const },
+        // Registered + catalogued (migration 0019) but never scheduled, so no
+        // health_score_* metrics ever existed and the web Overview showed
+        // "no health-score run". Monthly: it scores the previous calendar month.
+        { task_id: "health-score", tracker_id: "TSK-036", tier: "A" as const, pillar: "Cross" as const, cadence: "monthly" as const },
       ];
 
       // blog-post-draft (DEL-001) is Tier B: it spends real Claude API
