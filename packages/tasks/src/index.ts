@@ -30,3 +30,4 @@ export { aiCitationSetupSuggestionTask, type AiCitationSetupSuggestionInput } fr
 export { competitorBattlecardsTask, type CompetitorBattlecardsInput } from "./competitor-battlecards/index.js";
 export * from "./bulk-prompts.js";
 export * from "./health-score/index.js";
+export { gscQueryOpportunitiesTask, selectOpportunities, looksLikeQuestion, type GscQueryOpportunitiesInput } from "./gsc-query-opportunities/index.js";

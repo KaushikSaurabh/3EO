@@ -196,12 +196,40 @@ describe("article requests against real Postgres", () => {
     const topics = s.map((x) => x.topic);
     expect(topics).not.toContain("How will the aid formula change university funding?");
     expect(topics).not.toContain("x"); // too short to be a topic
-    expect(s.map((x) => x.source)).toEqual(["research", "prompt", "keyword", "research", "prompt", "keyword", "research"]);
+    expect(s.map((x) => x.source)).toEqual(["research", "prompt", "keyword", "research", "prompt", "keyword"]); // 2 per source
     expect(topics).toContain("Why are visa rejections rising in 2026, really?"); // comma-safe: a prompt with a comma stays whole
     expect(topics).toContain("NIRF ranking methodology");
     expect(topics.every((x) => /^[A-Z0-9]/.test(x))).toBe(true); // lowercase model output starts with a capital
     expect(topics).toContain("What changed in student visa rules for canada?");
-    expect(s.filter((x) => x.source === "research").length).toBeLessThanOrEqual(3);
+    expect(s.filter((x) => x.source === "research").length).toBeLessThanOrEqual(2);
     expect(await fetchTopicSuggestions(t.db, otherId)).toEqual([]);
+  });
+
+  it("leads with real searches where the site already appears, labelled with the numbers, most impressions first", async () => {
+    await clear();
+    const run = (await withTenant(t.db, tenantId, (trx) => trx.insertInto("runs").values({ tenant_id: tenantId, cadence: "weekly", trigger_source: "cron" }).returning("id").executeTakeFirstOrThrow())).id;
+    await t.db.insertInto("tasks").values({ task_id: "gsc-query-opportunities", tracker_id: "TSK-TEST-GQ", tier: "A", pillar: "SEO" }).onConflict((oc) => oc.column("task_id").doNothing()).execute();
+    const finding = (query: string, impressions: number, position: number, resolved = false) => ({
+      tenant_id: tenantId, task_id: "gsc-query-opportunities", run_id: run, finding_type: "search_query_opportunity", severity: "info",
+      first_seen_at: new Date(), last_seen_at: new Date(), resolved_at: resolved ? new Date() : null,
+      detail: JSON.stringify({ query, impressions, position, clicks: 1, ctr: 0.01, question: false }),
+    });
+    await withTenant(t.db, tenantId, (trx) => trx.insertInto("findings").values([
+      finding("nirf ranking 2026", 1200, 9.46), finding("ugc net syllabus", 5400, 12.04), finding("naac grading system", 300, 18),
+      finding("a fourth search query", 100, 20), finding("resolved search query", 99999, 8, true),
+    ] as never).execute());
+
+    const s = await fetchTopicSuggestions(t.db, tenantId);
+    const search = s.filter((x) => x.source === "search");
+    expect(s[0]!.source).toBe("search"); // real search data leads
+    expect(search.map((x) => x.topic)).toEqual(["Ugc net syllabus", "Nirf ranking 2026", "Naac grading system"]); // top 3 by impressions, resolved one excluded
+    expect(search[0]!.label).toBe("From a search where your site already appears (5,400 impressions, average position 12.0)");
+    expect(search[1]!.label).toContain("(1,200 impressions, average position 9.5)");
+    expect(search.map((x) => x.topic)).not.toContain("Resolved search query");
+
+    // once requested, a suggested search is not offered again
+    await requestArticle(t.db, { tenantId, userId, role: "editor", topic: "Ugc net syllabus", source: "suggested", now: NOW });
+    expect((await fetchTopicSuggestions(t.db, tenantId)).filter((x) => x.source === "search").map((x) => x.topic)).toEqual(["Nirf ranking 2026", "Naac grading system", "A fourth search query"]);
+    expect((await fetchTopicSuggestions(t.db, otherId)).filter((x) => x.source === "search")).toEqual([]);
   });
 });

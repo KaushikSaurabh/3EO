@@ -3,6 +3,7 @@ import { parseList, type Database } from "@3eo/db";
 import type { TaskModule } from "@3eo/tasks";
 import {
   gscHealthTask,
+  gscQueryOpportunitiesTask,
   gscTechnicalHealthTask,
   aiCrawlerAuditTask,
   ga4AnalysisTask,
@@ -261,6 +262,33 @@ export function createDefaultRegistry(): TaskRegistry {
           siteUrl: prop.property_id,
           runId,
           periodDates: dates,
+        };
+      },
+    },
+    // Which searches already show this site but sit off the first page: the "learning" behind Studio's article
+    // suggestions. 28 day window ending 3 days ago (Search Console data is not final sooner).
+    "gsc-query-opportunities": {
+      module: gscQueryOpportunitiesTask,
+      prepareInput: async (trx, tenantId, runId) => {
+        const prop = await getProperty(trx, tenantId, "gsc", "site_url");
+        if (!prop) {
+          throw new Error(`gsc-query-opportunities: tenant ${tenantId} has no GSC site_url property configured`);
+        }
+        const brand = await getProperty(trx, tenantId, "brand", "name");
+        const site = await getProperty(trx, tenantId, "site", "base_url");
+        const terms = brand ? parseList(brand.property_id) : [];
+        try {
+          // "www.edunews.today" -> "edunews": people searching the brand are not looking for a topic
+          if (site) terms.push(new URL(site.property_id).hostname.replace(/^www\./, "").split(".")[0] ?? "");
+        } catch { /* an unparseable base URL just means no domain term */ }
+        const end = new Date(Date.now() - 3 * 86400000);
+        const start = new Date(end.getTime() - 27 * 86400000);
+        return {
+          siteUrl: prop.property_id,
+          runId,
+          startDate: start.toISOString().slice(0, 10),
+          endDate: end.toISOString().slice(0, 10),
+          brandTerms: terms.filter(Boolean),
         };
       },
     },

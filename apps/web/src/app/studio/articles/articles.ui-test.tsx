@@ -57,6 +57,19 @@ describe("write an article page", () => {
     expect(html).not.toContain("Write this");
   });
 
+  it("says suggestions are led by real searches only when there are some, and otherwise says when to expect them", async () => {
+    mocks.suggestions.mockResolvedValue([{ topic: "Nirf ranking 2026", source: "search", label: "From a search where your site already appears (1,200 impressions, average position 9.5)" }]);
+    const withSearch = await render("editor");
+    expect(withSearch).toContain("Led by searches where your site already appears");
+    expect(withSearch).toContain("1,200 impressions, average position 9.5");
+    const without = await render("editor"); // default mocks: no search-sourced suggestion
+    mocks.suggestions.mockResolvedValue([{ topic: "UGC NET exam changes", source: "keyword", label: "From your target keywords" }]);
+    const none = await render("editor");
+    expect(none).not.toContain("Led by searches");
+    expect(none).toContain("appear once the weekly search review has run");
+    expect(without).toBeTruthy();
+  });
+
   it("with no suggestions it still lets the person type their own topic", async () => {
     mocks.suggestions.mockResolvedValue([]);
     const html = await render("owner");

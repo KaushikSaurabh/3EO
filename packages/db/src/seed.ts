@@ -228,7 +228,9 @@ export async function runSeed(
         // "no health-score run". Monthly: it scores the previous calendar month.
         { task_id: "health-score", tracker_id: "TSK-036", tier: "A" as const, pillar: "Cross" as const, cadence: "monthly" as const },
         // Drains the article requests people make in Studio. Hourly = every tick; with an empty queue it does nothing.
-        { task_id: "article-writer", tracker_id: "TSK-038", tier: "B" as const, pillar: "SEO" as const, cadence: "hourly" as const },
+        { task_id: "article-writer", tracker_id: "TSK-039", tier: "B" as const, pillar: "SEO" as const, cadence: "hourly" as const },
+        // Which searches already show the site but sit off the first page: feeds Studio's article suggestions.
+        { task_id: "gsc-query-opportunities", tracker_id: "TSK-040", tier: "A" as const, pillar: "SEO" as const, cadence: "weekly" as const },
       ];
 
       // blog-post-draft (DEL-001) is Tier B: it spends real Claude API

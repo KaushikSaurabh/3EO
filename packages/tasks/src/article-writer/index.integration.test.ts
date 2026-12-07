@@ -173,6 +173,28 @@ describe("article-writer against real Postgres", () => {
     expect((await states(tenantId)).map((r) => r.status)).toEqual(["done", "requested", "requested"]);
   });
 
+  it("puts real search questions first in the FAQ pool, most impressions first, and leaves non-questions out", async () => {
+    await clear();
+    await request(tenantId, "A topic that has real search questions");
+    await t.db.insertInto("tasks").values({ task_id: "gsc-query-opportunities", tracker_id: "TSK-TEST-GQ2", tier: "A", pillar: "SEO" }).onConflict((oc) => oc.column("task_id").doNothing()).execute();
+    const row = (query: string, impressions: number, question: boolean, resolved = false) => ({
+      tenant_id: tenantId, task_id: "gsc-query-opportunities", run_id: runId, finding_type: "search_query_opportunity", severity: "info",
+      first_seen_at: new Date(), last_seen_at: new Date(), resolved_at: resolved ? new Date() : null, detail: JSON.stringify({ query, impressions, question }),
+    });
+    await withTenant(t.db, tenantId, (trx) => trx.insertInto("findings").values([
+      row("how does nirf rank colleges", 200, true), row("what is naac accreditation", 900, true), row("nirf ranking 2026", 5000, false), row("why did old question fade away", 9999, true, true),
+    ] as never).execute());
+    const client = llm(async () => draft({ content: GOOD }));
+    await run(client);
+    const prompt = client.draftWithLintGate.mock.calls[0]![0] as string;
+    const at = (needle: string) => prompt.indexOf(needle);
+    expect(at("* what is naac accreditation")).toBeGreaterThan(-1);
+    expect(at("* what is naac accreditation")).toBeLessThan(at("* how does nirf rank colleges")); // more impressions first
+    expect(at("* how does nirf rank colleges")).toBeLessThan(at("* Why are visa rejections rising")); // searches before tracked prompts
+    expect(prompt).not.toContain("* nirf ranking 2026"); // not a question
+    expect(prompt).not.toContain("why did old question fade away"); // resolved
+  });
+
   it("fails clearly when no model client is configured", async () => {
     await expect(withTenant(t.db, tenantId, (trx) => step.run({ tenantId, db: trx, logger, usage: { record: vi.fn() }, clients: {} } as unknown as StepContext, { runId }))).rejects.toThrow(/llm client is not configured/);
   });

@@ -61,10 +61,24 @@ export interface GscClient {
     range: { startDate: string; endDate: string }
   ): Promise<GscSearchAnalyticsRow[]>;
   inspectUrl(siteUrl: string, inspectionUrl: string): Promise<GscUrlInspectionResult>;
+  /** Top search queries by impressions for the window (the "what do people search to find this site" view). */
+  fetchTopQueries?(
+    siteUrl: string,
+    range: { startDate: string; endDate: string },
+    limit?: number
+  ): Promise<GscQueryRow[]>;
   getSitemap?(
     siteUrl: string,
     feedpath: string
   ): Promise<GscSitemapInfo | null>;
+}
+
+export interface GscQueryRow {
+  query: string;
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  position: number; // average position, 1 = top
 }
 
 export interface GscSearchAnalyticsRow {

@@ -127,7 +127,19 @@ export const articleWriterTask: TaskModule = {
           const d = research ? (typeof research.detail === "string" ? JSON.parse(research.detail) : research.detail) as { nicheQueries?: Array<{ query?: unknown }> } : null;
           nicheQuestions = (d?.nicheQueries ?? []).map((q) => q?.query).filter((q): q is string => typeof q === "string");
         } catch { /* unreadable research is simply not used */ }
-        const faqQuestions = [...parseList(prop("ai", "tracked_prompts") ?? ""), ...nicheQuestions].filter((q) => q.trim().length >= 8);
+        // Real searches that people already make to find this site come first (CONTENT_STANDARDS: FAQ questions must
+        // be traceable to real queries).
+        const searchRows = await ctx.db
+          .selectFrom("findings").select("detail")
+          .where("tenant_id", "=", ctx.tenantId).where("task_id", "=", "gsc-query-opportunities").where("resolved_at", "is", null)
+          .execute();
+        const searchQuestions = searchRows.flatMap((r) => {
+          try {
+            const d = (typeof r.detail === "string" ? JSON.parse(r.detail) : r.detail) as { query?: unknown; question?: unknown; impressions?: unknown };
+            return d.question === true && typeof d.query === "string" ? [{ q: d.query, n: Number(d.impressions) || 0 }] : [];
+          } catch { return []; }
+        }).sort((a, b) => b.n - a.n).map((x) => x.q);
+        const faqQuestions = [...searchQuestions, ...parseList(prop("ai", "tracked_prompts") ?? ""), ...nicheQuestions].filter((q) => q.trim().length >= 8);
         const styleContext = await buildStyleContext(ctx.db, ctx.tenantId, "blog_post_draft");
         const today = new Date().toISOString().slice(0, 10);
 

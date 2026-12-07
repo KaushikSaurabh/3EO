@@ -33,11 +33,12 @@ describe("createDefaultRegistry", () => {
     return { selectFrom } as unknown as Kysely<Database>;
   };
 
-  it("registers all 29 tasks", () => {
+  it("registers all 30 tasks", () => {
     const keys = Object.keys(registry);
     expect(keys).toEqual([
       "health-score",
       "gsc-health",
+      "gsc-query-opportunities",
       "gsc-technical-health",
       "ai-crawler-audit",
       "ga4-analysis",

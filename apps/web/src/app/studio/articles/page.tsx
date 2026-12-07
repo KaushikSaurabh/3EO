@@ -40,7 +40,9 @@ export default async function ArticlesPage({ searchParams }: { searchParams?: Pr
       : <>
         <section className="report-section" aria-labelledby="suggested-heading">
           <h3 id="suggested-heading">Suggested topics</h3>
-          <p className="report-help">Drawn from the app&rsquo;s research on your niche, the questions you track in AI answers, and your target keywords. They are not yet based on which searches bring you visitors.</p>
+          <p className="report-help">{suggestions.some((s) => s.source === "search")
+            ? "Led by searches where your site already appears but is not on the first page. The rest come from the app’s research on your niche, the questions you track in AI answers, and your target keywords."
+            : "Drawn from the app’s research on your niche, the questions you track in AI answers, and your target keywords. Suggestions based on the searches that already show your site appear once the weekly search review has run."}</p>
           {suggestions.length === 0 ? <p className="finding-muted">No suggestions right now. Enter your own topic below.</p> : <ul className="article-topics">
             {suggestions.map((s) => <li key={s.topic}>
               <form action={requestArticleAction}>

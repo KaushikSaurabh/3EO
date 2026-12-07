@@ -1,4 +1,4 @@
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 import type { Database } from "@3eo/db/src/types.js";
 import { withTenant } from "@3eo/db/src/client.js";
 import { parseList } from "@3eo/db/src/property-lists.js";
@@ -174,19 +174,21 @@ export function fetchArticleRequests(db: Kysely<Database>, tenantId: string, lim
   });
 }
 
-export type TopicSource = "research" | "prompt" | "keyword";
+export type TopicSource = "search" | "research" | "prompt" | "keyword";
 export interface TopicSuggestion { topic: string; source: TopicSource; label: string }
 export const SOURCE_LABEL: Record<TopicSource, string> = {
+  search: "From a search where your site already appears",
   research: "From the app's research on your niche",
   prompt: "From a question you track in AI answers",
   keyword: "From your target keywords",
 };
 
-const PER_SOURCE = 3;
+// Real search data leads: it is the only source that reflects what people actually search to find this site.
+const PER_SOURCE: Record<TopicSource, number> = { search: 3, research: 2, prompt: 2, keyword: 2 };
 
-// Suggestions come from what the app has LEARNED and been given: its niche research (questions people ask in
-// this field), the AI-answer prompts the brand tracks, and the brand's target keywords. They are not yet
-// based on which search queries bring traffic: that data is only stored as daily totals today.
+// Suggestions come from what the app has LEARNED and been given: the searches where the site already appears but
+// sits off the first page (weekly Search Console review), its niche research (questions people ask in this field),
+// the AI-answer prompts the brand tracks, and the brand's target keywords.
 export function fetchTopicSuggestions(db: Kysely<Database>, tenantId: string): Promise<TopicSuggestion[]> {
   return withTenant(db, tenantId, async (trx) => {
     const props = await trx.selectFrom("tenant_properties").select(["provider", "property_type", "property_id"]).where("tenant_id", "=", tenantId).execute();
@@ -207,6 +209,22 @@ export function fetchTopicSuggestions(db: Kysely<Database>, tenantId: string): P
       .where("tenant_id", "=", tenantId).where("status", "in", ["requested", "generating", "done"]).execute();
     const takenSet = new Set(taken.map((r) => r.topic.toLowerCase()));
 
+    // Searches where the site already appears. Labelled with the real numbers so the person can judge the opportunity.
+    const searchRows = await trx
+      .selectFrom("findings").select("detail")
+      .where("tenant_id", "=", tenantId).where("task_id", "=", "gsc-query-opportunities").where("resolved_at", "is", null)
+      .orderBy(sql`(detail->>'impressions')::numeric`, "desc").limit(15).execute();
+    const searches = searchRows.flatMap((r) => {
+      try {
+        const d = (typeof r.detail === "string" ? JSON.parse(r.detail) : r.detail) as { query?: unknown; impressions?: unknown; position?: unknown };
+        if (typeof d.query !== "string") return [];
+        const note = typeof d.impressions === "number" && typeof d.position === "number"
+          ? ` (${d.impressions.toLocaleString("en-US")} impressions, average position ${d.position.toFixed(1)})` : "";
+        return [{ query: d.query, note }];
+      } catch { return []; }
+    });
+    const searchNote = new Map(searches.map((s) => [s.query.toLowerCase(), s.note]));
+
     const clean = (list: string[], source: TopicSource): TopicSuggestion[] => {
       const seen = new Set<string>();
       return list.flatMap((raw) => {
@@ -218,13 +236,13 @@ export function fetchTopicSuggestions(db: Kysely<Database>, tenantId: string): P
         const key = topic.toLowerCase();
         if (takenSet.has(key) || seen.has(key)) return [];
         seen.add(key);
-        return [{ topic, source, label: SOURCE_LABEL[source] }];
-      }).slice(0, PER_SOURCE);
+        return [{ topic, source, label: SOURCE_LABEL[source] + (source === "search" ? searchNote.get(check.topic.toLowerCase()) ?? "" : "") }];
+      }).slice(0, PER_SOURCE[source]);
     };
-    const groups = [clean(niche, "research"), clean(parseList(prop("ai", "tracked_prompts")), "prompt"), clean(parseList(prop("seo", "target_keywords")), "keyword")];
+    const groups = [clean(searches.map((s) => s.query), "search"), clean(niche, "research"), clean(parseList(prop("ai", "tracked_prompts")), "prompt"), clean(parseList(prop("seo", "target_keywords")), "keyword")];
     // interleave so the first suggestions show variety instead of three from one source
     const out: TopicSuggestion[] = [];
-    for (let i = 0; i < PER_SOURCE; i++) for (const g of groups) if (g[i]) out.push(g[i]!);
+    for (let i = 0; i < 3; i++) for (const g of groups) if (g[i]) out.push(g[i]!);
     const seen = new Set<string>();
     return out.filter((s) => (seen.has(s.topic.toLowerCase()) ? false : (seen.add(s.topic.toLowerCase()), true)));
   });
