@@ -13,6 +13,26 @@ const nextConfig: NextConfig = {
   // The app uses no next/image. Turning optimization off removes the /_next/image
   // endpoint (an unauthenticated attack surface with past memory-safety advisories).
   images: { unoptimized: true },
+  // Don't advertise the framework, and send the standard browser hardening headers on every response.
+  // No script CSP on purpose: Next's inline scripts need per-request nonces, and a wrong CSP breaks the app.
+  // frame-ancestors alone is safe: it only stops other sites from framing these pages (clickjacking).
+  poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+          // Browsers ignore this over plain http (local dev); it applies once the app is served over HTTPS.
+          { key: "Strict-Transport-Security", value: "max-age=31536000" },
+        ],
+      },
+    ];
+  },
   // @3eo/db's own source uses NodeNext-style ".js" specifiers for sibling
   // .ts files (e.g. `export * from "./types.js"`) - correct for its
   // primary consumers (tsx, vitest, tsc's own Node16/NodeNext resolution),
