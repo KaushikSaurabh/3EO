@@ -12,6 +12,7 @@ export async function saveBrandSetupAction(formData: FormData) {
   if (!tenant) redirect("/login");
   const result = await saveBrandSetup(db, { tenantId: tenant.id, role: tenant.role, value: parseSetupForm(formData) });
   revalidatePath("/settings/brand");
-  const query = result.status === "invalid" ? `setup=invalid&reason=${encodeURIComponent(result.error.slice(0, 200))}` : `setup=${result.status}`;
+  // Only a fixed code goes in the URL; the page maps it to a fixed message.
+  const query = result.status === "invalid" ? `setup=invalid&code=${result.code}` : `setup=${result.status}`;
   redirect(`/settings/brand?${query}`);
 }

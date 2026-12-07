@@ -51,11 +51,31 @@ describe("brand setup review form", () => {
     expect(html).toContain("Save setup");
   });
 
-  it("shows the outcome of a save, escaped, and ignores unknown values", async () => {
+  it("shows a fixed message for a known error code", async () => {
     expect(await render("owner", { setup: "saved" })).toContain("Setup saved");
-    expect(await render("owner", { setup: "invalid", reason: "Choose at least one AI platform." })).toContain("Choose at least one AI platform.");
-    const evil = await render("owner", { setup: "invalid", reason: "<img src=x onerror=alert(1)>" });
-    expect(evil).not.toContain("<img src=x");
+    expect(await render("owner", { setup: "invalid", code: "no_platform" })).toContain("Choose at least one AI platform.");
+  });
+
+  it("never reflects text from the URL: a crafted link cannot put its own words in an alert", async () => {
+    const spoof = "Your session expired. Call 555-0100 to restore access.";
+    const viaReason = await render("owner", { setup: "invalid", reason: spoof });
+    expect(viaReason).not.toContain("555-0100");
+    expect(viaReason).toContain("That setup is not valid.");
+    const viaCode = await render("owner", { setup: "invalid", code: spoof });
+    expect(viaCode).not.toContain("555-0100");
+    expect(viaCode).toContain("That setup is not valid.");
+    const html = await render("owner", { setup: "invalid", code: "<img src=x onerror=alert(1)>" });
+    expect(html).not.toContain("<img src=x");
+  });
+
+  it.each(["__proto__", "constructor", "toString", "hasOwnProperty"])("a prototype-style code %s is not treated as a known code", async (code) => {
+    const html = await render("owner", { setup: "invalid", code });
+    expect(html).toContain("That setup is not valid.");
+    // had the lookup hit Object.prototype, the "message" would be a stringified function
+    expect(html).not.toContain("[native code]");
+  });
+
+  it("ignores unknown setup values entirely", async () => {
     const unknown = await render("owner", { setup: "hacked" });
     expect(unknown).not.toContain('role="alert"');
     expect(unknown).not.toContain('role="status"');

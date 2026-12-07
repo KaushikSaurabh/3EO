@@ -3,7 +3,7 @@ import { fetchPilotTenant } from "@/lib/tenant-data";
 import { fetchBrandSettings, type ConfigRow } from "@/lib/brand-settings-data";
 import { timestamp } from "@/lib/finding-presentation";
 import { canManageOrganization } from "@/lib/auth-data";
-import { buildSetupDraft, fetchSavedSetup, fetchSuggestion } from "@/lib/brand-setup";
+import { SETUP_ERROR, buildSetupDraft, fetchSavedSetup, fetchSuggestion, isSetupErrorCode, type SetupErrorCode } from "@/lib/brand-setup";
 import { BrandSetupForm } from "@/components/BrandSetupForm";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +20,7 @@ export default async function BrandSettingsPage({ searchParams }: { searchParams
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const outcome = one(query.setup) === "saved" ? { ok: true, text: "Setup saved. Tasks that were waiting on these settings can run at their next scheduled tick." }
     : one(query.setup) === "forbidden" ? { ok: false, text: "Your role cannot change the brand setup." }
-    : one(query.setup) === "invalid" ? { ok: false, text: String(one(query.reason) ?? "That setup is not valid.").slice(0, 200) }
+    : one(query.setup) === "invalid" ? { ok: false, text: isSetupErrorCode(one(query.code)) ? SETUP_ERROR[one(query.code) as SetupErrorCode] : "That setup is not valid." }
     : null;
 
   // A task cannot start while a setting it requires (non-optional) is missing.

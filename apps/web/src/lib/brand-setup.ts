@@ -23,7 +23,25 @@ export interface SetupValue {
   platforms: string[];
 }
 
-export type SetupParse = { ok: true; value: SetupValue } | { ok: false; error: string };
+// Fixed messages, looked up by code. The code is the only thing that travels in a URL: the page
+// never reflects free text from the query string (that would let a crafted link put chosen words
+// into a trusted-looking alert).
+export const SETUP_ERROR = {
+  no_brand_name: "Enter the complete brand name.",
+  brand_names_limit: "Use at most 10 brand names of up to 80 characters each.",
+  competitor_name: "A competitor name is not valid.",
+  competitor_domain: "A competitor domain is not valid.",
+  competitors_limit: "Use at most 15 competitors.",
+  no_prompt: "Choose or enter at least one prompt to track.",
+  prompts_limit: "Track at most 25 prompts.",
+  prompt_length: "Each prompt must be 8 to 300 characters on one line.",
+  no_platform: "Choose at least one AI platform.",
+} as const;
+export type SetupErrorCode = keyof typeof SETUP_ERROR;
+export const isSetupErrorCode = (value: unknown): value is SetupErrorCode => typeof value === "string" && Object.prototype.hasOwnProperty.call(SETUP_ERROR, value);
+const fail = (code: SetupErrorCode) => ({ ok: false as const, code, error: SETUP_ERROR[code] });
+
+export type SetupParse = { ok: true; value: SetupValue } | { ok: false; code: SetupErrorCode; error: string };
 
 const DOMAIN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 const uniqueBy = <T>(items: T[], key: (item: T) => string) => {
@@ -38,28 +56,28 @@ export function normalizeDomain(raw: string): string {
 
 export function validateSetup(input: SetupValue): SetupParse {
   const brandNames = uniqueBy(input.brandNames.map((n) => n.trim()).filter(Boolean), (n) => n.toLowerCase());
-  if (brandNames.length < 1) return { ok: false, error: "Enter the complete brand name." };
-  if (brandNames.length > 10 || brandNames.some((n) => n.length > 80)) return { ok: false, error: "Use at most 10 brand names of up to 80 characters each." };
+  if (brandNames.length < 1) return fail("no_brand_name");
+  if (brandNames.length > 10 || brandNames.some((n) => n.length > 80)) return fail("brand_names_limit");
 
   const competitors: SetupValue["competitors"] = [];
   for (const c of input.competitors) {
     const name = c.name.trim();
     const domain = normalizeDomain(c.domain);
-    if (!name || name.length > 80 || /[|\r\n]/.test(name)) return { ok: false, error: `Competitor name is not valid: "${c.name.slice(0, 40)}".` };
-    if (!DOMAIN.test(domain) || domain.length > 120) return { ok: false, error: `Competitor domain is not valid: "${c.domain.slice(0, 40)}".` };
+    if (!name || name.length > 80 || /[|\r\n]/.test(name)) return fail("competitor_name");
+    if (!DOMAIN.test(domain) || domain.length > 120) return fail("competitor_domain");
     competitors.push({ name, domain });
   }
   const competitorsUnique = uniqueBy(competitors, (c) => c.domain);
-  if (competitorsUnique.length > 15) return { ok: false, error: "Use at most 15 competitors." };
+  if (competitorsUnique.length > 15) return fail("competitors_limit");
 
   const prompts = uniqueBy(input.prompts.map((p) => p.trim()).filter(Boolean), (p) => p.toLowerCase());
-  if (prompts.length < 1) return { ok: false, error: "Choose or enter at least one prompt to track." };
-  if (prompts.length > 25) return { ok: false, error: "Track at most 25 prompts." };
-  if (prompts.some((p) => p.length < 8 || p.length > 300 || /[\r\n]/.test(p))) return { ok: false, error: "Each prompt must be 8 to 300 characters on one line." };
+  if (prompts.length < 1) return fail("no_prompt");
+  if (prompts.length > 25) return fail("prompts_limit");
+  if (prompts.some((p) => p.length < 8 || p.length > 300 || /[\r\n]/.test(p))) return fail("prompt_length");
 
   const known = new Set(AI_PLATFORMS.map((p) => p.id));
   const platforms = uniqueBy(input.platforms.filter((p) => known.has(p)), (p) => p);
-  if (platforms.length < 1) return { ok: false, error: "Choose at least one AI platform." };
+  if (platforms.length < 1) return fail("no_platform");
 
   return { ok: true, value: { brandNames, competitors: competitorsUnique, prompts, platforms } };
 }
@@ -81,14 +99,14 @@ export function parseSetupForm(form: Pick<FormData, "get" | "getAll">): SetupVal
   };
 }
 
-export type SaveResult = { status: "saved" } | { status: "forbidden" } | { status: "invalid"; error: string };
+export type SaveResult = { status: "saved" } | { status: "forbidden" } | { status: "invalid"; code: SetupErrorCode; error: string };
 
 // Owners and admins only (Brand settings in the planned role matrix). The role check is here,
 // not only in the form, so a crafted request from an editor or viewer fails too.
 export async function saveBrandSetup(db: Kysely<Database>, input: { tenantId: string; role: OrgRole; value: SetupValue }): Promise<SaveResult> {
   if (!canManageOrganization(input.role)) return { status: "forbidden" };
   const checked = validateSetup(input.value);
-  if (!checked.ok) return { status: "invalid", error: checked.error };
+  if (!checked.ok) return { status: "invalid", code: checked.code, error: checked.error };
   const v = checked.value;
 
   const rows: Array<[string, string, string]> = [
