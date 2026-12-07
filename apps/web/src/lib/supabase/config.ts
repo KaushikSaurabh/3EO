@@ -23,6 +23,9 @@ export function safeNext(value: string | null | undefined): string {
   try { url = new URL(value, BASE); } catch { return "/"; }
   if (url.origin !== BASE) return "/";
   const path = url.pathname + url.search;
+  // Dot-segment normalization can CREATE a leading "//" ("/.//x" and "/a/..//x" both become "//x"),
+  // which the callback would resolve as a protocol-relative URL to another site. Check the output too.
+  if (!path.startsWith("/") || path.startsWith("//")) return "/";
   if (path.startsWith("/login") || path.startsWith("/auth")) return "/";
   return path;
 }

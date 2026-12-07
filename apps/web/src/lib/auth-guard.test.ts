@@ -73,5 +73,10 @@ describe("safeNext only allows same-site relative paths", () => {
     ["/\u0000/evil.test", "/"],
     ["/%2F/evil.test", "/%2F/evil.test"],
     ["/a/../../evil.test", "/evil.test"],
+    // normalization that creates a leading "//" after parsing
+    ["/.//evil.test", "/"],
+    ["/a/..//evil.test", "/"],
+    ["/././/evil.test", "/"],
+    ["/ok/./page", "/ok/page"],
   ])("%s -> %s", (input, expected) => expect(safeNext(input)).toBe(expected));
 });
