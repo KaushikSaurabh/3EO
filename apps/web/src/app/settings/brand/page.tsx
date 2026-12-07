@@ -35,7 +35,9 @@ export default async function BrandSettingsPage({ searchParams }: { searchParams
   const blocked = group(item => !item.optional && !item.soft);
   const reduced = group(item => !!item.soft);
   const configuredCount = brand.config.filter(item => item.value).length;
-  const spend = brand.spendThisMonth.reduce((sum, row) => sum + Number(row.usd), 0);
+  // The budget counts paid research only (DataForSEO, Elmo). AI writing (llm) is shown separately and has no budget.
+  const spend = brand.spendThisMonth.filter((row) => row.source !== "llm").reduce((sum, row) => sum + Number(row.usd), 0);
+  const writingSpend = brand.spendThisMonth.filter((row) => row.source === "llm").reduce((sum, row) => sum + Number(row.usd), 0);
 
   return <div className="findings-page content-workspace">
     <header className="findings-heading">
@@ -96,7 +98,8 @@ export default async function BrandSettingsPage({ searchParams }: { searchParams
           <dl className="finding-details">
             <div><dt>Scheduled checks</dt><dd>{brand.scheduledTasks.length} tasks on a schedule</dd></div>
             <div><dt>Drafted content</dt><dd>Always held for human approval. Nothing is published automatically.</dd></div>
-            <div><dt>Paid research</dt><dd>{brand.tierCEnabled ? "Enabled" : "Off"}. Monthly budget ${Number(brand.tierCMonthlyBudgetUsd).toFixed(2)}, spent this month ${spend.toFixed(2)}. The budget is recorded but not yet enforced when a task spends.</dd></div>
+            <div><dt>Paid research</dt><dd>{brand.tierCEnabled ? "Enabled" : "Off"}. Monthly budget ${Number(brand.tierCMonthlyBudgetUsd).toFixed(2)}, spent this month ${spend.toFixed(2)}. Paid tasks do not start when this is off or the budget is used up, and resume next month. A task that is blocked shows as a finding.</dd></div>
+            <div><dt>AI writing</dt><dd>Spent this month ${writingSpend.toFixed(2)}. No budget is set for writing.</dd></div>
           </dl>
           {brand.scheduledTasks.length ? <details className="finding-nested" style={{ marginTop: 16 }}><summary>Show all {brand.scheduledTasks.length} task schedules</summary><div className="findings-table-wrap" tabIndex={0} role="region" aria-label="Task schedules" style={{ marginTop: 12 }}>
             <table className="findings-table">

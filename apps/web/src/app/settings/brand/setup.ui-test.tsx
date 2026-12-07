@@ -81,3 +81,17 @@ describe("brand setup review form", () => {
     expect(unknown).not.toContain('role="status"');
   });
 });
+
+describe("paid research budget line", () => {
+  it("states that the budget is enforced, counts only paid research, and shows AI writing spend separately", async () => {
+    mocks.settings.mockResolvedValue({
+      ...settings, tierCEnabled: true, tierCMonthlyBudgetUsd: "10",
+      spendThisMonth: [{ source: "dataforseo", usd: "1.25" }, { source: "elmo", usd: "0.50" }, { source: "llm", usd: "3.40" }],
+    });
+    const html = await render("owner");
+    expect(html).toContain("Monthly budget $10.00, spent this month $1.75.");
+    expect(html).toContain("Paid tasks do not start when this is off or the budget is used up");
+    expect(html).toContain("Spent this month $3.40. No budget is set for writing.");
+    expect(html).not.toContain("not yet enforced");
+  });
+});

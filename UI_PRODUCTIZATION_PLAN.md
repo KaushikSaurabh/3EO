@@ -180,6 +180,14 @@ must be visible there too.
     (the status app no longer mutates anything) and the Jules UI scaffolds (replaced by `apps/web`). About 80
     stale remote branches remain; they hold no unmerged value but deleting them is Johnny's call.
 
+18. **Search learnings and hardening (2026-12-07, later).** `gsc-query-opportunities` (weekly, free,
+    TSK-040) turns Search Console queries into "searches where the site already appears but is off the first
+    page" findings; Studio's article suggestions lead with them and the writer's FAQ pool starts with the real
+    search questions (CONTENT_STANDARDS: FAQ must trace to real queries). Verified live: edunews.today has only
+    18 queries so far, so none qualify yet; this fills in as the site gets traffic. Those queries are public input,
+    so hostile ones are dropped at the source and again before the prompt (prompt-injection finding from the
+    automated review). The web app sends standard security headers (no script CSP yet).
+
 Everything else below (pillar retagging, OSS feature scope) reflects real discussion and was
 never blocked on the UI question. The §1/§3 nav/IA content below is superseded by item 7 and
 kept only as a record of what was tried and rejected, not as a spec to build against.
