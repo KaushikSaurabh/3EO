@@ -1,9 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
-import { buildStyleContext } from "./content-style-context.js";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { buildStyleContext, HOUSE_STYLE_RULES } from "./content-style-context.js";
 import type { StepContext } from "./types.js";
 
 describe("buildStyleContext", () => {
-  it("returns empty string when no history exists", async () => {
+  it("returns just the standing house style rules when no history exists", async () => {
     const mockDb = {
       selectFrom: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
@@ -14,7 +16,18 @@ describe("buildStyleContext", () => {
     } as unknown as StepContext["db"];
 
     const result = await buildStyleContext(mockDb, "tenant-1", "some_kind");
-    expect(result).toBe("");
+    expect(result.trim()).toBe(HOUSE_STYLE_RULES);
+    expect(result).not.toContain("Approved examples");
+    expect(result).not.toContain("Past mistakes");
+  });
+
+  it("house rules name every banned word the lint enforces, so the two cannot drift", () => {
+    // the lint's BANNED list lives in scripts/ai_tell_lint.py; read it and require each word to be in the rules
+    const source = readFileSync(join(__dirname, "../../../scripts/ai_tell_lint.py"), "utf8");
+    const block = source.match(/BANNED = \(([\s\S]*?)\)\.split\(\)/)?.[1] ?? "";
+    const words = Array.from(block.matchAll(/"([^"]+)"/g)).flatMap((m) => m[1]!.split(/\s+/)).filter(Boolean);
+    expect(words.length).toBeGreaterThan(20);
+    for (const word of words) expect(HOUSE_STYLE_RULES.toLowerCase(), word).toContain(word.toLowerCase());
   });
 
   it("builds context with approved rows only", async () => {

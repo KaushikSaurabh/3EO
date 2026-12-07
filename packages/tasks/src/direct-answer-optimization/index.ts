@@ -70,7 +70,7 @@ export const directAnswerOptimizationTask: TaskModule = {
 
         const styleContext = await buildStyleContext(ctx.db, ctx.tenantId, "direct_answer_suggestions");
         const finalPrompt = styleContext ? styleContext + input.prompt : input.prompt;
-        const draftResult = await ctx.clients.llm.draftWithLintGate(finalPrompt);
+        const draftResult = await ctx.clients.llm.draftWithLintGate(finalPrompt, undefined, { profile: "structured" });
 
         const status = draftResult.lintPassed ? "pending_review" : "lint_failed";
         const storageRef = "inline";

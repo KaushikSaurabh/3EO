@@ -1,4 +1,4 @@
-import type { LlmClient, LlmDraftResult } from "@3eo/tasks";
+import type { LintProfile, LlmClient, LlmDraftResult } from "@3eo/tasks";
 
 export interface LlmRouterEntry {
   /** Provider name for logging/test-result labeling only - not read by the
@@ -41,7 +41,7 @@ export function createLlmRouter(
   let rotateIndex = 0;
 
   return {
-    async draftWithLintGate(prompt: string, maxAttempts?: number): Promise<LlmDraftResult> {
+    async draftWithLintGate(prompt: string, maxAttempts?: number, options?: { profile?: LintProfile }): Promise<LlmDraftResult> {
       const order =
         policy === "rotate"
           ? [...entries.slice(rotateIndex), ...entries.slice(0, rotateIndex)]
@@ -54,7 +54,7 @@ export function createLlmRouter(
       const failures: string[] = [];
       for (const entry of order) {
         try {
-          return await entry.client.draftWithLintGate(prompt, maxAttempts);
+          return await entry.client.draftWithLintGate(prompt, maxAttempts, options);
         } catch (err) {
           failures.push(`${entry.name}: ${err instanceof Error ? err.message : String(err)}`);
         }

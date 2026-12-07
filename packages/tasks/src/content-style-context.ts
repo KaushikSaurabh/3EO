@@ -1,6 +1,28 @@
 import type { StepContext } from "./types.js";
 
+// Standing house-style rules, given to the model BEFORE it drafts so it does not have to learn them
+// from a failed lint. These mirror scripts/ai_tell_lint.py (which enforces them) and
+// CONTENT_STANDARDS.md. Keep the three in step: change a rule in all of them.
+export const HOUSE_STYLE_RULES = [
+  "House style (hard rules; a draft that breaks them is rejected):",
+  "- Never use an em dash or an en dash between words. Write a spaced hyphen ( - ). Numeric ranges: 2-3 days.",
+  "- Never use these words: delve, tapestry, testament to, underscore, pivotal, boasts, nestled, vibrant, foster, showcasing, highlighting, leverage, crucial, seamless, robust, game-changer, realm, navigating, landscape, multifaceted, nuanced, intricate, elevate, embark, unlock, harness, bustling, meticulous.",
+  "- Do not start a sentence with Moreover, Furthermore or Additionally.",
+  "- No \"not just X, but Y\" or \"not A, it's B\". State the claim directly. At most one per piece.",
+  "- No chat phrases such as \"Let's dive in\". No \"experts argue\" or \"many believe\" without naming the source.",
+  "- Say \"is\", not \"serves as\" or \"stands as\". Use plain verbs and concrete words. Cut words that do no work.",
+  "- Every number needs a named source and year. Never invent figures.",
+].join("\n");
+
 export async function buildStyleContext(
+  db: StepContext["db"],
+  tenantId: string,
+  kind: string
+): Promise<string> {
+  return `${HOUSE_STYLE_RULES}\n\n${await buildHistoryContext(db, tenantId, kind)}`;
+}
+
+async function buildHistoryContext(
   db: StepContext["db"],
   tenantId: string,
   kind: string

@@ -119,7 +119,7 @@ export const competitorBattlecardsTask: TaskModule = {
         const styleContext = await buildStyleContext(ctx.db, ctx.tenantId, "competitor_battlecard");
         const finalPrompt = styleContext ? styleContext + "\n" + promptBody : promptBody;
 
-        const draftResult = await ctx.clients.llm.draftWithLintGate(finalPrompt);
+        const draftResult = await ctx.clients.llm.draftWithLintGate(finalPrompt, undefined, { profile: "structured" });
 
         const today = new Date().toISOString().split("T")[0]!;
         const status = draftResult.lintPassed ? "pending_review" : "lint_failed";

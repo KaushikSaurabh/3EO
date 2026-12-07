@@ -100,7 +100,7 @@ Return ONLY a valid JSON-LD <script type="application/ld+json"> block or a bare 
 
           const styleContext = await buildStyleContext(ctx.db, ctx.tenantId, "schema_json");
           const finalPrompt = styleContext ? styleContext + prompt : prompt;
-          const draftResult = await ctx.clients.llm.draftWithLintGate(finalPrompt);
+          const draftResult = await ctx.clients.llm.draftWithLintGate(finalPrompt, undefined, { profile: "structured" });
           let generatedContent = draftResult.content.trim();
 
           // Strip markdown code blocks if the LLM still returns them despite instructions

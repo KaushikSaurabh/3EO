@@ -61,7 +61,7 @@ ${JSON.stringify(findingsToPrompt, null, 2)}`;
         const styleContext = await buildStyleContext(ctx.db, ctx.tenantId, "internal_linking_remediation");
         const finalPrompt = styleContext ? `${styleContext}\n\n${input.promptBase}` : input.promptBase;
 
-        const draftResult = await ctx.clients.llm.draftWithLintGate(finalPrompt);
+        const draftResult = await ctx.clients.llm.draftWithLintGate(finalPrompt, undefined, { profile: "structured" });
         
         const today = new Date().toISOString().split("T")[0];
         const status = draftResult.lintPassed ? "pending_review" : "lint_failed";

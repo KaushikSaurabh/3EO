@@ -145,11 +145,17 @@ export interface LlmDraftResult {
   lintOutput: string;
 }
 
+/** Which lint rules apply. "prose" (default) is long-form writing, every check incl. sentence-length
+ * variety. "structured" is FAQs, bullet lists, tables and remediation steps, where short even
+ * sentences are the correct shape: burstiness is reported but does not gate. All other tells stay
+ * equally strict. See scripts/ai_tell_lint.py. */
+export type LintProfile = "prose" | "structured";
+
 export interface LlmClient {
   /** Drafts content, running it through the ai_tell_lint gate with capped
    * retries; `lintPassed: false` on the final attempt means the caller
    * should surface a `lint_failed` status, not silently ship the draft. */
-  draftWithLintGate(prompt: string, maxAttempts?: number): Promise<LlmDraftResult>;
+  draftWithLintGate(prompt: string, maxAttempts?: number, options?: { profile?: LintProfile }): Promise<LlmDraftResult>;
   describeImage?(imageUrl: string, instructions?: string): Promise<{ content: string }>;
 }
 

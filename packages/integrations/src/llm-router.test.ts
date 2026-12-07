@@ -67,7 +67,7 @@ describe("createLlmRouter", () => {
     const result = await router.draftWithLintGate("prompt");
 
     expect(result).toBe(okResult);
-    expect(client.draftWithLintGate).toHaveBeenCalledWith("prompt", undefined);
+    expect(client.draftWithLintGate).toHaveBeenCalledWith("prompt", undefined, undefined);
   });
 
   it("falls through to the next provider on a hard failure", async () => {
@@ -100,6 +100,18 @@ describe("createLlmRouter", () => {
     expect(secondary.draftWithLintGate).not.toHaveBeenCalled();
   });
 
+  it("passes the lint profile through to the provider client, including on fallback", async () => {
+    const a = fakeClient(new Error("a is down"));
+    const b = fakeClient(okResult);
+    const router = createLlmRouter([
+      { name: "anthropic", client: a },
+      { name: "groq", client: b },
+    ]);
+    await router.draftWithLintGate("prompt", 2, { profile: "structured" });
+    expect(a.draftWithLintGate).toHaveBeenCalledWith("prompt", 2, { profile: "structured" });
+    expect(b.draftWithLintGate).toHaveBeenCalledWith("prompt", 2, { profile: "structured" });
+  });
+
   it("throws a combined error listing every provider's failure when all fail", async () => {
     const a = fakeClient(new Error("a is down"));
     const b = fakeClient(new Error("b is down"));
@@ -120,8 +132,8 @@ describe("createLlmRouter", () => {
     await router.draftWithLintGate("second");
 
     // First call should try "a" first, second call should try "b" first.
-    expect(a.draftWithLintGate).toHaveBeenNthCalledWith(1, "first", undefined);
-    expect(b.draftWithLintGate).toHaveBeenNthCalledWith(1, "second", undefined);
+    expect(a.draftWithLintGate).toHaveBeenNthCalledWith(1, "first", undefined, undefined);
+    expect(b.draftWithLintGate).toHaveBeenNthCalledWith(1, "second", undefined, undefined);
   });
 });
 

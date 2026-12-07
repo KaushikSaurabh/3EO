@@ -4,7 +4,14 @@ Free, local, stdlib-only. Not a detector; a stylometric linter that catches
 what detectors AND human editors catch. Goal: reduce tells, not hit 0%.
 
 Usage:  python ai_tell_lint.py "file.docx"
-        python ai_tell_lint.py "file.md"
+        python ai_tell_lint.py "file.md" [--profile prose|structured]
+
+Profiles (the gate in packages/integrations/src/llm.ts passes one per artifact kind):
+  prose       (default) long-form writing; every check applies, incl. sentence-length variety.
+  structured  FAQs, bullet lists, tables, remediation steps. Short even sentences are the correct
+              shape there (and what answer engines quote), so burstiness is reported but does NOT
+              gate. Every other tell (banned vocab, dashes, negative parallelism, chat residue)
+              stays exactly as strict. Rule source: web-practice writing/craft.md "Honest limits".
 """
 import sys, re, zipfile, statistics
 try:
@@ -17,8 +24,16 @@ W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
 # ponytail: hardcoded lists, not a config file. Edit inline when a new tell shows up.
 BANNED = ("delve tapestry boasts realm testament navigating landscape robust seamless "
           "leverage underscore multifaceted crucial pivotal foster nuanced intricate "
-          "elevate embark unlock harness bustling meticulous").split()
-EMDASH = ('—', '–')
+          "elevate embark unlock harness bustling meticulous "
+          "nestled vibrant showcasing highlighting game-changer").split()
+# Sentence-opening connectives the house style bans (web-practice writing/craft.md).
+BANNED_OPENERS = r'(?:^|[.?!]\s+)(moreover|furthermore|additionally)\b'
+# Chat residue: a model talking to the reader instead of writing the piece.
+CHAT_RESIDUE = r"\b(let'?s (dive|explore|unpack|break)|dive (in|into)|in this (article|post|guide|piece),? (we|i)('ll| will)|i hope this helps|as an ai\b)"
+WEASEL = r'\b(experts|researchers|studies|critics|many|some)\s+(argue|say|suggest|believe|claim)\b'
+COPULA_AVOID = r'\b(serves?|stands?|acts?|functions?) as\b'
+# "not just X, but Y" / "not A, it's B": the #1 GPT signature. House limit is 0-1.
+NEG_PARALLEL = r"\bnot (just|only|merely|simply)\b[^.?!]{0,80}\bbut\b|\bnot (?:an? )?[^.,?!]{1,40}, (?:it'?s|it is|but)\b"
 
 def get_text(path):
     if path.lower().endswith('.docx'):
@@ -36,7 +51,7 @@ def get_text(path):
     raw = re.split(r'## References|## Self-check', raw)[0]
     return [ln.strip() for ln in raw.splitlines() if ln.strip() and not ln.startswith('#')]
 
-def lint(path):
+def lint(path, profile='prose'):
     paras = get_text(path)
     body = ' '.join(p for p in paras if len(p.split()) > 12)  # skip headings/byline
     sents = [s.strip() for s in re.split(r'(?<=[.?!])\s+', body) if s.strip()]
@@ -49,7 +64,10 @@ def lint(path):
 
     # 1. burstiness (LOW stdev is the tell; here we flag if TOO uniform)
     sd = round(statistics.pstdev(lens), 1) if lens else 0
-    if sd < 7:
+    if sd < 7 and profile == 'structured':
+        # FAQ answers, bullets and table cells are uniform by design; reported, never gating.
+        findings.append(('LOW', f"Burstiness stdev {sd} - uniform, expected for structured content (not gating)"))
+    elif sd < 7:
         findings.append(('HIGH', f"Burstiness stdev {sd} - too uniform, vary sentence length"))
     else:
         findings.append(('ok', f"Burstiness stdev {sd} - fine (>=7)"))
@@ -71,13 +89,26 @@ def lint(path):
 
     # 5. banned AI vocab
     hits = sorted({w for w in BANNED if re.search(rf'\b{w}\w*\b', body, re.I)})
+    hits += sorted({m.lower() for m in re.findall(BANNED_OPENERS, body, re.I)})
     if hits: findings.append(('HIGH', f"Banned vocab: {', '.join(hits)}"))
     else: findings.append(('ok', "Banned vocab: none"))
 
-    # 6. em/en dashes (house rule)
-    dash = sum(body.count(d) for d in EMDASH)
-    if dash: findings.append(('HIGH', f"Em/en dashes in body: {dash} (must be 0)"))
-    else: findings.append(('ok', "Em/en dashes: 0"))
+    # 5b. chat residue, negative parallelism (limit 1), weasel attribution, copula avoidance
+    residue = len(re.findall(CHAT_RESIDUE, body, re.I))
+    if residue: findings.append(('HIGH', f"Chat residue (\"let's dive in\" style): {residue} (must be 0)"))
+    npar = len(re.findall(NEG_PARALLEL, body, re.I))
+    flag('HIGH', "Negative parallelism (not just X but Y / not A, it's B)", npar, 1,
+         "the #1 GPT signature; one for deliberate effect, rewrite the rest as positive statements")
+    flag('MED', "Weasel attribution (experts argue / many believe)", len(re.findall(WEASEL, body, re.I)), 0,
+         "name the source or drop the claim")
+    flag('MED', "Copula avoidance (serves as / stands as)", len(re.findall(COPULA_AVOID, body, re.I)), 1,
+         "say 'is' or use a real verb")
+
+    # 6. dashes (house rule): no em dash anywhere; en dash only inside numeric/time ranges.
+    em = body.count('—')
+    en_prose = len(re.findall('[A-Za-z]\\s*–\\s*[A-Za-z]', body))
+    if em or en_prose: findings.append(('HIGH', f"Dashes in body: {em} em, {en_prose} en between words (must be 0; en dash is for numeric ranges only)"))
+    else: findings.append(('ok', "Dashes: none (en dash only in numeric ranges)"))
 
     # 7. triads (word. word. word. fragment stacking) - templated cadence
     triads = len(re.findall(r'(?<=[.?!])\s+\w[\w\s]{1,18}\.\s+\w[\w\s]{1,18}\.\s+\w[\w\s]{1,18}\.', body))
@@ -151,9 +182,15 @@ def lint(path):
     return findings
 
 if __name__ == '__main__':
-    if len(sys.argv) < 2:
-        print("usage: python ai_tell_lint.py <file.md|file.docx>"); sys.exit(1)
-    lint(sys.argv[1])
+    argv = sys.argv[1:]
+    profile = 'prose'
+    if '--profile' in argv:
+        i = argv.index('--profile')
+        profile = argv[i + 1] if i + 1 < len(argv) else ''
+        del argv[i:i + 2]
+    if not argv or profile not in ('prose', 'structured'):
+        print("usage: python ai_tell_lint.py <file.md|file.docx> [--profile prose|structured]"); sys.exit(1)
+    lint(argv[0], profile)
 
 # demo self-check: synthetic AI-ish text must trip the negation + copula flags.
 def _demo():
@@ -169,4 +206,30 @@ def _demo():
     assert any('Negation' in m and s=='HIGH' for s,m in fs), "should flag negation tic"
     assert any('Copula' in m for s,m in fs), "should flag copula openers"
     assert any('Hotspot' in m and s=='MED' for s,m in fs), "should surface per-sentence hotspots"
+
+    def run(text, profile='prose'):
+        g = tempfile.NamedTemporaryFile('w', suffix='.md', delete=False, encoding='utf-8')
+        g.write("---\nx\n---\n" + text); g.close()
+        try: return lint(g.name, profile)
+        finally: os.unlink(g.name)
+    high = lambda fs: [m for s, m in fs if s == 'HIGH']
+
+    # structured profile: uniform FAQ-style sentences must not gate; the same text still gates as prose.
+    uniform = ("The sitemap returns a 404 error for every crawler request today. Check the sitemap address "
+               "in the server configuration and fix the path right away. Submit the corrected sitemap to "
+               "Google Search Console after the path is live again. Recheck the report two days later to "
+               "confirm that Google reads every page in the file.")
+    assert any('Burstiness' in m for m in high(run(uniform, 'prose'))), "prose must still gate on burstiness"
+    assert not any('Burstiness' in m for m in high(run(uniform, 'structured'))), "structured must not gate on burstiness"
+    # ...but every other tell still gates under the structured profile.
+    assert any('Banned vocab' in m for m in high(run(uniform + " We leverage a robust approach.", 'structured')))
+    assert any('Dashes' in m for m in high(run(uniform + " The fix — though simple — matters.", 'structured')))
+    assert any('Chat residue' in m for m in high(run(uniform + " Let's dive in to the details now.", 'structured')))
+    assert any('Negative parallelism' in m for m in high(run(
+        uniform + " It is not just a sitemap fix, but a crawl fix. It is not only speed, but also trust.", 'structured')))
+    # moreover/furthermore/additionally as sentence openers are banned
+    assert any('moreover' in m for m in high(run(uniform + " Moreover, the page loads faster.", 'structured')))
+    # en dash is fine inside numeric ranges, banned between words
+    assert not any('Dashes' in m for m in high(run(uniform + " Allow 2–3 days for Google to recrawl.", 'structured')))
+    assert any('Dashes' in m for m in high(run(uniform + " The crawl–index gap shrinks.", 'structured')))
     print("demo ok")

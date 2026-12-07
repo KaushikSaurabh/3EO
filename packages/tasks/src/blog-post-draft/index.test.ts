@@ -83,7 +83,11 @@ describe("blogPostDraftTask 'draft' step", () => {
       periodEnd: "2026-01-31",
     });
 
-    expect(mockCtx.clients.llm!.draftWithLintGate).toHaveBeenCalledWith("test");
+    expect(mockCtx.clients.llm!.draftWithLintGate).toHaveBeenCalledWith(expect.stringContaining("House style (hard rules"));
+    const call = vi.mocked(mockCtx.clients.llm!.draftWithLintGate).mock.calls[0]!;
+    expect(call[0]).toContain("test");
+    // long-form prose keeps the full lint (incl. sentence-length variety): no relaxed profile
+    expect(call).toHaveLength(1);
     expect(insertIntoFn).toHaveBeenCalledWith("artifacts");
     expect(valuesFn).toHaveBeenCalledWith(expect.objectContaining({
       kind: "blog_post_draft",

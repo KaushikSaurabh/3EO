@@ -90,7 +90,7 @@ export const onPageContentHealthTask: TaskModule = {
 
         const styleContext = await buildStyleContext(ctx.db, ctx.tenantId, "content_health_triage");
         const finalPrompt = styleContext ? styleContext + input.prompt : input.prompt;
-        const draftResult = await ctx.clients.llm.draftWithLintGate(finalPrompt);
+        const draftResult = await ctx.clients.llm.draftWithLintGate(finalPrompt, undefined, { profile: "structured" });
 
         const status = draftResult.lintPassed ? "pending_review" : "lint_failed";
         const storageRef = "inline";

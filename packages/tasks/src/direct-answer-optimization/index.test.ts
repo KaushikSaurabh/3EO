@@ -80,7 +80,8 @@ describe("directAnswerOptimizationTask 'draft' step", () => {
       periodEnd: "2026-01-31",
     });
 
-    expect(mockCtx.clients.llm!.draftWithLintGate).toHaveBeenCalledWith("test");
+    expect(mockCtx.clients.llm!.draftWithLintGate).toHaveBeenCalledWith(expect.stringContaining("House style (hard rules"), undefined, { profile: "structured" });
+    expect(vi.mocked(mockCtx.clients.llm!.draftWithLintGate).mock.calls[0]![0]).toContain("test");
     expect(insertIntoFn).toHaveBeenCalledWith("artifacts");
     expect(valuesFn).toHaveBeenCalledWith(expect.objectContaining({
       kind: "direct_answer_suggestions",

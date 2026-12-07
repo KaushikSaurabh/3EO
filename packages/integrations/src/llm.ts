@@ -4,7 +4,7 @@ import * as fs from "node:fs/promises";
 import * as crypto from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import type { LlmClient, LlmDraftResult } from "@3eo/tasks";
+import type { LintProfile, LlmClient, LlmDraftResult } from "@3eo/tasks";
 import { validateDnsAndIp } from "./crawler.js";
 
 // describeImage's imageUrl comes from a crawled page (image-alt-audit's
@@ -218,8 +218,9 @@ export function createLlmClient(
   const promisedExecFile = promisify(rawExecFileFn);
 
   return {
-    async draftWithLintGate(prompt: string, maxAttempts?: number): Promise<LlmDraftResult> {
+    async draftWithLintGate(prompt: string, maxAttempts?: number, gateOptions?: { profile?: LintProfile }): Promise<LlmDraftResult> {
       const attemptsLimit = maxAttempts ?? defaultMaxAttempts;
+      const profile: LintProfile = gateOptions?.profile ?? "prose";
 
       let attempts = 0;
       let lastLintOutput = "";
@@ -277,7 +278,7 @@ export function createLlmClient(
         await fs.writeFile(tmpFilePath, contentText, "utf8");
 
         try {
-          const { stdout } = await promisedExecFile(pythonBin, [lintScriptPath, tmpFilePath]);
+          const { stdout } = await promisedExecFile(pythonBin, [lintScriptPath, tmpFilePath, "--profile", profile]);
           lastLintOutput = stdout as string;
 
           const match = lastLintOutput.match(/(\d+)\s+high-severity tell\(s\)/);

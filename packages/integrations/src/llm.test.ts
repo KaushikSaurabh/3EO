@@ -30,6 +30,24 @@ describe("LlmClient", () => {
     } as unknown as Response);
   }
 
+  it("lints with the prose profile by default and the structured profile when asked", async () => {
+    const lintArgs: string[][] = [];
+    mockExecFile.mockImplementation((_cmd, args, cb) => {
+      lintArgs.push(args as string[]);
+      cb(null, { stdout: "0 high-severity tell(s). Fix these first." });
+    });
+    const client = createLlmClient("fake-key", { fetchFn: mockFetch as typeof fetch, execFileFn: mockExecFile as any });
+
+    setupMockFetch("Some text");
+    await client.draftWithLintGate("Prompt");
+    setupMockFetch("Some FAQ text");
+    await client.draftWithLintGate("Prompt", undefined, { profile: "structured" });
+
+    const profileOf = (args: string[]) => args[args.indexOf("--profile") + 1];
+    expect(profileOf(lintArgs[0]!)).toBe("prose");
+    expect(profileOf(lintArgs[1]!)).toBe("structured");
+  });
+
   it("returns content successfully if first attempt lints clean", async () => {
     setupMockFetch("Great AI text");
     mockExecFile.mockImplementation((_cmd, _args, cb) => {
