@@ -87,6 +87,10 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "reports", label: "Reports", href: "/reports",
     destination: "Monthly reports · Audit reports", prefixes: ["/reports"],
   },
+  {
+    id: "settings", label: "Settings", href: "/settings/brand",
+    destination: "Brand setup · Sources · Limits", prefixes: ["/settings"],
+  },
 ];
 
 export function isGroupActive(pathname: string, group: NavGroup) {
