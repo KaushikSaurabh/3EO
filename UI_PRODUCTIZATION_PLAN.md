@@ -137,8 +137,10 @@ must be visible there too.
      applied to prod, schedule inserted, added to `seed.ts`. First real run pending.
    - **`sitemap-review`** audited `/sitemap.xml`; the site's is `/sitemap-index.xml`. Optional
      `site/sitemap_url` property now supported and set for the pilot.
-   - **OPEN:** `rank-tracking` and `competitor-serp-benchmark` succeed with zero output every
-     week (no `serp_rank_position` rows). Needs a decision on surfacing "nothing processed".
+   - **`rank-tracking` / `competitor-serp-benchmark`** succeeded with zero output every week (every
+     keyword failed against the DataForSEO sandbox, errors swallowed). Fixed in `568d146`: a visible
+     `serp_check_failed` finding when nothing could be checked, upserted `keyword_not_ranked`,
+     `keywordsProcessed/Failed` in the step result. Waiting on the next weekly run to confirm.
 10. **`finding_type` filter is now a real SQL predicate** in `fetchFindingsList`; the in-memory
     scan across all pages is gone.
 11. **Next UI round: Organization / Brand / People settings and brand onboarding** (migration
