@@ -9,9 +9,9 @@ export const HOUSE_STYLE_RULES = [
   "- Never use these words: delve, tapestry, testament to, underscore, pivotal, boasts, nestled, vibrant, foster, showcasing, highlighting, leverage, crucial, seamless, robust, game-changer, realm, navigating, landscape, multifaceted, nuanced, intricate, elevate, embark, unlock, harness, bustling, meticulous.",
   "- Do not start a sentence with Moreover, Furthermore or Additionally.",
   "- No \"not just X, but Y\" or \"not A, it's B\". State the claim directly. At most one per piece.",
-  "- No chat phrases such as \"Let's dive in\". No \"experts argue\" or \"many believe\" without naming the source.",
+  "- No chat phrases such as \"Let's dive in\". No \"experts argue\" or \"many believe\" with no source to show.",
   "- Say \"is\", not \"serves as\" or \"stands as\". Use plain verbs and concrete words. Cut words that do no work.",
-  "- Every number needs a named source and year. Never invent figures.",
+  "- Use a figure, date or source only if it is given in the material you were supplied. Never invent one: if you lack it, keep the sentence general or write [SOURCE NEEDED: what to look up].",
 ].join("\n");
 
 export async function buildStyleContext(

@@ -43,7 +43,7 @@ Look for:
 NON-NEGOTIABLE CONTENT STANDARDS:
 1. No em-dash (—) anywhere. Use en-dash (–) only in numeric/time ranges.
 2. No AI-writing tells. Banned vocabulary: delve, tapestry, testament to, underscore, pivotal, boasts, nestled, vibrant, foster, showcasing, highlighting, leverage, crucial, seamless, robust, game-changer, realm, navigating, landscape, multifaceted, nuanced, intricate, elevate, embark, unlock, harness, bustling, meticulous. Do not use moreover/furthermore/additionally as sentence openers. Negative parallelism ("not just X, but Y") is limited to 0-1 max. Copula-opener monotony ("It is", "That is", "There are" to start sentences) is limited to <=3 per piece.
-3. Every stat/figure needs a real named source + year - no invented numbers or guessed URLs.
+3. Use only figures that appear in the page text you were given or in a source it names - never invent numbers, sources or URLs.
 4. Never reveal production methods/tools in client-facing output - describe findings and recommendations, not how the pipeline generated them.`;
 
   return brief;

@@ -1,5 +1,6 @@
 import type { StepContext, TaskModule } from "../types.js";
 import { buildStyleContext } from "../content-style-context.js";
+import { flagUnsourcedSpecifics } from "./../article-writer/flag-specifics.js";
 import { sql } from "kysely";
 
 export interface CompetitorBattlecardsInput {
@@ -114,12 +115,26 @@ export const competitorBattlecardsTask: TaskModule = {
         promptBody += `- Core strengths of ${brandName} against this competitor.\n`;
         promptBody += `- Key weaknesses or gaps where the competitor outperforms.\n`;
         promptBody += `- Strategic recommendations for positioning ${brandName} against them in AI overviews and general SEO.\n\n`;
-        promptBody += `Base your assessment on general industry knowledge of these brands and any provided metrics. Do NOT fabricate specific metric numbers not provided above.`;
+        // Same lesson as the article writer: a model with no web access invents specifics when asked for substance,
+        // and this one makes claims about third-party companies.
+        promptBody += `You have no web access and know these companies only from general public knowledge. Write only qualitative points you are confident are widely known.
+`;
+        promptBody += `State no figures, dates, prices, customer counts, rankings, funding or named product features unless they are given above. Never put a source in brackets or parentheses.
+`;
+        promptBody += `Mark any claim about a competitor that you are not certain is true with [CHECK] straight after it. Where a metric or fact would help but you do not have it, write [SOURCE NEEDED: what to look up]. A human verifies every marker before this is approved.`;
 
         const styleContext = await buildStyleContext(ctx.db, ctx.tenantId, "competitor_battlecard");
         const finalPrompt = styleContext ? styleContext + "\n" + promptBody : promptBody;
 
         const draftResult = await ctx.clients.llm.draftWithLintGate(finalPrompt, undefined, { profile: "structured" });
+
+        // The model cannot be trusted to flag its own inventions: mark every unmarked sentence with a figure or citation.
+        const flagged = flagUnsourcedSpecifics(draftResult.content);
+        const flagNote = flagged.flagged > 0
+          ? `
+
+Automatic fact check: ${flagged.flagged} sentence${flagged.flagged === 1 ? "" : "s"} with a figure, date or citation ${flagged.flagged === 1 ? "was" : "were"} marked [CHECK] because the writer cannot look facts up.`
+          : "";
 
         const today = new Date().toISOString().split("T")[0]!;
         const status = draftResult.lintPassed ? "pending_review" : "lint_failed";
@@ -133,10 +148,10 @@ export const competitorBattlecardsTask: TaskModule = {
             period_start: today,
             period_end: today,
             storage_ref: "inline",
-            content: draftResult.content,
+            content: flagged.text,
             status: status,
             attempt_count: draftResult.attempts,
-            lint_output: draftResult.lintOutput || null,
+            lint_output: draftResult.lintOutput ? draftResult.lintOutput + flagNote : flagNote || null,
           })
           .execute();
 

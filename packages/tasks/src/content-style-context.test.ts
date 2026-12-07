@@ -114,3 +114,15 @@ describe("buildStyleContext", () => {
     expect(result).toContain("- Error C");
   });
 });
+
+describe("house style rules on facts", () => {
+  it("never tell a model without web access to cite a named source for every number (it invents the source)", () => {
+    expect(HOUSE_STYLE_RULES).not.toMatch(/named source and year/i);
+    expect(HOUSE_STYLE_RULES).not.toMatch(/Every number needs/i);
+  });
+  it("say figures, dates and sources come only from supplied material, never invented, with a way to leave a gap", () => {
+    expect(HOUSE_STYLE_RULES).toContain("only if it is given in the material you were supplied");
+    expect(HOUSE_STYLE_RULES).toContain("Never invent one");
+    expect(HOUSE_STYLE_RULES).toContain("[SOURCE NEEDED: what to look up]");
+  });
+});

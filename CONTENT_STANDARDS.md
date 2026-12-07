@@ -19,6 +19,13 @@ pull those sections in. This file is the whole reference; don't vendor RightWrit
    monotony (It is/That is/There are to start sentences) ≤3 per piece.
 3. **Every stat/figure needs a real named source + year** - no invented numbers, no guessed
    URLs. Applies to any client-facing report content this pipeline drafts.
+   **How this is met for model-written drafts (articles, battlecards):** a model with no web
+   access cannot supply a real source; told to cite one, it INVENTS one (the first real article,
+   2026-12-07, cited a press release, a memo and a survey that do not exist). So the model is told
+   to write no figures, dates or named documents, and to leave `[SOURCE NEEDED: what to look up]`
+   where a source would help; a human adds the verified figure and source. Code marks any
+   sentence with a figure or citation as `[CHECK]` (`article-writer/flag-specifics.ts`) and the
+   reviewer resolves every marker before approving.
 4. **Never reveal production methods/tools in client-facing output** (audit-report,
    monthly-report content) - describe findings and recommendations, not how the pipeline
    generated them.
