@@ -10,6 +10,9 @@ const nextConfig: NextConfig = {
   // harmful (they're scoped to apps/web, never touched the real root
   // files), but disabled so they don't keep reappearing on every dev run.
   agentRules: false,
+  // The app uses no next/image. Turning optimization off removes the /_next/image
+  // endpoint (an unauthenticated attack surface with past memory-safety advisories).
+  images: { unoptimized: true },
   // @3eo/db's own source uses NodeNext-style ".js" specifiers for sibling
   // .ts files (e.g. `export * from "./types.js"`) - correct for its
   // primary consumers (tsx, vitest, tsc's own Node16/NodeNext resolution),

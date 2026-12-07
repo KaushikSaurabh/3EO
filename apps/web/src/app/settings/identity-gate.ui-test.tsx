@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import PeoplePage from "./people/page";
 import OrganizationPage from "./organization/page";
 
@@ -14,42 +14,46 @@ const VIEW = {
   members: [{ id: "m1", email: "secret.member@a.test", name: null, role: "owner", brandNames: "all" }],
   invites: [{ id: "i1", email: "secret.invitee@a.test", role: "viewer", invitedBy: "secret.member@a.test", expiresAt: new Date("2027-01-01T00:00:00Z"), expired: false }],
 };
+const as = (role: string) => mocks.tenant.mockResolvedValue({ id: "t1", name: "Brand One", role });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.tenant.mockResolvedValue({ id: "t1", name: "Brand One" });
   mocks.view.mockResolvedValue(VIEW);
 });
-afterEach(() => { delete process.env.IDENTITY_PAGES_ENABLED; });
 
-describe("identity pages are off until sign-in exists", () => {
+describe("members and organization are for owners and admins only", () => {
   for (const [name, Page] of [["People", PeoplePage], ["Organization", OrganizationPage]] as const) {
-    it(`${name}: default off shows a notice, never queries, never prints emails`, async () => {
-      const html = renderToStaticMarkup(await Page());
-      expect(html).toContain("Not available until sign-in is set up");
-      expect(mocks.view).not.toHaveBeenCalled();
-      expect(html).not.toContain("secret.");
-    });
+    for (const role of ["editor", "viewer"]) {
+      it(`${name}: ${role} sees a refusal, no query runs, no email is printed`, async () => {
+        as(role);
+        const html = renderToStaticMarkup(await Page());
+        expect(html).toContain("Only owners and admins can see this");
+        expect(mocks.view).not.toHaveBeenCalled();
+        expect(html).not.toContain("secret.");
+      });
+    }
+  }
 
-    it(`${name}: any value other than "true" stays off`, async () => {
-      process.env.IDENTITY_PAGES_ENABLED = "1";
-      await Page();
-      expect(mocks.view).not.toHaveBeenCalled();
+  for (const role of ["owner", "admin"]) {
+    it(`People: ${role} sees members and invites`, async () => {
+      as(role);
+      const html = renderToStaticMarkup(await PeoplePage());
+      expect(mocks.view).toHaveBeenCalledTimes(1);
+      expect(html).toContain("secret.member@a.test");
+      expect(html).toContain("secret.invitee@a.test");
     });
   }
 
-  it("People: explicit opt-in renders members and invites", async () => {
-    process.env.IDENTITY_PAGES_ENABLED = "true";
-    const html = renderToStaticMarkup(await PeoplePage());
-    expect(mocks.view).toHaveBeenCalledTimes(1);
-    expect(html).toContain("secret.member@a.test");
-    expect(html).toContain("secret.invitee@a.test");
-  });
-
-  it("Organization: explicit opt-in renders the organization", async () => {
-    process.env.IDENTITY_PAGES_ENABLED = "true";
+  it("Organization: an admin sees the organization", async () => {
+    as("admin");
     const html = renderToStaticMarkup(await OrganizationPage());
     expect(html).toContain("Org A");
     expect(html).toContain("Brand One");
+  });
+
+  it("no accessible brand renders the empty state without querying", async () => {
+    mocks.tenant.mockResolvedValue(null);
+    expect(renderToStaticMarkup(await PeoplePage())).toContain("No tenant found");
+    expect(mocks.view).not.toHaveBeenCalled();
   });
 });

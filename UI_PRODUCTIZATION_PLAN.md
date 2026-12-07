@@ -147,12 +147,15 @@ must be visible there too.
     `0023` is applied but unwired; every page still resolves the single pilot tenant).
     Runner move to Railway remains a deliberate later step (GitLab CI works).
 12. **Read-only Settings pages built** (`/settings/brand`, `/settings/organization`, `/settings/people`).
-    **The whole web app is unauthenticated** - it is a local/pilot tool and must NOT be deployed
-    anywhere reachable until sign-in exists (blocks every write flow too: create brand, invite, roles).
-    Organization and People print member/invitee emails, so they are OFF by default and only render
-    with `IDENTITY_PAGES_ENABLED=true` (the data query is skipped when off; test: `identity-gate.ui-test.tsx`).
-    Next: choose the auth provider (`users.auth_provider`/`external_id` are nullable on purpose), then
-    gate every page + data read on the caller's membership before building any mutation.
+    **Sign-in built 2026-12-07 (Supabase Auth, magic link, invitation-only).** Supabase proves identity;
+    our `users`/`organization_members`/`member_brand_access` decide access. `fetchPilotTenant` is the single
+    authorization choke point (signed out -> /login; else the oldest brand the person may open, with role),
+    `src/proxy.ts` is only the first layer, and `auth-guard.test.ts` fails if any page skips the choke point.
+    People/Organization are owners+admins only. First owner bootstrapped in prod: Buzzard Pro / Demo Tenant
+    (`npm run db:bootstrap-owner`). Next on 16.5.0 (was 16.3.8, flagged advisories); image optimizer off.
+    **Still open:** Supabase dashboard redirect URL + custom SMTP (see `apps/web/README.md`), HTTPS/production
+    site URL before any deploy, then the write flows (invite, roles, brand creation) and run-time enforcement
+    of the Tier C budget.
 
 Everything else below (pillar retagging, OSS feature scope) reflects real discussion and was
 never blocked on the UI question. The §1/§3 nav/IA content below is superseded by item 7 and

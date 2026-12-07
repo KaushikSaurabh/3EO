@@ -9,6 +9,7 @@
   "scripts": {
     "build": "tsc -b",
     "db:dev": "node --import tsx/esm packages/db/src/bin/dev-db.ts",
+    "db:bootstrap-owner": "node --import tsx/esm packages/db/src/bin/bootstrap-owner.ts",
     "pretest": "node scripts/kill-stray-test-pg.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
