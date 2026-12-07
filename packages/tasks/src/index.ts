@@ -13,6 +13,7 @@ export { internalLinkingAuditTask, type InternalLinkingAuditStepInput } from "./
 export { monthlyReportTask, type MonthlyReportInput } from "./monthly-report/index.js";
 export { auditReportTask, type AuditReportInput } from "./audit-report/index.js";
 export { blogPostDraftTask, type BlogPostDraftInput } from "./blog-post-draft/index.js";
+export { articleWriterTask, type ArticleWriterInput, composeArticlePrompt } from "./article-writer/index.js";
 export { backlinkAuditTask, type BacklinkAuditStepInput } from "./backlink-audit/index.js";
 export { onPageContentHealthTask, type OnPageContentHealthInput } from "./on-page-content-health/index.js";
 export { directAnswerOptimizationTask, type DirectAnswerOptimizationInput } from "./direct-answer-optimization/index.js";

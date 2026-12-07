@@ -17,6 +17,8 @@ export interface Database {
     reporting_timezone: Generated<string>;
     tier_c_enabled: Generated<boolean>;
     tier_c_monthly_budget_usd: Generated<string>; // NUMERIC comes back as string
+    // migrations/0025: how many articles this brand may request per calendar month (UTC).
+    monthly_article_cap: Generated<number>;
   };
   organizations: {
     id: Generated<string>;
@@ -77,7 +79,7 @@ export interface Database {
     id: Generated<string>;
     tenant_id: string;
     task_id: string;
-    cadence: "daily" | "weekly" | "monthly";
+    cadence: "hourly" | "daily" | "weekly" | "monthly";
     timezone: Generated<string>;
     next_run_at: Date;
     last_run_at: Date | null;
@@ -153,5 +155,19 @@ export interface Database {
     source: "dataforseo" | "llm" | "elmo";
     cost_usd: string;
     occurred_at: Generated<Date>;
+  };
+  // migrations/0025: a person's choice of article topic, queued for the runner's article-writer task.
+  article_requests: {
+    id: Generated<string>;
+    tenant_id: string;
+    topic: string;
+    topic_source: "suggested" | "custom";
+    status: Generated<"requested" | "generating" | "done" | "failed" | "cancelled">;
+    requested_by: string | null;
+    requested_at: Generated<Date>;
+    started_at: Date | null;
+    finished_at: Date | null;
+    artifact_id: string | null;
+    error: string | null;
   };
 }

@@ -26,3 +26,11 @@ describe("formatLogicalPeriod", () => {
     expect(formatLogicalPeriod("monthly", date)).toBe("2026-09");
   });
 });
+
+describe("hourly cadence (queue-draining tasks run on every tick)", () => {
+  it("gives a different period for each hour, so the once-per-period guard never blocks the next tick", () => {
+    expect(formatLogicalPeriod("hourly", new Date("2026-12-07T08:09:00Z"))).toBe("2026-12-07T08");
+    expect(formatLogicalPeriod("hourly", new Date("2026-12-07T16:08:00Z"))).toBe("2026-12-07T16");
+    expect(formatLogicalPeriod("hourly", new Date("2026-12-07T09:00:00Z"))).not.toBe(formatLogicalPeriod("hourly", new Date("2026-12-07T08:59:59Z")));
+  });
+});

@@ -15,6 +15,7 @@ import {
   monthlyReportTask,
   auditReportTask,
   blogPostDraftTask,
+  articleWriterTask,
   keywordResearchTask,
   backlinkAuditTask,
   onPageContentHealthTask,
@@ -414,6 +415,12 @@ export function createDefaultRegistry(): TaskRegistry {
       prepareInput: async (_trx, _tenantId, runId) => {
         return { runId, ...previousMonthRange() };
       },
+    },
+    // Drains the article requests people make in Studio (see migration 0025). Runs on every tick (hourly
+    // cadence); it reads its own queue, so the only input is the run id.
+    "article-writer": {
+      module: articleWriterTask,
+      prepareInput: async (_trx, _tenantId, runId) => ({ runId }),
     },
     "keyword-research": {
       module: keywordResearchTask,

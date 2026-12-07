@@ -1,0 +1,136 @@
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
+import { startTestDb, type TestDb } from "../../../db/src/test-db.js";
+import { withTenant } from "../../../db/src/client.js";
+import { articleWriterTask, composeArticlePrompt, MAX_PER_RUN } from "./index.js";
+import type { StepContext } from "../types.js";
+
+// Real Postgres incl. row-level security: this is the runner end of the "request an article" flow.
+describe("article-writer against real Postgres", () => {
+  let t: TestDb;
+  let tenantId: string;
+  let otherId: string;
+  let runId: string;
+  const step = articleWriterTask.steps[0]!;
+  const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+
+  const draft = (over: object = {}) => ({ content: "# Title\n\nBody text.", attempts: 1, lintPassed: true, lintOutput: "0 high-severity tell(s).", ...over });
+  const llm = (impl: (prompt: string) => Promise<unknown>) => ({ draftWithLintGate: vi.fn(impl) });
+
+  const request = (id: string, topic: string, over: Record<string, unknown> = {}) =>
+    withTenant(t.db, id, (trx) => trx.insertInto("article_requests").values({ tenant_id: id, topic, topic_source: "custom", ...over } as never).returning("id").executeTakeFirstOrThrow());
+  const states = (id: string) =>
+    withTenant(t.db, id, (trx) => trx.selectFrom("article_requests").selectAll().orderBy("requested_at").execute());
+  const run = (client: unknown, id = tenantId) =>
+    withTenant(t.db, id, (trx) => step.run({ tenantId: id, db: trx, logger, usage: { record: vi.fn() }, clients: { llm: client } } as unknown as StepContext, { runId }));
+  // RLS applies to the test role too: delete per tenant, with the tenant set, or nothing is deleted.
+  const clear = async () => { for (const id of [tenantId, otherId]) await withTenant(t.db, id, (trx) => trx.deleteFrom("article_requests").execute()); };
+
+  beforeAll(async () => {
+    t = await startTestDb(25979);
+    await t.db.insertInto("tasks").values({ task_id: "article-writer", tracker_id: "TSK-TEST-AW", tier: "B", pillar: "SEO" }).onConflict((oc) => oc.column("task_id").doNothing()).execute();
+    tenantId = (await t.db.insertInto("tenants").values({ name: "Writer Brand" }).returning("id").executeTakeFirstOrThrow()).id;
+    otherId = (await t.db.insertInto("tenants").values({ name: "Other Brand" }).returning("id").executeTakeFirstOrThrow()).id;
+    runId = (await withTenant(t.db, tenantId, (trx) => trx.insertInto("runs").values({ tenant_id: tenantId, cadence: "hourly", trigger_source: "cron" }).returning("id").executeTakeFirstOrThrow())).id;
+    await withTenant(t.db, tenantId, (trx) => trx.insertInto("tenant_properties").values([
+      { tenant_id: tenantId, provider: "brand", property_type: "name", property_id: "Writer Brand, Inc.\nWB", verified_at: null },
+      { tenant_id: tenantId, provider: "site", property_type: "base_url", property_id: "https://www.writer.test", verified_at: null },
+    ]).execute());
+  }, 180_000);
+  afterAll(async () => { await t.teardown(); });
+
+  it("does nothing, cheaply, when the queue is empty", async () => {
+    const client = llm(async () => draft());
+    expect(await run(client)).toEqual({ processed: 0, done: 0, failed: 0 });
+    expect(client.draftWithLintGate).not.toHaveBeenCalled();
+  });
+
+  it("writes the oldest requests first, at most MAX_PER_RUN, and links each draft to its request", async () => {
+    await clear();
+    for (let i = 1; i <= 5; i++) await request(tenantId, `Topic number ${i} for a long article`, { requested_at: new Date(Date.UTC(2026, 11, 1, 0, i)) });
+    const client = llm(async () => draft());
+    expect(await run(client)).toEqual({ processed: MAX_PER_RUN, done: MAX_PER_RUN, failed: 0 });
+
+    const rows = await states(tenantId);
+    expect(rows.map((r) => r.status)).toEqual(["done", "done", "done", "requested", "requested"]);
+    expect(rows.slice(0, 3).every((r) => r.artifact_id && r.finished_at && r.error === null)).toBe(true);
+    const artifacts = await withTenant(t.db, tenantId, (trx) => trx.selectFrom("artifacts").selectAll().where("kind", "=", "blog_post_draft").execute());
+    expect(artifacts).toHaveLength(3);
+    expect(artifacts.every((a) => a.status === "pending_review" && a.content === "# Title\n\nBody text.")).toBe(true);
+  });
+
+  it("asks for the strict prose lint and gives the model the topic, the brand and the house style", async () => {
+    await clear();
+    await request(tenantId, "Why student visa rejections are rising in 2026");
+    const client = llm(async () => draft());
+    await run(client);
+    const [prompt, attempts, options] = client.draftWithLintGate.mock.calls[0]! as unknown as [string, unknown, { profile: string }];
+    expect(options).toEqual({ profile: "prose" });
+    expect(attempts).toBeUndefined();
+    expect(prompt).toContain("Why student visa rejections are rising in 2026");
+    expect(prompt).toContain("Writer Brand, Inc. (writer.test)"); // first brand name, comma intact; www stripped
+    expect(prompt).toContain("House style (hard rules");
+    expect(prompt).toContain("[CHECK]");
+  });
+
+  it("surfaces a draft that failed the lint gate as lint_failed instead of shipping it", async () => {
+    await clear();
+    await request(tenantId, "A topic whose draft will fail the lint");
+    await run(llm(async () => draft({ lintPassed: false, attempts: 3, lintOutput: "1 high-severity tell(s)." })));
+    const [a] = await withTenant(t.db, tenantId, (trx) => trx.selectFrom("artifacts").select(["status", "attempt_count", "lint_output"]).where("kind", "=", "blog_post_draft").orderBy("generated_at", "desc").limit(1).execute());
+    expect(a).toEqual({ status: "lint_failed", attempt_count: 3, lint_output: "1 high-severity tell(s)." });
+    expect((await states(tenantId))[0]!.status).toBe("done"); // the request was served; the review status carries the failure
+  });
+
+  it("records a model failure on THAT request, keeps going with the rest, and does not fail the step", async () => {
+    await clear();
+    await request(tenantId, "First topic that will fail badly", { requested_at: new Date(Date.UTC(2026, 11, 2, 0, 1)) });
+    await request(tenantId, "Second topic that will work fine", { requested_at: new Date(Date.UTC(2026, 11, 2, 0, 2)) });
+    let calls = 0;
+    const result = await run(llm(async () => { if (calls++ === 0) throw new Error("provider is down"); return draft(); }));
+    expect(result).toEqual({ processed: 2, done: 1, failed: 1 });
+    const rows = await states(tenantId);
+    expect(rows[0]).toMatchObject({ status: "failed", error: "provider is down", artifact_id: null });
+    expect(rows[0]!.finished_at).not.toBeNull();
+    expect(rows[1]!.status).toBe("done");
+  });
+
+  it("treats an empty model answer as a failure, not as a finished empty article", async () => {
+    await clear();
+    await request(tenantId, "A topic the model returns nothing for");
+    await run(llm(async () => draft({ content: "   " })));
+    expect((await states(tenantId))[0]).toMatchObject({ status: "failed", error: "The model returned no text." });
+  });
+
+  it("re-queues a claim abandoned by a crashed run, but leaves a fresh claim alone", async () => {
+    await clear();
+    const old = await request(tenantId, "A topic stuck in generating", { status: "generating", started_at: new Date(Date.now() - 3 * 3600_000) });
+    const fresh = await request(tenantId, "A topic being written right now", { status: "generating", started_at: new Date() });
+    await run(llm(async () => draft()));
+    const byId = Object.fromEntries((await states(tenantId)).map((r) => [r.id, r.status]));
+    expect(byId[old.id]).toBe("done");
+    expect(byId[fresh.id]).toBe("generating");
+  });
+
+  it("never touches another brand's requests", async () => {
+    await clear();
+    await request(otherId, "Another brand's pending topic");
+    expect(await run(llm(async () => draft()))).toEqual({ processed: 0, done: 0, failed: 0 });
+    expect((await states(otherId))[0]!.status).toBe("requested");
+  });
+
+  it("fails clearly when no model client is configured", async () => {
+    await expect(withTenant(t.db, tenantId, (trx) => step.run({ tenantId, db: trx, logger, usage: { record: vi.fn() }, clients: {} } as unknown as StepContext, { runId }))).rejects.toThrow(/llm client is not configured/);
+  });
+});
+
+describe("composeArticlePrompt", () => {
+  it("asks for the house article structure and for unsourced claims to be marked", () => {
+    const p = composeArticlePrompt({ topic: "How NIRF ranks universities", brandName: "edunews.today", siteDomain: "edunews.today" });
+    expect(p).toContain('"How NIRF ranks universities"');
+    expect(p).toContain("edunews.today (edunews.today)");
+    for (const required of ["single H1", "every subheading as a question", "Frequently Asked Questions", "100 words or fewer", "[CHECK]", "no web access"]) expect(p).toContain(required);
+  });
+  it("copes with no brand and no site", () => {
+    expect(composeArticlePrompt({ topic: "A topic for the article", brandName: null, siteDomain: null })).toContain("for the publication on this topic");
+  });
+});

@@ -1,6 +1,7 @@
 /**
  * Calculates the logical period string for a given cadence and date in UTC.
  *
+ * - hourly: YYYY-MM-DDTHH (runs on every tick; used by tasks that drain a queue of user requests)
  * - daily: YYYY-MM-DD
  * - weekly: YYYY-MM-DD of the ISO week's Monday
  * - monthly: YYYY-MM
@@ -9,6 +10,10 @@ export function formatLogicalPeriod(cadence: string, date: Date = new Date()): s
   const utcYear = date.getUTCFullYear();
   const utcMonth = String(date.getUTCMonth() + 1).padStart(2, "0");
   const utcDay = String(date.getUTCDate()).padStart(2, "0");
+
+  if (cadence === "hourly") {
+    return `${utcYear}-${utcMonth}-${utcDay}T${String(date.getUTCHours()).padStart(2, "0")}`;
+  }
 
   if (cadence === "daily") {
     return `${utcYear}-${utcMonth}-${utcDay}`;

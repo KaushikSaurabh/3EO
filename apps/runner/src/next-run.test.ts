@@ -20,3 +20,10 @@ describe("calculateNextRunAt", () => {
     expect(next.toISOString()).toBe("2026-10-02T08:00:00.000Z");
   });
 });
+
+describe("hourly cadence", () => {
+  it("advances one hour, including across midnight", () => {
+    expect(calculateNextRunAt("hourly", new Date("2026-12-07T08:10:00Z")).toISOString()).toBe("2026-12-07T09:10:00.000Z");
+    expect(calculateNextRunAt("hourly", new Date("2026-12-07T23:30:00Z")).toISOString()).toBe("2026-12-08T00:30:00.000Z");
+  });
+});
