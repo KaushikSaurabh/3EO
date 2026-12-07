@@ -1,0 +1,185 @@
+import type { Kysely } from "kysely";
+import type { Database } from "@3eo/db/src/types.js";
+import { withTenant } from "@3eo/db/src/client.js";
+import { formatList, parseList } from "@3eo/db/src/property-lists.js";
+import { canManageOrganization, type OrgRole } from "./auth-data";
+
+// The AI platforms the capture code can query (packages/integrations/src/cdp-capture.ts).
+// All are offered; the person decides which to track. Plan/subscription limits do not exist yet,
+// so availability is the only gate today and is shown as a note, never hidden.
+export const AI_PLATFORMS: ReadonlyArray<{ id: string; label: string; note?: string }> = [
+  { id: "chatgpt", label: "ChatGPT" },
+  { id: "claude", label: "Claude" },
+  { id: "perplexity", label: "Perplexity" },
+  { id: "google-ai-mode", label: "Google AI Mode" },
+  { id: "copilot", label: "Microsoft Copilot", note: "Capture is not live-verified yet" },
+  { id: "grok", label: "Grok", note: "Capture is not live-verified yet" },
+];
+
+export interface SetupValue {
+  brandNames: string[];
+  competitors: Array<{ name: string; domain: string }>;
+  prompts: string[];
+  platforms: string[];
+}
+
+export type SetupParse = { ok: true; value: SetupValue } | { ok: false; error: string };
+
+const DOMAIN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+const uniqueBy = <T>(items: T[], key: (item: T) => string) => {
+  const seen = new Set<string>();
+  return items.filter((item) => (seen.has(key(item)) ? false : (seen.add(key(item)), true)));
+};
+const lines = (text: string) => text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+
+export function normalizeDomain(raw: string): string {
+  return raw.trim().toLowerCase().replace(/^[a-z]+:\/\//, "").replace(/^www\./, "").split(/[/?#]/)[0] ?? "";
+}
+
+export function validateSetup(input: SetupValue): SetupParse {
+  const brandNames = uniqueBy(input.brandNames.map((n) => n.trim()).filter(Boolean), (n) => n.toLowerCase());
+  if (brandNames.length < 1) return { ok: false, error: "Enter the complete brand name." };
+  if (brandNames.length > 10 || brandNames.some((n) => n.length > 80)) return { ok: false, error: "Use at most 10 brand names of up to 80 characters each." };
+
+  const competitors: SetupValue["competitors"] = [];
+  for (const c of input.competitors) {
+    const name = c.name.trim();
+    const domain = normalizeDomain(c.domain);
+    if (!name || name.length > 80 || /[|\r\n]/.test(name)) return { ok: false, error: `Competitor name is not valid: "${c.name.slice(0, 40)}".` };
+    if (!DOMAIN.test(domain) || domain.length > 120) return { ok: false, error: `Competitor domain is not valid: "${c.domain.slice(0, 40)}".` };
+    competitors.push({ name, domain });
+  }
+  const competitorsUnique = uniqueBy(competitors, (c) => c.domain);
+  if (competitorsUnique.length > 15) return { ok: false, error: "Use at most 15 competitors." };
+
+  const prompts = uniqueBy(input.prompts.map((p) => p.trim()).filter(Boolean), (p) => p.toLowerCase());
+  if (prompts.length < 1) return { ok: false, error: "Choose or enter at least one prompt to track." };
+  if (prompts.length > 25) return { ok: false, error: "Track at most 25 prompts." };
+  if (prompts.some((p) => p.length < 8 || p.length > 300 || /[\r\n]/.test(p))) return { ok: false, error: "Each prompt must be 8 to 300 characters on one line." };
+
+  const known = new Set(AI_PLATFORMS.map((p) => p.id));
+  const platforms = uniqueBy(input.platforms.filter((p) => known.has(p)), (p) => p);
+  if (platforms.length < 1) return { ok: false, error: "Choose at least one AI platform." };
+
+  return { ok: true, value: { brandNames, competitors: competitorsUnique, prompts, platforms } };
+}
+
+// "Name | domain.com" per line.
+function parseCompetitorLine(line: string): { name: string; domain: string } {
+  const at = line.lastIndexOf("|");
+  return at === -1 ? { name: line, domain: "" } : { name: line.slice(0, at), domain: line.slice(at + 1) };
+}
+
+export function parseSetupForm(form: Pick<FormData, "get" | "getAll">): SetupValue {
+  const text = (name: string) => String(form.get(name) ?? "");
+  const checked = (name: string) => form.getAll(name).map(String);
+  return {
+    brandNames: lines(text("brandNames")),
+    competitors: [...checked("competitor"), ...lines(text("competitorExtra"))].map(parseCompetitorLine),
+    prompts: [...checked("prompt"), ...lines(text("promptExtra"))],
+    platforms: checked("platform"),
+  };
+}
+
+export type SaveResult = { status: "saved" } | { status: "forbidden" } | { status: "invalid"; error: string };
+
+// Owners and admins only (Brand settings in the planned role matrix). The role check is here,
+// not only in the form, so a crafted request from an editor or viewer fails too.
+export async function saveBrandSetup(db: Kysely<Database>, input: { tenantId: string; role: OrgRole; value: SetupValue }): Promise<SaveResult> {
+  if (!canManageOrganization(input.role)) return { status: "forbidden" };
+  const checked = validateSetup(input.value);
+  if (!checked.ok) return { status: "invalid", error: checked.error };
+  const v = checked.value;
+
+  const rows: Array<[string, string, string]> = [
+    ["brand", "name", formatList(v.brandNames)],
+    ["seo", "competitor_domains", v.competitors.map((c) => c.domain).join(",")],
+    ["seo", "competitor_names", formatList(v.competitors.map((c) => c.name))],
+    ["ai", "tracked_prompts", formatList(v.prompts)],
+    ["ai", "tracked_platforms", v.platforms.join(",")],
+  ];
+
+  await withTenant(db, input.tenantId, async (trx) => {
+    for (const [provider, type, value] of rows) {
+      await trx.deleteFrom("tenant_properties").where("tenant_id", "=", input.tenantId).where("provider", "=", provider).where("property_type", "=", type).execute();
+      // An empty list is "not set", never an empty-string row the runner would read as configured.
+      if (value.trim()) await trx.insertInto("tenant_properties").values({ tenant_id: input.tenantId, provider, property_type: type, property_id: value, verified_at: null }).execute();
+    }
+  });
+  return { status: "saved" };
+}
+
+export interface SetupDraft {
+  hasSuggestion: boolean;
+  brandNames: string;
+  competitors: Array<{ name: string; domain: string; checked: boolean; suggested: boolean }>;
+  prompts: Array<{ prompt: string; checked: boolean; suggested: boolean }>;
+  platforms: Array<{ id: string; label: string; note?: string; checked: boolean }>;
+}
+
+interface Suggestion { aliases: string[]; competitors: Array<{ name: string; domains: string[] }>; prompts: string[] }
+
+// The app researched these (ai-citation-setup-suggestion). Defensive on purpose: the detail is
+// LLM-produced JSON, so anything of the wrong shape is dropped rather than trusted.
+export async function fetchSuggestion(db: Kysely<Database>, tenantId: string): Promise<Suggestion | null> {
+  return withTenant(db, tenantId, async (trx) => {
+    const row = await trx
+      .selectFrom("findings")
+      .select("detail")
+      .where("tenant_id", "=", tenantId)
+      .where("task_id", "=", "ai-citation-setup-suggestion")
+      .where("finding_type", "=", "ai_citation_setup_suggestion")
+      .where("resolved_at", "is", null)
+      .orderBy("last_seen_at", "desc")
+      .executeTakeFirst();
+    if (!row) return null;
+    let d: any;
+    try { d = typeof row.detail === "string" ? JSON.parse(row.detail) : row.detail; } catch { return null; }
+    const strs = (a: unknown) => (Array.isArray(a) ? a.filter((x): x is string => typeof x === "string") : []);
+    return {
+      aliases: strs(d?.aliases),
+      competitors: (Array.isArray(d?.competitors) ? d.competitors : [])
+        .filter((c: any) => c && typeof c.name === "string")
+        .map((c: any) => ({ name: c.name as string, domains: strs(c.domains) })),
+      prompts: (Array.isArray(d?.suggestedPrompts) ? d.suggestedPrompts : []).map((p: any) => p?.prompt).filter((p: unknown): p is string => typeof p === "string"),
+    };
+  });
+}
+
+export async function fetchSavedSetup(db: Kysely<Database>, tenantId: string) {
+  return withTenant(db, tenantId, async (trx) => {
+    const props = await trx.selectFrom("tenant_properties").select(["provider", "property_type", "property_id"]).where("tenant_id", "=", tenantId).execute();
+    const get = (p: string, t: string) => props.find((x) => x.provider === p && x.property_type === t)?.property_id;
+    const names = parseList(get("seo", "competitor_names") ?? "");
+    const domains = parseList(get("seo", "competitor_domains") ?? "");
+    return {
+      brandNames: parseList(get("brand", "name") ?? ""),
+      competitors: domains.map((domain, i) => ({ name: names[i] ?? domain, domain })),
+      prompts: parseList(get("ai", "tracked_prompts") ?? ""),
+      platforms: parseList(get("ai", "tracked_platforms") ?? ""),
+    };
+  });
+}
+
+// What the review form shows: saved values first (checked), then the app's suggestions. When nothing
+// is saved yet the suggestions start checked, so one explicit Save is the person's agreement.
+export function buildSetupDraft(saved: Awaited<ReturnType<typeof fetchSavedSetup>>, suggestion: Suggestion | null): SetupDraft {
+  const none = (a: unknown[]) => a.length === 0;
+  const suggestedCompetitors = (suggestion?.competitors ?? []).flatMap((c) => c.domains.slice(0, 1).map((d) => ({ name: c.name, domain: normalizeDomain(d) }))).filter((c) => DOMAIN.test(c.domain));
+  const competitors = uniqueBy(
+    [...saved.competitors.map((c) => ({ ...c, checked: true, suggested: false })), ...suggestedCompetitors.map((c) => ({ ...c, checked: none(saved.competitors), suggested: true }))],
+    (c) => c.domain,
+  );
+  const prompts = uniqueBy(
+    [...saved.prompts.map((prompt) => ({ prompt, checked: true, suggested: false })), ...(suggestion?.prompts ?? []).map((prompt) => ({ prompt, checked: none(saved.prompts), suggested: true }))],
+    (p) => p.prompt.toLowerCase(),
+  );
+  const brandNames = saved.brandNames.length ? saved.brandNames : uniqueBy((suggestion?.aliases ?? []).map((a) => a.trim()).filter(Boolean), (a) => a.toLowerCase());
+  return {
+    hasSuggestion: !!suggestion,
+    brandNames: brandNames.join("\n"),
+    competitors,
+    prompts,
+    platforms: AI_PLATFORMS.map((p) => ({ ...p, checked: saved.platforms.length ? saved.platforms.includes(p.id) : true })),
+  };
+}

@@ -1,5 +1,5 @@
 import type { Kysely } from "kysely";
-import type { Database } from "@3eo/db";
+import { parseList, type Database } from "@3eo/db";
 import type { TaskModule } from "@3eo/tasks";
 import {
   gscHealthTask,
@@ -135,7 +135,7 @@ async function requireTargetKeywords(
       `${taskId}: tenant ${tenantId} has no seo target_keywords property configured`
     );
   }
-  return prop.property_id.split(",").map((k) => k.trim()).filter(Boolean);
+  return parseList(prop.property_id);
 }
 
 /**
@@ -151,7 +151,7 @@ async function requireCompetitorDomains(
 ): Promise<string[]> {
   const prop = await getProperty(trx, tenantId, "seo", "competitor_domains");
   if (!prop) return [];
-  return prop.property_id.split(",").map((d) => d.trim()).filter(Boolean);
+  return parseList(prop.property_id);
 }
 
 /**
@@ -163,7 +163,7 @@ async function requireCompetitorNames(
 ): Promise<string[]> {
   const prop = await getProperty(trx, tenantId, "seo", "competitor_names");
   if (!prop) return [];
-  return prop.property_id.split(",").map((d) => d.trim()).filter(Boolean);
+  return parseList(prop.property_id);
 }
 
 /**
@@ -175,7 +175,7 @@ async function requireBrandNames(
 ): Promise<string[]> {
   const prop = await getProperty(trx, tenantId, "brand", "name");
   if (!prop) throw new Error(`tenant ${tenantId} has no brand name property configured`);
-  return prop.property_id.split(",").map((d) => d.trim()).filter(Boolean);
+  return parseList(prop.property_id);
 }
 
 async function requireTrackedPlatforms(
@@ -189,7 +189,7 @@ async function requireTrackedPlatforms(
       `${taskId}: tenant ${tenantId} has no ai tracked_platforms property configured`
     );
   }
-  return prop.property_id.split(",").map((k) => k.trim()).filter(Boolean);
+  return parseList(prop.property_id);
 }
 
 async function requireTrackedPrompts(
@@ -203,7 +203,7 @@ async function requireTrackedPrompts(
       `${taskId}: tenant ${tenantId} has no ai tracked_prompts property configured`
     );
   }
-  return prop.property_id.split(",").map((k) => k.trim()).filter(Boolean);
+  return parseList(prop.property_id);
 }
 
 
@@ -471,7 +471,7 @@ export function createDefaultRegistry(): TaskRegistry {
         let brandName: string | undefined;
         const brandProp = await getProperty(trx, tenantId, "brand", "name");
         if (brandProp) {
-           brandName = brandProp.property_id.split(",")[0].trim();
+           brandName = (parseList(brandProp.property_id)[0] ?? "");
         }
 
         return { baseUrl, brandName, runId };

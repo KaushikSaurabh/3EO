@@ -2,14 +2,26 @@ import { db } from "@/lib/db";
 import { fetchPilotTenant } from "@/lib/tenant-data";
 import { fetchBrandSettings, type ConfigRow } from "@/lib/brand-settings-data";
 import { timestamp } from "@/lib/finding-presentation";
+import { canManageOrganization } from "@/lib/auth-data";
+import { buildSetupDraft, fetchSavedSetup, fetchSuggestion } from "@/lib/brand-setup";
+import { BrandSetupForm } from "@/components/BrandSetupForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function BrandSettingsPage() {
+export default async function BrandSettingsPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   const tenant = await fetchPilotTenant(db);
   if (!tenant) return <div><h1>No tenant found</h1><p className="finding-muted">The tenants table is empty - nothing to show yet.</p></div>;
   const brand = await fetchBrandSettings(db, tenant.id);
   if (!brand) return <div><h1>Brand not found</h1><p className="finding-muted">This brand no longer exists.</p></div>;
+
+  // Owners and admins can review and save the setup; everyone else sees the read-only view.
+  const draft = canManageOrganization(tenant.role) ? buildSetupDraft(await fetchSavedSetup(db, tenant.id), await fetchSuggestion(db, tenant.id)) : null;
+  const query = (await searchParams) ?? {};
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  const outcome = one(query.setup) === "saved" ? { ok: true, text: "Setup saved. Tasks that were waiting on these settings can run at their next scheduled tick." }
+    : one(query.setup) === "forbidden" ? { ok: false, text: "Your role cannot change the brand setup." }
+    : one(query.setup) === "invalid" ? { ok: false, text: String(one(query.reason) ?? "That setup is not valid.").slice(0, 200) }
+    : null;
 
   // A task cannot start while a setting it requires (non-optional) is missing.
   const config = brand.config;
@@ -29,7 +41,7 @@ export default async function BrandSettingsPage() {
     <header className="findings-heading">
       <div className="finding-tenant">{brand.name}</div>
       <h1>Brand settings</h1>
-      <p>How this brand is set up: its identity, the sources and settings the checks depend on, and its automation limits. This page is read-only. Editing arrives with sign-in, and nothing here changes data.</p>
+      <p>How this brand is set up: its identity, the sources and settings the checks depend on, and its automation limits. Owners and admins can review and save the setup below. Everything else on this page is read-only.</p>
     </header>
     <div className="drafting-shape">
       <aside className="drafting-rail">
@@ -75,6 +87,10 @@ export default async function BrandSettingsPage() {
             </table>
           </div>
         </section>
+        {draft ? <section className="finding-section">
+          <h2>Review suggested setup</h2>
+          <BrandSetupForm draft={draft} outcome={outcome} />
+        </section> : null}
         <section className="finding-section">
           <h2>Automation and limits</h2>
           <dl className="finding-details">
