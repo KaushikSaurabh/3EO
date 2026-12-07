@@ -45,7 +45,7 @@ beforeEach(() => {
   mocks.statusBreakdown.mockResolvedValue([]);
   mocks.findings.mockImplementation(async (_db: unknown, tenantId: string, filters: FindingListFilters, limit: number, offset: number) => {
     expect(tenantId).toBe("pilot-tenant");
-    const filtered = records.filter(item => item.task_id === filters.taskId && (!filters.severity || item.severity === filters.severity) &&
+    const filtered = records.filter(item => item.task_id === filters.taskId && (!filters.findingType || item.finding_type === filters.findingType) && (!filters.severity || item.severity === filters.severity) &&
       (filters.status === "resolved" ? item.resolved_at !== null : filters.status === "open" ? item.resolved_at === null : true));
     return { items: filtered.slice(offset, offset + limit), total: filtered.length };
   });
@@ -115,7 +115,8 @@ describe("GEO visibility and derived competitor discovery", () => {
     expect(second.match(/href="\/findings\//g)).toHaveLength(5);
     expect(second).toContain(`href="/findings/${records[114].id}"`);
     expect(second).not.toContain(`href="/findings/${records[60].id}"`);
-    expect(mocks.findings.mock.calls.map(call => call[4])).toEqual([0, 50, 100, 0, 50, 100]);
+    expect(mocks.findings.mock.calls.map(call => call[4])).toEqual([0, 50]);
+    expect(mocks.findings.mock.calls[0][2].findingType).toBe(discovery);
     expect(second).not.toContain("Next →");
   });
 
@@ -171,8 +172,8 @@ describe("GEO visibility and derived competitor discovery", () => {
     records = Array.from({ length: 51 }, (_, index) => row(index + 1));
     mocks.findings.mockRejectedValueOnce(new Error("query failed"));
     await expect(CitationPage(props())).rejects.toThrow("query failed");
-    mocks.findings.mockImplementationOnce(async () => ({ items: records.slice(0, 50), total: 51 })).mockRejectedValueOnce(new Error("later page failed"));
-    await expect(CitationPage(props({ findingType: discovery }))).rejects.toThrow("later page failed");
+    mocks.findings.mockRejectedValueOnce(new Error("typed query failed"));
+    await expect(CitationPage(props({ findingType: discovery }))).rejects.toThrow("typed query failed");
   });
 
   it("propagates battlecard query failures", async () => {

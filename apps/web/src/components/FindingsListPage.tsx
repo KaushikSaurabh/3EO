@@ -22,22 +22,9 @@ export async function FindingsListPage({ searchParams, route, title, description
   const tenant = suppliedTenant ?? await fetchPilotTenant(db);
   if (!tenant) return <div><h1>No tenant found</h1><p style={{ color: "var(--muted)" }}>The tenants table is empty - nothing to show yet.</p></div>;
 
-  const filters = { status, severity, taskId };
-  let { items, total } = await fetchFindingsList(db, tenant.id, filters, PAGE_SIZE, findingType ? 0 : (page - 1) * PAGE_SIZE);
-  if (findingType) {
-    // The finalized contract has no finding_type predicate. Derive the view
-    // from all task-scoped pages before counting/slicing, never one page only.
-    const matching = items.filter(item => item.finding_type === findingType);
-    for (let offset = PAGE_SIZE; offset < total; offset += PAGE_SIZE) {
-      const chunk = await fetchFindingsList(db, tenant.id, filters, PAGE_SIZE, offset);
-      if (chunk.total !== total || chunk.items.length === 0) {
-        throw new Error("Findings changed while loading the derived view. Refresh to retry.");
-      }
-      matching.push(...chunk.items.filter(item => item.finding_type === findingType));
-    }
-    total = matching.length;
-    items = matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  }
+  // finding_type is a real SQL predicate, so count and page both come from the DB.
+  const filters = { status, severity, taskId, findingType };
+  const { items, total } = await fetchFindingsList(db, tenant.id, filters, PAGE_SIZE, (page - 1) * PAGE_SIZE);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const severityOptions = Array.from(new Set([...Object.keys(SEVERITY_COLOR), ...(severity ? [severity] : [])]));
   function pageHref(number: number) {

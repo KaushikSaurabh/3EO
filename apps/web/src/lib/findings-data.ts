@@ -17,6 +17,7 @@ export interface FindingListFilters {
   status?: "open" | "resolved" | "all";
   severity?: string;
   taskId?: string;
+  findingType?: string;
 }
 
 // Opportunities / Work queue list - B/findings per SCREEN_MAP.md. Pagination
@@ -38,6 +39,7 @@ export async function fetchFindingsList(
 
     if (filters.severity) query = query.where("severity", "=", filters.severity);
     if (filters.taskId) query = query.where("task_id", "=", filters.taskId);
+    if (filters.findingType) query = query.where("finding_type", "=", filters.findingType);
 
     const countRow = await query.select((eb) => eb.fn.countAll<number>().as("n")).executeTakeFirst();
     const total = Number(countRow?.n ?? 0);
