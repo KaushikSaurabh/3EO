@@ -55,16 +55,17 @@ export function studioPageHref(filters: ArtifactListFilters, page: number) {
   return `/studio${params.size ? `?${params}` : ""}`;
 }
 
-// Claims the writer could not source are marked [CHECK] in a draft; a reviewer verifies each before approving.
-const CHECK_MARKER = "[CHECK]";
+// Claims the writer could not source are marked [CHECK], and gaps it could not fill [SOURCE NEEDED: ...]. A reviewer
+// resolves every one before approving.
+const MARKERS = /\[(?:CHECK|SOURCE NEEDED[^\]]*)\]/gi;
 
 export function countCheckMarkers(text: string): number {
-  return text.split(CHECK_MARKER).length - 1;
+  return (text.match(MARKERS) ?? []).length;
 }
 
 /** For display only: makes each marker bold so it stands out in the rendered draft. The stored text is unchanged. */
 export function emphasiseCheckMarkers(text: string): string {
-  return text.split(CHECK_MARKER).join("**" + CHECK_MARKER + "**");
+  return text.replace(MARKERS, (m) => "**" + m + "**");
 }
 
 const NOTES_HEADING = "Structure notes for the reviewer";

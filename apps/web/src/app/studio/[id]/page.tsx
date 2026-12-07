@@ -62,7 +62,7 @@ export default async function StudioArtifactPage({ params, searchParams }: { par
           <p className="finding-muted">The draft does not fully meet the house article structure. Fix these while reviewing, or accept them knowingly.</p>
           <ul className="studio-notes">{lint.notes.map((n) => <li key={n}>{n}</li>)}</ul>
         </> : null}
-        {checks > 0 ? <p className="report-banner" role="note"><strong>{checks} {checks === 1 ? "claim needs" : "claims need"} checking.</strong> They are marked <strong>[CHECK]</strong> in the text. Verify each against a real source, then edit it out, before you approve.</p> : null}
+        {checks > 0 ? <p className="report-banner" role="note"><strong>{checks} {checks === 1 ? "claim needs" : "claims need"} checking.</strong> They are marked <strong>[CHECK]</strong> or <strong>[SOURCE NEEDED]</strong> in the text. The writer cannot look facts up, so treat every figure, date and named source in this draft as unverified. Confirm each against the real source, then edit the marker out, before you approve.</p> : null}
         {notice ? <p role={notice.ok ? "status" : "alert"} style={{ color: notice.ok ? "var(--green)" : "var(--red)", fontSize: 13 }}>{notice.text}</p> : null}
         {artifact.status === "pending_review" && canApprove(tenant.role)
           ? <form action={approveArtifactAction}><input type="hidden" name="id" value={artifact.id} /><button type="submit" className="findings-button">Approve</button></form>

@@ -52,6 +52,12 @@ describe("review aids for drafts", () => {
     expect(emphasiseCheckMarkers("no markers")).toBe("no markers");
   });
 
+  it("counts and emphasises [SOURCE NEEDED: ...] research gaps like [CHECK] markers", () => {
+    const text = "A point [SOURCE NEEDED: the 2025 intake number]. Another claim [CHECK]. A third [source needed: a survey].";
+    expect(countCheckMarkers(text)).toBe(3);
+    expect(emphasiseCheckMarkers(text)).toBe("A point **[SOURCE NEEDED: the 2025 intake number]**. Another claim **[CHECK]**. A third **[source needed: a survey]**.");
+  });
+
   it("separates the writing check from the structure notes", () => {
     const stored = "0 high-severity tell(s).\n\nStructure notes for the reviewer (the draft does not fully meet the house structure):\n- H2 'X' does not end in a question mark.\n- Conclusion is 120 words.";
     expect(splitStructureNotes(stored)).toEqual({

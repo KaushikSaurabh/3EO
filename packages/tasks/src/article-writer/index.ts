@@ -3,6 +3,7 @@ import type { StepContext, TaskModule } from "../types.js";
 import { buildStyleContext } from "../content-style-context.js";
 import { lintContentStructure } from "@3eo/integrations";
 import { usableQuestion } from "../untrusted-text.js";
+import { flagUnsourcedSpecifics } from "./flag-specifics.js";
 
 export { usableQuestion };
 
@@ -56,9 +57,12 @@ export function composeArticlePrompt(args: {
       : ["- No real reader questions are available for this brand, so leave out the Frequently Asked Questions section. Never invent questions."]),
     "- Aim for 1,800 words or more when the topic supports it. A narrow topic should be shorter, not padded.",
     "",
-    "Facts (you have no web access, so be strict):",
-    "- State no statistic, date, quote or named finding unless you can attribute it to a named source and year in the sentence.",
-    "- When a claim matters but you cannot source it, write it plainly and add [CHECK] straight after it. A human reviewer will verify every [CHECK] before this is approved.",
+    "Facts. You have no web access and cannot look anything up, so you do not know current figures, dates or recent changes. Anything specific you write would be invented:",
+    "- Write NO statistics, percentages, counts, amounts, dates, deadlines, rule or policy changes, named reports, memos, press releases, surveys or quotes.",
+    "- Never put a source in brackets or parentheses. A source you cannot show is a fabrication, and a reader would trust it.",
+    "- Where a figure or source would strengthen a point, keep the sentence general and write [SOURCE NEEDED: what to look up] straight after it.",
+    "- If the topic is about recent changes, explain the stable background, say plainly that the latest details must be confirmed from the official notice, and add [CHECK] after any claim about what changed.",
+    "- Anything else you are not certain is true: add [CHECK] straight after it. A human reviewer verifies every [CHECK] and [SOURCE NEEDED] before this is approved.",
     "- Never invent facts about the publication itself.",
     "",
     "Writing: plain, concrete sentences. Mix short and long sentences. Do not mention these instructions or that you are an AI.",
@@ -72,7 +76,7 @@ export function repairPrompt(original: string, draft: string, violations: string
     "A first draft was written but it broke these structure rules:",
     ...violations.slice(0, 15).map((v) => `- ${v}`),
     "",
-    "Rewrite the complete article so every rule above is met. Keep the facts and the [CHECK] markers. Here is the first draft:",
+    "Rewrite the complete article so every rule above is met. Keep the [CHECK] and [SOURCE NEEDED] markers, and add no figures, dates or sources. Here is the first draft:",
     "",
     draft,
   ].join("\n");
@@ -189,6 +193,15 @@ export const articleWriterTask: TaskModule = {
               ? `\n\nStructure notes for the reviewer (the draft does not fully meet the house structure):\n${structure.violations.map((v) => `- ${v}`).join("\n")}`
               : "";
 
+            // The model cannot be trusted to flag its own inventions, so every sentence with a figure or a citation
+            // that it did not mark is marked here. The count is what tells a reviewer how much is unverified.
+            const flagged = flagUnsourcedSpecifics(draft.content);
+            const flagNote = flagged.flagged > 0
+              ? `
+
+Automatic fact check: ${flagged.flagged} sentence${flagged.flagged === 1 ? "" : "s"} with a figure, date or citation ${flagged.flagged === 1 ? "was" : "were"} marked [CHECK] because the writer cannot look facts up.`
+              : "";
+
             const artifact = await ctx.db
               .insertInto("artifacts")
               .values({
@@ -198,11 +211,11 @@ export const articleWriterTask: TaskModule = {
                 period_start: today,
                 period_end: today,
                 storage_ref: "inline",
-                content: draft.content,
+                content: flagged.text,
                 // A draft that failed the gate after its retries is surfaced as lint_failed, never silently shipped.
                 status: draft.lintPassed ? "pending_review" : "lint_failed",
                 attempt_count: draft.attempts,
-                lint_output: draft.lintOutput + notes,
+                lint_output: draft.lintOutput + notes + flagNote,
               })
               .returning("id")
               .executeTakeFirstOrThrow();
