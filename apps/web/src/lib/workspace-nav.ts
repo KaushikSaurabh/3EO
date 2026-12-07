@@ -89,7 +89,12 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     id: "settings", label: "Settings", href: "/settings/brand",
-    destination: "Brand setup · Sources · Limits", prefixes: ["/settings"],
+    destination: "Brand · Organization · People", prefixes: ["/settings"],
+    subItems: [
+      { href: "/settings/brand", label: "Brand settings" },
+      { href: "/settings/organization", label: "Organization" },
+      { href: "/settings/people", label: "People and access" },
+    ],
   },
 ];
 
