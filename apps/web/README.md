@@ -16,7 +16,7 @@ Everything under `src/app` is the real app. It requires sign-in (Supabase Auth m
 
 1. `apps/web/.env.local` (gitignored) needs `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_SITE_URL` (the origin you open the app on). With any missing, the app fails closed: every page redirects to `/login`.
 2. Supabase dashboard > Authentication > URL Configuration: set Site URL to the same origin and add `<origin>/auth/callback` to Redirect URLs. Without it the link will not land on the app.
-3. Run it against the real database: `DATABASE_URL=<supabase url> npx next dev --webpack --port 3100` from this folder.
+3. Run it against the real database: `npm run web:dev` from the repo root (reads `SUPABASE_DATABASE_URL` from the root `.env`, serves http://localhost:3100).
 4. The first owner is created with `npm run db:bootstrap-owner -- --email <e> --org "<org>" --brand "<brand>"` (idempotent). Everyone else needs an invite, which is not built yet.
 
 Authorization lives in `src/lib/tenant-data.ts` (`fetchPilotTenant`): every page resolves its brand through it, and `src/lib/auth-guard.test.ts` fails if a page skips it. Do not deploy anywhere reachable without HTTPS and the production site URL set. Default Supabase email is rate-limited (a few per hour), so configure custom SMTP before real users.
