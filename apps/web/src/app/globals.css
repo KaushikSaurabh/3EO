@@ -426,3 +426,50 @@ h3 { font: 650 15px/1.4 inherit; margin: 0; }
 .geo-nav { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 24px; border-bottom: 1px solid var(--line); }
 .geo-nav a { color: var(--muted); font-size: 13px; padding: 10px 0; border-bottom: 2px solid transparent; }
 .geo-nav a[aria-current="page"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--geo); }
+
+/* Studio: readable reports and drafts (plain-language views of the stored artifacts). */
+.report-summary { font-size: 15px; line-height: 1.6; margin: 0 0 16px; max-width: 70ch; }
+.report-notes { margin: 0 0 24px; padding: 12px 16px 12px 32px; background: var(--pearl); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: 13px; }
+.report-notes li { padding: 3px 0; }
+.report-section { margin-top: 28px; }
+.report-section h3 { font-size: 15px; margin: 0 0 12px; }
+.report-table td, .report-table th { vertical-align: top; }
+.report-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.report-table-fixed { table-layout: fixed; width: 100%; }
+.report-table-fixed .report-num { width: 150px; }
+.report-table-fixed .report-change-col { width: 250px; }
+.report-label { font-weight: 600; font-size: 13px; }
+.report-help { color: var(--muted); font-size: 12px; }
+.report-chip { display: inline-block; margin-left: 8px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 11px; font-weight: 500; color: var(--muted); }
+.report-chip-sample { border-color: var(--orange); color: var(--orange); }
+.report-change { font-weight: 600; font-size: 13px; }
+.report-change-better { color: var(--green); }
+.report-change-worse { color: var(--red); }
+.report-change-flat, .report-change-neutral, .report-change-unknown { color: var(--muted); }
+.report-banner { background: #fbf3e6; border: 1px solid #e8cfa0; border-left: 4px solid var(--orange); border-radius: var(--radius-sm); padding: 12px 16px; font-size: 13px; margin: 16px 0; }
+.report-areas { list-style: none; padding: 0; margin: 0 0 8px; font-size: 13px; }
+.report-areas li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.report-issue { border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); padding: 16px 20px; margin: 0 0 12px; box-shadow: var(--shadow-sm); }
+.report-issue h4 { margin: 0 0 6px; font-size: 14px; }
+.report-where { margin: 0 0 10px; font-size: 12px; overflow-wrap: anywhere; }
+.report-issue-facts { margin: 0 0 10px; font-size: 13px; }
+.report-issue-facts > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; padding: 6px 0; }
+.report-issue-facts dt { color: var(--muted); }
+.report-issue-facts dd { margin: 0; }
+.report-resolved { margin-top: 24px; }
+.report-urls { list-style: none; margin: 0 0 10px; padding: 12px 14px; background: var(--pearl); border-radius: var(--radius-sm); font-size: 12px; columns: 2; column-gap: 24px; }
+.report-urls li { padding: 2px 0; overflow-wrap: anywhere; break-inside: avoid; }
+@media (max-width: 700px) { .report-urls { columns: 1; } }
+.studio-markdown { font-size: 14px; line-height: 1.65; }
+.studio-markdown h1 { font-size: 20px; margin: 0 0 12px; }
+.studio-markdown h2 { font-size: 17px; margin: 24px 0 10px; }
+.studio-markdown h3 { font-size: 15px; margin: 20px 0 8px; }
+.studio-markdown p { margin: 0 0 12px; max-width: 72ch; }
+.studio-markdown ul, .studio-markdown ol { padding-left: 22px; margin: 0 0 12px; }
+.studio-markdown li { padding: 2px 0; }
+.studio-markdown table { font-size: 13px; }
+.studio-markdown code { font-size: 12px; }
+.studio-markdown hr { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
+@media (max-width: 700px) {
+  .report-issue-facts > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}

@@ -87,10 +87,12 @@ describe("Backlinks workspace", () => {
     });
     const output = await html(await StudioArtifactPage({ params: Promise.resolve({ id }) }));
     expect(mocks.detail).toHaveBeenCalledWith({}, "pilot-tenant", id);
-    expect(output).toContain("Recorded payload");
-    expect(output).toContain("studio-payload-table");
+    expect(output).toContain("Links pointing to example.test");
     expect(output).toContain('href="https://source.test/article"');
     expect(output).toContain("Test link");
+    expect(output).toContain("No ranking credit"); // dofollow: false, said in words
+    expect(output).toContain(">New<");
+    expect(output).not.toContain("Sample data"); // only shown when the artifact says so
     expect(output).not.toContain("Drafted content");
   });
 

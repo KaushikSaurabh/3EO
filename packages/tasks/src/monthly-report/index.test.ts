@@ -3,59 +3,139 @@ import {
   calculatePrecedingPeriod,
   composeMonthlyReport,
   monthlyReportTask,
+  type MetricRow,
+  type MonthlyReportContent,
 } from "./index.js";
 
-describe("monthlyReportTask pure composition logic", () => {
-  it("calculates preceding period correctly for a 30-day window", () => {
+const P = ["2026-11-01", "2026-11-30"] as const;
+const row = (metric_key: string, value: number, period_date: string, dimensions?: unknown): MetricRow => ({ metric_key, value, period_date, dimensions });
+const find = (r: MonthlyReportContent, key: string, dimension: string | null = null) =>
+  r.sections.flatMap((s) => s.metrics).find((m) => m.key === key && m.dimension === dimension);
+
+describe("calculatePrecedingPeriod", () => {
+  it("calculates the preceding period for a 30-day window", () => {
     const prev = calculatePrecedingPeriod("2026-08-01", "2026-08-30");
     expect(prev.end).toBe("2026-07-31");
     expect(prev.start).toBe("2026-07-02");
   });
+});
 
-  it("aggregates metrics and computes deltas and headline numbers", () => {
-    const currentRows = [
-      { metric_key: "gsc_clicks", value: "100" },
-      { metric_key: "gsc_clicks", value: "150" },
-      { metric_key: "gsc_position", value: "12.0" },
-      { metric_key: "gsc_position", value: "10.0" },
-    ];
-    const previousRows = [
-      { metric_key: "gsc_clicks", value: "200" },
-      { metric_key: "gsc_position", value: "15.0" },
-    ];
-
-    const report = composeMonthlyReport(
-      currentRows,
-      previousRows,
-      "2026-08-01",
-      "2026-08-30"
-    );
-
-    expect(report.period).toEqual({ start: "2026-08-01", end: "2026-08-30" });
-    expect(report.headline.totalMetricsTracked).toBe(2);
-
-    const clicks = report.metrics.find((m) => m.metricKey === "gsc_clicks");
-    expect(clicks).toBeDefined();
-    expect(clicks?.currentValue).toBe(250);
-    expect(clicks?.previousValue).toBe(200);
-    expect(clicks?.absoluteDelta).toBe(50);
-    expect(clicks?.percentageDelta).toBe(25);
-
-    const position = report.metrics.find((m) => m.metricKey === "gsc_position");
-    expect(position).toBeDefined();
-    expect(position?.currentValue).toBe(11); // avg of 12 and 10
-    expect(position?.previousValue).toBe(15);
-    expect(position?.absoluteDelta).toBe(-4); // position improved (decreased)
-
-    // clicks increased (+1 improved) & position decreased (-1 improved) -> 2 improved
-    expect(report.headline.improvedMetricsCount).toBe(2);
-    expect(report.headline.declinedMetricsCount).toBe(0);
+describe("composeMonthlyReport: every metric is reduced the way its meaning requires", () => {
+  it("adds up flows (clicks, impressions, visits)", () => {
+    const r = composeMonthlyReport(
+      [row("gsc_clicks", 1, "2026-11-02"), row("gsc_clicks", 2, "2026-11-03"), row("ga4_sessions", 1, "2026-11-02"), row("ga4_sessions", 1, "2026-11-04")],
+      [row("gsc_clicks", 2, "2026-10-05"), row("ga4_sessions", 3, "2026-10-05")], ...P);
+    expect(find(r, "gsc_clicks")).toMatchObject({ current: 3, previous: 2, delta: 1, percentDelta: 50, direction: "better" });
+    expect(find(r, "ga4_sessions")).toMatchObject({ current: 2, previous: 3, direction: "worse" });
   });
 
-  it("handles empty metrics gracefully", () => {
-    const report = composeMonthlyReport([], [], "2026-08-01", "2026-08-30");
-    expect(report.metrics).toHaveLength(0);
-    expect(report.headline.totalMetricsTracked).toBe(0);
+  it("derives click-through rate from the totals, as a percent, not by summing daily rates", () => {
+    const r = composeMonthlyReport(
+      [row("gsc_clicks", 3, "2026-11-02"), row("gsc_impressions", 300, "2026-11-02"), row("gsc_ctr", 0.5, "2026-11-02")],
+      [row("gsc_clicks", 2, "2026-10-02"), row("gsc_impressions", 200, "2026-10-02")], ...P);
+    expect(find(r, "gsc_ctr")).toMatchObject({ current: 1, previous: 1, unit: "percent", direction: "flat" });
+  });
+
+  it("averages Google position weighted by impressions and ignores days with no impressions (stored as 0)", () => {
+    const r = composeMonthlyReport(
+      [
+        row("gsc_impressions", 100, "2026-11-02"), row("gsc_position", 10, "2026-11-02"),
+        row("gsc_impressions", 300, "2026-11-03"), row("gsc_position", 20, "2026-11-03"),
+        row("gsc_impressions", 0, "2026-11-04"), row("gsc_position", 0, "2026-11-04"), // no data day
+      ],
+      [row("gsc_impressions", 100, "2026-10-02"), row("gsc_position", 25, "2026-10-02")], ...P);
+    const pos = find(r, "gsc_position")!;
+    expect(pos.current).toBe(17.5); // (10*100 + 20*300) / 400, NOT (10+20+0)/3
+    expect(pos.previous).toBe(25);
+    expect(pos.direction).toBe("better"); // lower is better
+  });
+
+  it("AVERAGES speed per device instead of summing days (the old report showed 213,414 ms)", () => {
+    const days = Array.from({ length: 30 }, (_, i) => `2026-11-${String(i + 1).padStart(2, "0")}`);
+    const cur = days.flatMap((d) => [row("psi_lcp", 2400, d, { strategy: "mobile" }), row("psi_lcp", 1200, d, { strategy: "desktop" })]);
+    const r = composeMonthlyReport(cur, [], ...P);
+    expect(find(r, "psi_lcp", "mobile")?.current).toBe(2400);
+    expect(find(r, "psi_lcp", "desktop")?.current).toBe(1200);
+    expect(find(r, "psi_lcp", "mobile")?.unit).toBe("ms");
+  });
+
+  it("takes the newest reading for snapshots instead of summing them across days", () => {
+    const r = composeMonthlyReport(
+      [row("health_score_overall", 60, "2026-11-05"), row("health_score_overall", 72, "2026-11-20")],
+      [row("health_score_overall", 50, "2026-10-20")], ...P);
+    expect(find(r, "health_score_overall")).toMatchObject({ current: 72, previous: 50, direction: "better" });
+  });
+
+  it("shows engagement rate as a percent", () => {
+    const r = composeMonthlyReport([row("ga4_engagement_rate", 0.5, "2026-11-02"), row("ga4_engagement_rate", 0.7, "2026-11-03")], [], ...P);
+    expect(find(r, "ga4_engagement_rate")?.current).toBe(60);
+  });
+
+  it("splits keyword volume per keyword (newest reading each), top five only", () => {
+    const rows = ["a", "b", "c", "d", "e", "f"].map((k, i) => row("keyword_search_volume", (i + 1) * 100, "2026-11-05", { keyword: k }));
+    const r = composeMonthlyReport(rows, [], ...P, { dataforseoLive: true });
+    const kw = r.sections.find((s) => s.id === "keywords")!.metrics;
+    expect(kw).toHaveLength(5);
+    expect(kw[0]).toMatchObject({ dimension: "f", current: 600 });
+  });
+});
+
+describe("composeMonthlyReport: honesty about what the numbers are", () => {
+  const backlinks = [row("backlinks_summary", 300_000, "2026-11-20")];
+
+  it("labels DataForSEO figures as sample data by default, with no good/bad verdict, and excludes them from the counts", () => {
+    const r = composeMonthlyReport(backlinks, [row("backlinks_summary", 400_000, "2026-10-20")], ...P);
+    expect(find(r, "backlinks_summary")).toMatchObject({ sample: true, direction: "unknown" });
+    expect(r.headline.sampleMetricsCount).toBe(1);
+    expect(r.headline.declinedMetricsCount).toBe(0);
+    expect(r.notes.join(" ")).toMatch(/sample data, not real measurements/);
+  });
+
+  it("treats them as real only when the DataForSEO client is confirmed live", () => {
+    const r = composeMonthlyReport(backlinks, [row("backlinks_summary", 400_000, "2026-10-20")], ...P, { dataforseoLive: true });
+    expect(find(r, "backlinks_summary")).toMatchObject({ sample: false, direction: "worse" });
+    expect(r.notes.join(" ")).not.toMatch(/sample data/);
+  });
+
+  it("never guesses a rule for an unknown metric: newest reading, neutral, in 'Other measurements'", () => {
+    const r = composeMonthlyReport([row("some_new_metric", 5, "2026-11-02"), row("some_new_metric", 9, "2026-11-09")], [row("some_new_metric", 1, "2026-10-09")], ...P);
+    const m = find(r, "some_new_metric")!;
+    expect(m).toMatchObject({ label: "Some new metric", current: 9, direction: "neutral" });
+    expect(r.sections.find((s) => s.metrics.includes(m))?.title).toBe("Other measurements");
+  });
+
+  it("treats changes under 2 percent as flat and flags tiny counts as low volume", () => {
+    const r = composeMonthlyReport([row("gsc_impressions", 1010, "2026-11-02"), row("gsc_clicks", 3, "2026-11-02")], [row("gsc_impressions", 1000, "2026-10-02"), row("gsc_clicks", 2, "2026-10-02")], ...P);
+    expect(find(r, "gsc_impressions")?.direction).toBe("flat");
+    expect(find(r, "gsc_clicks")?.lowVolume).toBe(true);
+    expect(r.notes.join(" ")).toMatch(/very small/);
+  });
+
+  it("warns when Search Console data stops well before the end of the period", () => {
+    const r = composeMonthlyReport([row("gsc_impressions", 10, "2026-11-20")], [], ...P);
+    expect(r.notes.join(" ")).toMatch(/ends on 2026-11-20/);
+  });
+
+  it("reports a missing side as unknown, never as zero", () => {
+    const r = composeMonthlyReport([row("gsc_clicks", 4, "2026-11-02")], [], ...P);
+    expect(find(r, "gsc_clicks")).toMatchObject({ current: 4, previous: null, delta: null, percentDelta: null, direction: "unknown" });
+  });
+
+  it("accepts dimensions as a JSON string or an object, and Date or string days", () => {
+    const r = composeMonthlyReport([{ metric_key: "psi_cls", value: 0.05, period_date: new Date("2026-11-02T00:00:00Z"), dimensions: '{"strategy":"mobile"}' }], [], ...P);
+    expect(find(r, "psi_cls", "mobile")?.current).toBe(0.05);
+  });
+
+  it("handles no data at all", () => {
+    const r = composeMonthlyReport([], [], ...P);
+    expect(r.sections).toEqual([]);
+    expect(r.headline.totalMetricsTracked).toBe(0);
+    expect(r.version).toBe(2);
+  });
+
+  it("orders sections as Search, Visits, Speed first", () => {
+    const r = composeMonthlyReport([row("psi_lcp", 2000, "2026-11-02", { strategy: "mobile" }), row("ga4_sessions", 1, "2026-11-02"), row("gsc_clicks", 1, "2026-11-02")], [], ...P);
+    expect(r.sections.map((s) => s.id)).toEqual(["search", "traffic", "speed"]);
   });
 });
 

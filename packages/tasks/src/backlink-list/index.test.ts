@@ -103,5 +103,14 @@ describe("backlinkListTask", () => {
     expect(parsedRef.target).toBe("example.com");
     expect(parsedRef.items).toEqual(mockBacklinks);
     expect(parsedRef.fetchedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
+    // a client that does not say it is live is treated as sample data
+    expect(parsedRef.sample).toBe(true);
+  });
+
+  it.each([[true, true], [false, false], [undefined, true]])("records sample=%s -> %s only when DataForSEO is confirmed live", async (sandbox, expected) => {
+    mockDataforseoClient.fetchBacklinksList.mockResolvedValueOnce({ data: [], costUsd: 0 });
+    mockDb.values.mockClear();
+    await step.run({ ...ctx, clients: { dataforseo: { ...mockDataforseoClient, sandbox } as any } }, input);
+    expect(JSON.parse(mockDb.values.mock.calls[0][0].storage_ref).sample).toBe(expected);
   });
 });

@@ -218,6 +218,8 @@ export interface KeywordVolume {
  * own response reports, for usage_ledger (PRD.md §2) - never estimated.
  */
 export interface DataforseoClient {
+  /** True when pointed at DataForSEO's sandbox: free dummy data, NOT real measurements. Reports label it. */
+  sandbox?: boolean;
   postSerpTask(
     keyword: string,
     locationCode: number,

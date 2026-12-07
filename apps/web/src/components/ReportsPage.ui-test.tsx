@@ -87,7 +87,7 @@ describe("Reports entry point and shared JSON review", () => {
     mocks.detail.mockResolvedValue(detail(storage, kind));
     const output = await html(await StudioArtifactPage({ params: Promise.resolve({ id: identifier(1) }) }));
     expect(mocks.detail).toHaveBeenCalledWith({}, "pilot-tenant", identifier(1));
-    expect(output).toContain("Recorded payload");
+    expect(output).toContain("Older report format");
     expect(output).toContain("Test compiled report");
     expect(output).toContain("Pending review");
     expect(output).toContain("No approval timestamp recorded");
@@ -98,7 +98,7 @@ describe("Reports entry point and shared JSON review", () => {
     // the actual content into the main column - both still present, just
     // restructured, not a content regression.
     expect(output).toMatch(/<div class="drafting-shape">[\s\S]*<aside class="drafting-rail studio-review"[^>]*>[\s\S]*Review record/);
-    expect(output).toContain("Recorded payload");
+    expect(output).toContain("Older report format");
   });
 
   it("handles a 37,158-character JSON payload using the existing collapsible structured table without truncation", async () => {

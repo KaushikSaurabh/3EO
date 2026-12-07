@@ -32,6 +32,9 @@ export const backlinkListTask: TaskModule = {
         const storageRef = JSON.stringify({
           target: input.target,
           fetchedAt: now.toISOString(),
+          // True unless the DataForSEO client is confirmed live: sandbox returns dummy links, and the
+          // Studio page labels such a list as sample data so nobody acts on it.
+          sample: ctx.clients.dataforseo?.sandbox !== false,
           items: result.data,
         });
 

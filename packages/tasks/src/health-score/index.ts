@@ -120,7 +120,7 @@ export const healthScoreTask: TaskModule = {
           .where("tenant_id", "=", ctx.tenantId)
           .where("period_date", ">=", periodStart)
           .where("period_date", "<=", periodEnd)
-          .select(["metric_key", "value", "period_date", "task_id"])
+          .select(["metric_key", "value", "period_date", "dimensions", "task_id"])
           .execute();
 
         const previousMetrics = await ctx.db
@@ -128,7 +128,7 @@ export const healthScoreTask: TaskModule = {
           .where("tenant_id", "=", ctx.tenantId)
           .where("period_date", ">=", prevPeriod.start)
           .where("period_date", "<=", prevPeriod.end)
-          .select(["metric_key", "value", "period_date", "task_id"])
+          .select(["metric_key", "value", "period_date", "dimensions", "task_id"])
           .execute();
 
         // 4. Get Freshness (latest successful step per task)

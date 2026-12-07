@@ -36,6 +36,7 @@ export function createDataforseoClient(
   }
 
   return {
+    sandbox: baseUrl.includes("sandbox"),
     async postSerpTask(keyword: string, locationCode: number, languageCode: string) {
       const result = await makeRequest<any>("POST", "/serp/google/organic/task_post", [{ keyword, location_code: locationCode, language_code: languageCode }]);
       return {

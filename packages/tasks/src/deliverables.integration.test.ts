@@ -212,8 +212,9 @@ describe("Deliverable Modules Integration Test against real Postgres", () => {
     expect(auditArtifact.run_id).toBe(run.id);
 
     const parsedAuditContent = JSON.parse(auditArtifact.storage_ref);
-    expect(parsedAuditContent.summary.totalFindingsCount).toBe(2);
-    expect(parsedAuditContent.summary.countsBySeverity.critical).toBe(1);
-    expect(parsedAuditContent.summary.countsBySeverity.high).toBe(1);
+    expect(parsedAuditContent.version).toBe(2);
+    expect(parsedAuditContent.summary.openIssues).toBe(2);
+    // critical and high both read as "needs attention" (the old report bucketed by a different vocabulary)
+    expect(parsedAuditContent.summary.openByTier.attention).toBe(2);
   });
 });

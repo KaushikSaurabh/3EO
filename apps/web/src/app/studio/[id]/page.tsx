@@ -48,8 +48,11 @@ export default async function StudioArtifactPage({ params, searchParams }: { par
           <div><dt>Kind</dt><dd><code>{artifact.kind}</code></dd></div>
           <div><dt>Run ID</dt><dd><code>{artifact.run_id}</code></dd></div>
         </dl>
-        <h3>Lint output</h3>
-        {artifact.lint_output === null ? <p className="finding-muted">No lint output recorded.</p> : artifact.lint_output.trim() ? <pre className="studio-recorded-text">{artifact.lint_output}</pre> : <p className="finding-muted">The recorded lint output is empty.</p>}
+        {artifact.lint_output !== null ? <>
+          <h3>Writing quality check</h3>
+          <p className="finding-muted">{artifact.status === "lint_failed" ? "This draft did not pass the automatic writing check, so it cannot be approved. The details say what to fix." : "This draft passed the automatic writing check."}</p>
+          {artifact.lint_output.trim() ? <details className="studio-nested"><summary>View the check&rsquo;s details</summary><pre className="studio-recorded-text">{artifact.lint_output}</pre></details> : null}
+        </> : null}
         {notice ? <p role={notice.ok ? "status" : "alert"} style={{ color: notice.ok ? "var(--green)" : "var(--red)", fontSize: 13 }}>{notice.text}</p> : null}
         {artifact.status === "pending_review" && canApprove(tenant.role)
           ? <form action={approveArtifactAction}><input type="hidden" name="id" value={artifact.id} /><button type="submit" className="findings-button">Approve</button></form>
