@@ -121,6 +121,20 @@ describe("article requests against real Postgres", () => {
       expect(await cancel("00000000-0000-4000-8000-000000000000")).toEqual({ status: "not_found" });
     });
 
+    it("does not hang behind the runner's row lock: it gives up quickly and says the request has already started", async () => {
+      await clear();
+      await ask("A request the runner is writing right now");
+      const r = await first();
+      // The runner's step is one transaction that has already moved the row to "generating" but not committed it.
+      await withTenant(t.db, tenantId, async (holder) => {
+        await holder.updateTable("article_requests").set({ status: "generating" }).where("id", "=", r.id).execute();
+        const started = Date.now();
+        expect(await cancel(r.id)).toEqual({ status: "not_allowed" });
+        expect(Date.now() - started).toBeLessThan(8000); // ~2s lock timeout, never the 2 minute statement limit
+      });
+      expect((await first()).status).toBe("generating"); // the holder committed; the cancel changed nothing
+    });
+
     it("cannot touch another brand's request (cancel or retry)", async () => {
       await clear();
       await ask("Belongs to the other brand", "editor", { tenant: otherId });

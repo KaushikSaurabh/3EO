@@ -118,13 +118,23 @@ export async function cancelArticleRequest(
 ): Promise<ChangeResult> {
   if (!canRequestArticle(input.role)) return { status: "forbidden" };
   return withTenant(db, input.tenantId, async (trx) => {
-    const res = await trx
-      .updateTable("article_requests")
-      .set({ status: "cancelled", finished_at: new Date() })
-      .where("id", "=", input.requestId)
-      .where("tenant_id", "=", input.tenantId)
-      .where("status", "=", "requested")
-      .executeTakeFirst();
+    // While the runner writes an article it holds an uncommitted lock on that request's row (its whole step is one
+    // transaction, minutes long), and this page still shows the request as waiting. Do not queue behind it until the
+    // database's 2 minute statement limit: give up after 2 seconds and report that it has already started.
+    await sql`SET LOCAL lock_timeout = '2s'`.execute(trx);
+    let res;
+    try {
+      res = await trx
+        .updateTable("article_requests")
+        .set({ status: "cancelled", finished_at: new Date() })
+        .where("id", "=", input.requestId)
+        .where("tenant_id", "=", input.tenantId)
+        .where("status", "=", "requested")
+        .executeTakeFirst();
+    } catch (err) {
+      if ((err as { code?: string }).code === "55P03") return { status: "not_allowed" } as const; // lock_not_available
+      throw err;
+    }
     if (Number(res.numUpdatedRows) > 0) return { status: "cancelled" } as const;
     const exists = await trx.selectFrom("article_requests").select("id").where("id", "=", input.requestId).where("tenant_id", "=", input.tenantId).executeTakeFirst();
     return { status: exists ? "not_allowed" : "not_found" } as const;
