@@ -113,7 +113,7 @@ describe("Reports entry point and shared JSON review", () => {
     expect(output.match(/<tr>/g)).toHaveLength(473);
     expect(output).toMatch(/<td><span[^>]*>472<\/span><\/td>/);
     expect(output).toContain("end-of-record &lt;script&gt;unsafe()&lt;/script&gt;");
-    expect(output).toContain("Read-only review.");
+    expect(output).toContain("Content editing, regeneration and version comparisons are not available here.");
     expect(output).not.toContain("studio-recorded-text");
   });
 

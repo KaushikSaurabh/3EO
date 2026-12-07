@@ -87,7 +87,7 @@ describe("AEO draft workspaces and existing Studio review", () => {
     expect(output).toContain('class="studio-draft">## Answer draft\n\nA recorded answer. &lt;script&gt;');
     expect(output).toContain("Lint failed");
     expect(output).toContain("Attempt count</dt><dd>3</dd>");
-    expect(output).toContain("Read-only review.");
+    expect(output).toContain("Content editing, regeneration and version comparisons are not available here.");
     expect(output).not.toContain("Recorded payload");
     expect(output).not.toContain("<script>");
   });

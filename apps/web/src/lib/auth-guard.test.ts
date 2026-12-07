@@ -30,7 +30,7 @@ function reachesChokePoint(file: string, seen = new Set<string>(), depth = 0): b
 
 describe("every data page goes through the authorization choke point", () => {
   const PUBLIC = [/app[\\/]login[\\/]/, /app[\\/]auth[\\/]/];
-  const files = walk(join(SRC, "app")).filter((f) => /[\\/](page\.tsx|route\.ts)$/.test(f) && !PUBLIC.some((p) => p.test(f)));
+  const files = walk(join(SRC, "app")).filter((f) => /[\\/](page\.tsx|route\.ts|actions\.ts)$/.test(f) && !PUBLIC.some((p) => p.test(f)));
 
   it("finds the pages", () => expect(files.length).toBeGreaterThan(20));
 

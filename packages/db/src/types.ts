@@ -144,6 +144,8 @@ export interface Database {
     attempt_count: Generated<number>;
     lint_output: string | null;
     approved_at: Date | null;
+    // Who approved (migration 0024). Null for artifacts approved before sign-in existed.
+    approved_by: string | null;
   };
   usage_ledger: {
     id: Generated<number>;

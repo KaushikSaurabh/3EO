@@ -7,7 +7,9 @@ export const ARTIFACT_STATUS = {
   approved: { label: "Approved", color: "var(--green)" },
 };
 
-export const STUDIO_REVIEW_NOTICE = "Read-only review. Content editing, regeneration, approval actions and version comparisons are not available here.";
+// Lists are read-only; approval happens on an artifact's own page (see artifact-approval.ts).
+export const STUDIO_REVIEW_NOTICE = "Read-only review. Open an artifact to approve it. Content editing, regeneration and version comparisons are not available here.";
+export const STUDIO_DETAIL_NOTICE = "Content editing, regeneration and version comparisons are not available here.";
 
 type ArtifactPayload =
   | { type: "text"; text: string }

@@ -88,6 +88,8 @@ export interface ArtifactDetail {
   period_end: string;
   generated_at: Date;
   approved_at: Date | null;
+  // Email of the person who approved it; null when approved before sign-in existed (or not approved).
+  approved_by_email: string | null;
 }
 
 // Studio detail - B/artifacts/[artifactId]. Verified against real
@@ -107,10 +109,11 @@ export interface ArtifactDetail {
 export async function fetchArtifactDetail(db: Kysely<Database>, tenantId: string, artifactId: string): Promise<ArtifactDetail | null> {
   return withTenant(db, tenantId, async (trx) => {
     const row = await trx
-      .selectFrom("artifacts")
-      .select(["id", "run_id", "kind", "content", "storage_ref", "status", "attempt_count", "lint_output", "period_start", "period_end", "generated_at", "approved_at"])
-      .where("tenant_id", "=", tenantId)
-      .where("id", "=", artifactId)
+      .selectFrom("artifacts as a")
+      .leftJoin("users as u", "u.id", "a.approved_by")
+      .select(["a.id", "a.run_id", "a.kind", "a.content", "a.storage_ref", "a.status", "a.attempt_count", "a.lint_output", "a.period_start", "a.period_end", "a.generated_at", "a.approved_at", "u.email as approved_by_email"])
+      .where("a.tenant_id", "=", tenantId)
+      .where("a.id", "=", artifactId)
       .executeTakeFirst();
     return row ?? null;
   });

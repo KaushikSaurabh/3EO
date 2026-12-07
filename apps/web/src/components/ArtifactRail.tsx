@@ -42,7 +42,7 @@ export async function ArtifactRail({ tenantId, kind, relatedLinks }: {
           ))}
         </ul>
       )}
-      <p className="drafting-rail-note">Review is read-only here. Nothing is published or approved automatically.</p>
+      <p className="drafting-rail-note">Open an artifact to review and approve it. Nothing is published or approved automatically.</p>
       {relatedLinks?.length ? (
         <nav className="monitor-rail-links" aria-label="Related destinations">
           <ul>
