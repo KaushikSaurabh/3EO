@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { fetchPilotTenant } from "@/lib/tenant-data";
 import { fetchOrganizationView, ROLE_ACCESS } from "@/lib/organization-data";
 import { timestamp } from "@/lib/finding-presentation";
+import { identityPagesEnabled, IDENTITY_PAGES_NOTICE } from "@/lib/identity-access";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,10 @@ const roleLabel = (role: string) => role.charAt(0).toUpperCase() + role.slice(1)
 export default async function PeopleSettingsPage() {
   const tenant = await fetchPilotTenant(db);
   if (!tenant) return <div><h1>No tenant found</h1><p className="finding-muted">The tenants table is empty - nothing to show yet.</p></div>;
+  if (!identityPagesEnabled()) return <div className="findings-page content-workspace">
+    <header className="findings-heading"><div className="finding-tenant">{tenant.name}</div><h1>People and access</h1></header>
+    <section className="findings-empty"><h2>Not available until sign-in is set up</h2><p>{IDENTITY_PAGES_NOTICE}</p></section>
+  </div>;
   const view = await fetchOrganizationView(db, tenant.id);
 
   return <div className="findings-page content-workspace">

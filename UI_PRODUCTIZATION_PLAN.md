@@ -146,6 +146,13 @@ must be visible there too.
 11. **Next UI round: Organization / Brand / People settings and brand onboarding** (migration
     `0023` is applied but unwired; every page still resolves the single pilot tenant).
     Runner move to Railway remains a deliberate later step (GitLab CI works).
+12. **Read-only Settings pages built** (`/settings/brand`, `/settings/organization`, `/settings/people`).
+    **The whole web app is unauthenticated** - it is a local/pilot tool and must NOT be deployed
+    anywhere reachable until sign-in exists (blocks every write flow too: create brand, invite, roles).
+    Organization and People print member/invitee emails, so they are OFF by default and only render
+    with `IDENTITY_PAGES_ENABLED=true` (the data query is skipped when off; test: `identity-gate.ui-test.tsx`).
+    Next: choose the auth provider (`users.auth_provider`/`external_id` are nullable on purpose), then
+    gate every page + data read on the caller's membership before building any mutation.
 
 Everything else below (pillar retagging, OSS feature scope) reflects real discussion and was
 never blocked on the UI question. The §1/§3 nav/IA content below is superseded by item 7 and
