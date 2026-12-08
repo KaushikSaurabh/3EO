@@ -83,8 +83,8 @@ describe("findTrustedSources fragments", () => {
 import { isOfficialDomain, probeDomain } from "./trusted-sources.js";
 describe("official domains and probing", () => {
   it("recognises government, regulator and university domains only", () => {
-    for (const d of ["nta.ac.in", "ugcnet.nta.ac.in", "ugc.gov.in", "nic.in", "mit.edu", "ox.ac.uk", "who.int", "service.gov.uk", "education.gouv.fr", "x.edu.au"]) expect(isOfficialDomain(d), d).toBe(true);
-    for (const d of ["bigblog.com", "edunews.today", "gov.example.com", "ac.fake.com"]) expect(isOfficialDomain(d), d).toBe(false);
+    for (const d of ["nta.ac.in", "ugcnet.nta.ac.in", "ugc.gov.in", "meity.gov.in", "mit.edu", "ox.ac.uk", "who.int", "service.gov.uk", "education.gouv.fr", "x.edu.au"]) expect(isOfficialDomain(d), d).toBe(true);
+    for (const d of ["bigblog.com", "edunews.today", "gov.example.com", "ac.fake.com", "evil.ac", "x.nic.io", "foo.gov.xx", "gov.in", "evilgov.com", "nic.in.evil.com"]) expect(isOfficialDomain(d), d).toBe(false);
   });
   it("probes: a real HTML page passes, a missing or private one does not", async () => {
     const ok = site({ "official.example/": { type: "text/html", body: "<p>hi</p>" } });
