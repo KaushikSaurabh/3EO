@@ -37,10 +37,12 @@ function Vital({ label, value, good, poor, show }: { label: string; value: numbe
   </div>;
 }
 
-function coverageStatus(item: CoverageItem): { text: string; tone: string } {
+function coverageStatus(item: CoverageItem, today: string): { text: string; tone: string } {
   const parts = [item.issues ? count(item.issues, "open issue") : "", item.drafts ? `${count(item.drafts, "draft")} to review` : ""].filter(Boolean);
   if (parts.length) return { text: parts.join(", "), tone: item.urgent ? "bad" : item.issues ? "warn" : "info" };
-  return item.checked ? { text: "No open issues", tone: "good" } : { text: "Not checked yet", tone: "info" };
+  if (item.checked) return { text: "No open issues", tone: "good" };
+  // A date that has already passed means the check is due on the next run, which is today.
+  return { text: !item.firstCheck ? "Not checked yet" : item.firstCheck <= today ? "First check today" : `First check ${shortDate(item.firstCheck)}`, tone: "info" };
 }
 
 function ScoreRing({ score }: { score: number }) {
@@ -75,6 +77,8 @@ export default async function OverviewPage() {
   const waiting = activity?.waiting ?? { drafts: 0, reports: 0, openIssues: 0 };
   const toReview = waiting.drafts + waiting.reports;
   const problems = activity?.problems ?? [];
+  const today = now.toISOString().slice(0, 10);
+  const searchSource = search ? `Google Search Console, 28 days to ${shortDate(search.through)}` : "No data from Google Search Console yet";
 
   return (
     <div className="findings-page activity-page overview-page">
@@ -105,8 +109,15 @@ export default async function OverviewPage() {
             <div className="activity-tile-meta">
               {p.score === null ? "Scored after the first month of checks." : p.heldBackBy ? `Held back most by ${p.heldBackBy}.` : "Nothing is holding this back."}
             </div>
+            {p.parts ? <dl className="overview-parts">
+              <div><dt>Open issues</dt><dd>{Math.round(p.parts.issues)}</dd></div>
+              <div><dt>Recent trends</dt><dd>{Math.round(p.parts.trends)}</dd></div>
+              <div><dt>Current data</dt><dd>{Math.round(p.parts.current)}</dd></div>
+            </dl> : null}
           </li>)}
         </ul>
+        {/* Mirrors WEIGHT_FINDINGS, WEIGHT_TRENDS and WEIGHT_FRESHNESS in packages/tasks/src/health-score. */}
+        <p className="activity-note overview-formula">How each score is worked out: 50% open issues, 30% recent trends, 20% how current the data is. Each part is out of 100. The overall score is the average of the three areas.</p>
       </section>
 
       <section className="activity-tiles" aria-label="Search and site speed">
@@ -114,25 +125,25 @@ export default async function OverviewPage() {
           <div className="activity-tile-label">Times shown in Google</div>
           <div className="activity-tile-value overview-with-spark">{search ? whole.format(search.impressions.current) : "No data"}<Sparkline values={impressionsTrend} color="var(--accent)" /></div>
           {search ? <Change figure={search.impressions} /> : null}
-          <div className="activity-tile-meta">Last 28 days of data</div>
+          <div className="activity-tile-meta">{searchSource}</div>
         </div>
         <div className="activity-tile">
           <div className="activity-tile-label">Clicks from Google</div>
           <div className="activity-tile-value overview-with-spark">{search ? whole.format(search.clicks.current) : "No data"}<Sparkline values={extras.clicksTrend} color="var(--accent)" /></div>
           {search ? <Change figure={search.clicks} /> : null}
-          <div className="activity-tile-meta">Last 28 days of data</div>
+          <div className="activity-tile-meta">{searchSource}</div>
         </div>
         <div className="activity-tile">
-          <div className="activity-tile-label">Average position in Google</div>
+          <div className="activity-tile-label">Average position in Google (1 is the top)</div>
           <div className="activity-tile-value overview-with-spark">{search ? search.position.current.toFixed(1) : "No data"}<Sparkline values={extras.positionTrend.map((v) => -v)} color="var(--accent)" /></div>
           {search ? <Change figure={search.position} lowerIsBetter digits={1} /> : null}
-          <div className="activity-tile-meta">1 is the top result</div>
+          <div className="activity-tile-meta">{searchSource}</div>
         </div>
         <div className="activity-tile">
           <div className="activity-tile-label">Page speed on phones</div>
           <div className="activity-tile-value">{data.pageSpeed === null ? "No data" : <>{Math.round(data.pageSpeed)}<span className="overview-of">/100</span></>}</div>
           <div className="activity-tile-change overview-change-flat">{data.pageSpeed === null ? "" : data.pageSpeed >= 90 ? "Fast" : data.pageSpeed >= 50 ? "Needs work" : "Slow"}</div>
-          <div className="activity-tile-meta"><Link href="/technical/core-web-vitals">Core Web Vitals →</Link></div>
+          <div className="activity-tile-meta">{data.pageSpeedAsOf ? `Google PageSpeed test, ${shortDate(data.pageSpeedAsOf)}. ` : ""}<Link href="/technical/core-web-vitals">Core Web Vitals →</Link></div>
         </div>
       </section>
 
@@ -152,6 +163,8 @@ export default async function OverviewPage() {
                 <span className={`activity-result ${issue.urgent ? "activity-result-bad" : "activity-result-warn"}`}><span className="visually-hidden">{issue.urgent ? "Urgent: " : ""}</span>{issue.title}</span>
                 <span className="overview-issue-count">{issue.count > 1 ? `${whole.format(issue.count)} places` : "1 place"}{issue.area ? ` · ${issue.area === "Cross" ? "All areas" : issue.area}` : ""}</span>
                 {issue.href ? <Link href={issue.href}>See it<span className="visually-hidden">: {issue.title}</span></Link> : null}
+                {issue.why ? <p className="overview-issue-why">{issue.why}</p> : null}
+                {issue.fix ? <details className="overview-issue-fix"><summary>How to fix it</summary><p>{issue.fix}</p></details> : null}
               </li>)}
             </ul>
             <p className="activity-note">Most urgent first. <Link href="/opportunities">Open the work queue for all {count(data.openIssues, "open issue")}</Link></p>
@@ -220,7 +233,7 @@ export default async function OverviewPage() {
             <h3><Link href={PILLAR_HREF[column.pillar]}>{PILLAR_NAME[column.pillar]}</Link>{scoreOf(column.pillar) !== null ? <strong>{Math.round(scoreOf(column.pillar)!)}</strong> : null}</h3>
             {column.items.length ? <ul>
               {column.items.map((item) => {
-                const status = coverageStatus(item);
+                const status = coverageStatus(item, today);
                 return <li key={item.href ?? item.label}>
                   {item.href ? <Link href={item.href}>{item.label}</Link> : <span>{item.label}</span>}
                   <span className={`activity-result activity-result-${status.tone}`}>{status.text}</span>

@@ -19,14 +19,17 @@ export interface OverviewData {
     asOf: string | null;
     // heldBackBy: the weakest of the three things the score is built from, in plain words, or null when none is weak.
     // limited: the score for this area rests on data that is mostly out of date.
-    pillars: Array<{ pillar: Pillar; score: number | null; heldBackBy: string | null; limited: boolean }>;
+    // parts: the three figures the area's score is built from, each out of 100. null when any is missing.
+    pillars: Array<{ pillar: Pillar; score: number | null; heldBackBy: string | null; limited: boolean; parts: ScoreParts | null }>;
   };
   // Google Search figures for the latest 28 days of data against the 28 before. null when there is no data yet.
   search: { impressions: PeriodFigure; clicks: PeriodFigure; position: PeriodFigure; through: string } | null;
   impressionsSeries: MetricPoint[];
   pageSpeed: number | null; // mobile, latest, out of 100
+  pageSpeedAsOf: string | null;
   openIssues: number;
-  topIssues: Array<{ type: string; title: string; count: number; urgent: boolean; area: string; href: string | null }>;
+  // why and fix come from the issue catalogue; null for a kind of issue it does not describe (no invented advice).
+  topIssues: Array<{ type: string; title: string; why: string | null; fix: string | null; count: number; urgent: boolean; area: string; href: string | null }>;
   latestReport: { id: string; periodStart: string } | null;
 }
 
@@ -42,17 +45,25 @@ export function periodFigure(series: MetricPoint[], average = false): PeriodFigu
 
 const FACTOR_TEXT = { findingsScore: "open issues", trendsScore: "recent figures moving the wrong way", freshnessScore: "data that is out of date" } as const;
 
+export interface ScoreParts { issues: number; trends: number; current: number }
+
 /** Stored JSON is untrusted input: read only the numbers we know, ignore everything else. */
-export function pillarFactors(detail: unknown, pillar: Pillar): { heldBackBy: string | null; limited: boolean } {
+export function pillarFactors(detail: unknown, pillar: Pillar): { heldBackBy: string | null; limited: boolean; parts: ScoreParts | null } {
   const row = Array.isArray(detail) ? detail.find((d) => d && typeof d === "object" && (d as { pillar?: unknown }).pillar === pillar) as Record<string, unknown> | undefined : undefined;
-  if (!row) return { heldBackBy: null, limited: false };
+  if (!row) return { heldBackBy: null, limited: false, parts: null };
   const factors = (Object.keys(FACTOR_TEXT) as Array<keyof typeof FACTOR_TEXT>)
     .map((key) => ({ key, score: row[key] }))
     .filter((f): f is { key: keyof typeof FACTOR_TEXT; score: number } => typeof f.score === "number" && Number.isFinite(f.score))
     .sort((a, b) => a.score - b.score);
   const weakest = factors[0];
   const freshness = row.freshnessScore;
-  return { heldBackBy: weakest && weakest.score < 80 ? FACTOR_TEXT[weakest.key] : null, limited: typeof freshness === "number" && freshness < 50 };
+  const part = (key: keyof typeof FACTOR_TEXT) => factors.find((f) => f.key === key)?.score;
+  const [issues, trends, current] = [part("findingsScore"), part("trendsScore"), part("freshnessScore")];
+  return {
+    heldBackBy: weakest && weakest.score < 80 ? FACTOR_TEXT[weakest.key] : null,
+    limited: typeof freshness === "number" && freshness < 50,
+    parts: issues !== undefined && trends !== undefined && current !== undefined ? { issues, trends, current } : null,
+  };
 }
 
 // The caller passes the brand it already authorized via fetchPilotTenant. This function must
@@ -98,7 +109,8 @@ export async function fetchOverviewData(db: Kysely<Database>, brand: { id: strin
     const topIssues = issues
       .map((row) => {
         const check = checkFor(row.task_id);
-        return { type: row.finding_type, title: ISSUE_CATALOG[row.finding_type]?.title ?? humanizeKey(row.finding_type), count: Number(row.n), urgent: row.urgent === true, href: check.href, taskId: row.task_id };
+        const info = ISSUE_CATALOG[row.finding_type];
+        return { type: row.finding_type, title: info?.title ?? humanizeKey(row.finding_type), why: info?.why ?? null, fix: info?.fix ?? null, count: Number(row.n), urgent: row.urgent === true, href: check.href, taskId: row.task_id };
       })
       .sort((a, b) => Number(b.urgent) - Number(a.urgent) || b.count - a.count);
     const areas = topIssues.length
@@ -117,6 +129,7 @@ export async function fetchOverviewData(db: Kysely<Database>, brand: { id: strin
         : null,
       impressionsSeries: impressions,
       pageSpeed: num(speed),
+      pageSpeedAsOf: speed?.period_date ?? null,
       openIssues: topIssues.reduce((sum, issue) => sum + issue.count, 0),
       topIssues: topIssues.slice(0, 5).map(({ taskId, ...issue }) => ({ ...issue, area: areas.find((a) => a.task_id === taskId)?.pillar ?? "" })),
       latestReport: report ? { id: report.id, periodStart: report.period_start } : null,
@@ -124,7 +137,8 @@ export async function fetchOverviewData(db: Kysely<Database>, brand: { id: strin
   });
 }
 
-export interface CoverageItem { label: string; href: string | null; issues: number; urgent: boolean; drafts: number; checked: boolean; sample: boolean }
+// firstCheck: when a line that has never been checked is next due (YYYY-MM-DD), so "not checked yet" comes with a date.
+export interface CoverageItem { label: string; href: string | null; issues: number; urgent: boolean; drafts: number; checked: boolean; sample: boolean; firstCheck: string | null }
 export interface OverviewExtras {
   // Everything scheduled for the brand, by area: one line per page of the app, with what is open on it.
   coverage: Array<{ pillar: Pillar; items: CoverageItem[] }>;
@@ -138,7 +152,7 @@ export interface OverviewExtras {
 export async function fetchOverviewExtras(db: Kysely<Database>, tenantId: string): Promise<OverviewExtras> {
   return withTenant(db, tenantId, async (trx) => {
     const schedules = await trx.selectFrom("tenant_task_schedules as s").innerJoin("tasks as t", "t.task_id", "s.task_id")
-      .select(["s.task_id", "s.last_run_at", "t.pillar", "t.tier"]).where("s.tenant_id", "=", tenantId).execute();
+      .select(["s.task_id", "s.last_run_at", "s.next_run_at", "t.pillar", "t.tier"]).where("s.tenant_id", "=", tenantId).execute();
     const issues = await trx.selectFrom("findings").select("task_id")
       .select([sql<string>`count(*)`.as("n"), sql<boolean>`bool_or(severity in ('critical', 'error'))`.as("urgent")])
       .where("tenant_id", "=", tenantId).where("resolved_at", "is", null).where("severity", "!=", "info").where("finding_type", "not in", NOT_ISSUES)
@@ -160,7 +174,9 @@ export async function fetchOverviewExtras(db: Kysely<Database>, tenantId: string
       for (const schedule of schedules.filter((s) => s.pillar === pillar)) {
         const check = checkFor(schedule.task_id);
         const key = check.href ?? check.label;
-        const item = byPage.get(key) ?? { label: check.label, href: check.href, issues: 0, urgent: false, drafts: 0, checked: false, sample: false };
+        const item = byPage.get(key) ?? { label: check.label, href: check.href, issues: 0, urgent: false, drafts: 0, checked: false, sample: false, firstCheck: null };
+        const due = new Date(schedule.next_run_at).toISOString().slice(0, 10);
+        if (!item.firstCheck || due < item.firstCheck) item.firstCheck = due;
         const open = issues.find((i) => i.task_id === schedule.task_id);
         item.issues += Number(open?.n ?? 0);
         item.urgent ||= open?.urgent === true;

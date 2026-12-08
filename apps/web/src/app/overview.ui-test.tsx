@@ -17,29 +17,29 @@ const DATA: OverviewData = {
   health: {
     overall: 80, asOf: "2026-11-30",
     pillars: [
-      { pillar: "SEO", score: 73, heldBackBy: "recent figures moving the wrong way", limited: false },
-      { pillar: "AEO", score: 81, heldBackBy: "open issues", limited: false },
-      { pillar: "GEO", score: 84, heldBackBy: "data that is out of date", limited: true },
+      { pillar: "SEO", score: 73, heldBackBy: "recent figures moving the wrong way", limited: false, parts: { issues: 90, trends: 40, current: 81.6 } },
+      { pillar: "AEO", score: 81, heldBackBy: "open issues", limited: false, parts: null },
+      { pillar: "GEO", score: 84, heldBackBy: "data that is out of date", limited: true, parts: null },
     ],
   },
   search: { impressions: { current: 498, previous: 202 }, clicks: { current: 7, previous: 9 }, position: { current: 10.4, previous: 14.3 }, through: "2026-12-05" },
   impressionsSeries: points([32, 40, 51]),
-  pageSpeed: 71,
+  pageSpeed: 71, pageSpeedAsOf: "2026-12-06",
   openIssues: 18,
   topIssues: [
-    { type: "sitemap_gsc_error", title: "Google Search Console reports an error on the sitemap", count: 1, urgent: true, area: "SEO", href: "/technical/sitemap" },
-    { type: "ai_discovery_file_missing", title: "An AI discovery file is missing", count: 15, urgent: false, area: "AEO", href: "/answers/discovery-files" },
+    { type: "sitemap_gsc_error", title: "Google Search Console reports an error on the sitemap", why: "Google found the sitemap but could not process part of it.", fix: "Open Sitemaps in Google Search Console and read the error it lists.", count: 1, urgent: true, area: "SEO", href: "/technical/sitemap" },
+    { type: "ai_discovery_file_missing", title: "An AI discovery file is missing", why: null, fix: null, count: 15, urgent: false, area: "AEO", href: "/answers/discovery-files" },
   ],
   latestReport: { id: "a-report", periodStart: "2026-11-01" },
 };
 const EXTRAS = {
   coverage: [
     { pillar: "SEO", items: [
-      { label: "Sitemap monitoring", href: "/technical/sitemap", issues: 2, urgent: true, drafts: 0, checked: true, sample: false },
-      { label: "Rank tracking", href: "/search/rank-tracking", issues: 0, urgent: false, drafts: 0, checked: true, sample: true },
+      { label: "Sitemap monitoring", href: "/technical/sitemap", issues: 2, urgent: true, drafts: 0, checked: true, sample: false, firstCheck: null },
+      { label: "Rank tracking", href: "/search/rank-tracking", issues: 0, urgent: false, drafts: 0, checked: true, sample: true, firstCheck: null },
     ] },
-    { pillar: "AEO", items: [{ label: "Direct-answer optimization", href: "/answers/direct-answer-optimization", issues: 0, urgent: false, drafts: 3, checked: true, sample: false }] },
-    { pillar: "GEO", items: [{ label: "AI citation tracking", href: "/ai/citation-tracking", issues: 0, urgent: false, drafts: 0, checked: false, sample: false }] },
+    { pillar: "AEO", items: [{ label: "Direct-answer optimization", href: "/answers/direct-answer-optimization", issues: 0, urgent: false, drafts: 3, checked: true, sample: false, firstCheck: null }] },
+    { pillar: "GEO", items: [{ label: "AI citation tracking", href: "/ai/citation-tracking", issues: 0, urgent: false, drafts: 0, checked: false, sample: false, firstCheck: "2999-01-05" }] },
   ],
   vitals: { lcp: 4200, inp: 30, cls: 0.3 },
   clicksTrend: [0, 1, 0, 2], positionTrend: [14, 12, 11, 10],
@@ -97,7 +97,16 @@ describe("Overview: the whole project at a glance", () => {
     expect(page).toContain("Sitemap monitoring 2 open issues");
     expect(page).toContain("Rank tracking No open issues Sample data");
     expect(page).toContain("Direct-answer optimization 3 drafts to review");
-    expect(page).toContain("AI citation tracking Not checked yet");
+    expect(page).toContain("AI citation tracking First check 5 Jan 2999");
+  });
+
+  it("shows how the score is worked out, why an issue matters and how to fix it, and where each figure comes from", async () => {
+    const page = text(await render());
+    expect(page).toContain("50% open issues, 30% recent trends, 20% how current the data is");
+    expect(page).toContain("Open issues 90 Recent trends 40 Current data 82");
+    expect(page).toContain("Google found the sitemap but could not process part of it. How to fix it Open Sitemaps in Google Search Console");
+    expect(page).toContain("Google Search Console, 28 days to 5 Dec 2026");
+    expect(page).toContain("Google PageSpeed test, 6 Dec 2026.");
   });
 
   it("gives site speed a verdict in words and the article allowance a button", async () => {
@@ -147,9 +156,9 @@ describe("Overview figures", () => {
 
   it("reads only known numbers from the stored score breakdown", () => {
     const detail = [{ pillar: "GEO", findingsScore: 99.5, trendsScore: 100, freshnessScore: 21.8 }, { pillar: "AEO", findingsScore: 95, trendsScore: 100, freshnessScore: 90 }];
-    expect(pillarFactors(detail, "GEO")).toEqual({ heldBackBy: "data that is out of date", limited: true });
-    expect(pillarFactors(detail, "AEO")).toEqual({ heldBackBy: null, limited: false });
-    expect(pillarFactors(detail, "SEO")).toEqual({ heldBackBy: null, limited: false });
-    expect(pillarFactors("not an array", "SEO")).toEqual({ heldBackBy: null, limited: false });
+    expect(pillarFactors(detail, "GEO")).toEqual({ heldBackBy: "data that is out of date", limited: true, parts: { issues: 99.5, trends: 100, current: 21.8 } });
+    expect(pillarFactors(detail, "AEO")).toEqual({ heldBackBy: null, limited: false, parts: { issues: 95, trends: 100, current: 90 } });
+    expect(pillarFactors(detail, "SEO")).toEqual({ heldBackBy: null, limited: false, parts: null });
+    expect(pillarFactors("not an array", "SEO")).toEqual({ heldBackBy: null, limited: false, parts: null });
   });
 });
