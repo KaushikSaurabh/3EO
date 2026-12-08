@@ -215,6 +215,16 @@ async function requireTrackedPrompts(
 // audit-report, now blog-post-draft) - extracted per the repo's own
 // "repeated shape -> extract a shared helper" convention rather than
 // pasting a fourth copy.
+// The health score runs daily, so it scores a rolling window, not a calendar month: the 28 days ending
+// three days ago. Search Console data for the last three days is not final, and counting those days
+// would make every recent period look like a fall against the complete period before it.
+export function recentDaysRange(now: Date = new Date(), days = 28, lagDays = 3): { periodStart: string; periodEnd: string } {
+  const day = 24 * 60 * 60 * 1000;
+  const end = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - lagDays * day;
+  const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  return { periodStart: iso(end - (days - 1) * day), periodEnd: iso(end) };
+}
+
 function previousMonthRange(): { periodStart: string; periodEnd: string } {
   const now = new Date();
   const year = now.getUTCFullYear();
@@ -232,7 +242,7 @@ export function createDefaultRegistry(): TaskRegistry {
     "health-score": {
       module: healthScoreTask,
       prepareInput: async (_trx, _tenantId, runId) => {
-        return { runId, ...previousMonthRange() };
+        return { runId, ...recentDaysRange() };
       },
     },
     "gsc-health": {

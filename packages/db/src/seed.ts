@@ -225,8 +225,9 @@ export async function runSeed(
         { task_id: "audit-report", tracker_id: "DEL-005", tier: "A" as const, pillar: "Cross" as const, cadence: "monthly" as const },
         // Registered + catalogued (migration 0019) but never scheduled, so no
         // health_score_* metrics ever existed and the web Overview showed
-        // "no health-score run". Monthly: it scores the previous calendar month.
-        { task_id: "health-score", tracker_id: "TSK-036", tier: "A" as const, pillar: "Cross" as const, cadence: "monthly" as const },
+        // "no health-score run". Daily: it scores a rolling 28 days (see recentDaysRange in the runner's
+        // registry), so the score on the Overview moves with the figures beside it.
+        { task_id: "health-score", tracker_id: "TSK-036", tier: "A" as const, pillar: "Cross" as const, cadence: "daily" as const },
         // Drains the article requests people make in Studio. Hourly = every tick; with an empty queue it does nothing.
         { task_id: "article-writer", tracker_id: "TSK-039", tier: "B" as const, pillar: "SEO" as const, cadence: "hourly" as const },
         // Which searches already show the site but sit off the first page: feeds Studio's article suggestions.

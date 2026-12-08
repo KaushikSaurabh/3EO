@@ -59,3 +59,20 @@ describe("registry", () => {
     );
   });
 });
+
+describe("recentDaysRange (the health score's rolling window)", () => {
+  it("is the 28 days ending three days ago, in UTC", async () => {
+    const { recentDaysRange } = await import("./registry.js");
+    expect(recentDaysRange(new Date("2026-12-08T09:00:00Z"))).toEqual({ periodStart: "2026-11-08", periodEnd: "2026-12-05" });
+    // late in the UTC day and across a month and year boundary
+    expect(recentDaysRange(new Date("2027-01-02T23:59:00Z"))).toEqual({ periodStart: "2026-12-03", periodEnd: "2026-12-30" });
+  });
+
+  it("moves by one day each day, so each daily run stores its own point", async () => {
+    const { recentDaysRange } = await import("./registry.js");
+    const a = recentDaysRange(new Date("2026-12-08T00:00:00Z"));
+    const b = recentDaysRange(new Date("2026-12-09T00:00:00Z"));
+    expect(b.periodEnd).toBe("2026-12-06");
+    expect(a.periodEnd).not.toBe(b.periodEnd);
+  });
+});
