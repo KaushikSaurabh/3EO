@@ -33,7 +33,7 @@ pull those sections in. This file is the whole reference; don't vendor RightWrit
    published article lists the pages it used under "Sources". With no trusted sites, or no matching
    page, the article simply contains no specific facts. Known ceilings: a named claim with no number
    is not checked; PDF-only notices are not read; a page can be out of date, so the reader sees the
-   "read on" date. (Battlecards still use the older `[CHECK]` flagger, `flag-specifics.ts`.)
+   "read on" date. Battlecards use the same machinery, reading each competitor's own site and the brand's.
 4. **Never reveal production methods/tools in client-facing output** (audit-report,
    monthly-report content) - describe findings and recommendations, not how the pipeline
    generated them.

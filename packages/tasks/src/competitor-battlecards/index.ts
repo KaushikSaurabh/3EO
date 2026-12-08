@@ -1,6 +1,8 @@
 import type { StepContext, TaskModule } from "../types.js";
 import { buildStyleContext } from "../content-style-context.js";
-import { flagUnsourcedSpecifics } from "./../article-writer/flag-specifics.js";
+import { findTrustedSources } from "@3eo/integrations";
+import { groundSpecifics, renderCitations, type GroundSource } from "../article-writer/ground.js";
+import { factsWithSources } from "../article-writer/index.js";
 import { sql } from "kysely";
 
 export interface CompetitorBattlecardsInput {
@@ -80,12 +82,12 @@ export const competitorBattlecardsTask: TaskModule = {
 
         ctx.logger.info("competitor-battlecards: gathered competitors", { count: competitors.length });
 
-        return { runId: input.runId, brandNames: input.brandNames, brandData, competitors };
+        return { runId: input.runId, brandNames: input.brandNames, siteDomain: input.siteDomain, brandData, competitors };
       }
     },
     {
       name: "draft",
-      run: async (ctx: StepContext, input: { runId: string, brandNames: string[], brandData: CompetitorData, competitors: CompetitorData[] }) => {
+      run: async (ctx: StepContext, input: { runId: string, brandNames: string[], siteDomain?: string, brandData: CompetitorData, competitors: CompetitorData[] }) => {
         if (!input.competitors || input.competitors.length === 0) {
            return { written: 0 };
         }
@@ -116,25 +118,28 @@ export const competitorBattlecardsTask: TaskModule = {
         promptBody += `- Key weaknesses or gaps where the competitor outperforms.\n`;
         promptBody += `- Strategic recommendations for positioning ${brandName} against them in AI overviews and general SEO.\n\n`;
         // Same lesson as the article writer: a model with no web access invents specifics when asked for substance,
-        // and this one makes claims about third-party companies.
-        promptBody += `You have no web access and know these companies only from general public knowledge. Write only qualitative points you are confident are widely known.
-`;
-        promptBody += `State no figures, dates, prices, customer counts, rankings, funding or named product features unless they are given above. Never put a source in brackets or parentheses.
-`;
-        promptBody += `Mark any claim about a competitor that you are not certain is true with [CHECK] straight after it. Where a metric or fact would help but you do not have it, write [SOURCE NEEDED: what to look up]. A human verifies every marker before this is approved.`;
+        // and this one makes claims about third-party companies. So facts come only from pages read on each
+        // company's OWN site (and the brand's), and code deletes any figure those pages do not back.
+        const sources: GroundSource[] = [];
+        const targets = [...input.competitors.map((c) => ({ domain: c.domain, label: c.name })), ...(input.siteDomain ? [{ domain: input.siteDomain, label: brandName }] : [])];
+        for (const t of targets) {
+          const found = await findTrustedSources({ domains: [t.domain], topic: `${t.label} features pricing plans products services`, maxPages: 2 }).catch(() => ({ pages: [], tried: 0 }));
+          for (const p of found.pages) sources.push({ id: sources.length + 1, url: p.url, text: `(page from ${t.label}'s own site) ${p.text}` });
+        }
+        promptBody += sources.length
+          ? factsWithSources(sources).join("\n")
+          : `You have no web access and know these companies only from general public knowledge. Write only qualitative points you are confident are widely known.
+State no figures, dates, prices, customer counts, rankings, funding or named product features unless they are given above. Never put a source in brackets or parentheses. Any sentence that still carries a figure or a citation is deleted automatically.`;
 
         const styleContext = await buildStyleContext(ctx.db, ctx.tenantId, "competitor_battlecard");
         const finalPrompt = styleContext ? styleContext + "\n" + promptBody : promptBody;
 
         const draftResult = await ctx.clients.llm.draftWithLintGate(finalPrompt, undefined, { profile: "structured" });
 
-        // The model cannot be trusted to flag its own inventions: mark every unmarked sentence with a figure or citation.
-        const flagged = flagUnsourcedSpecifics(draftResult.content);
-        const flagNote = flagged.flagged > 0
-          ? `
-
-Automatic fact check: ${flagged.flagged} sentence${flagged.flagged === 1 ? "" : "s"} with a figure, date or citation ${flagged.flagged === 1 ? "was" : "were"} marked [CHECK] because the writer cannot look facts up.`
-          : "";
+        const grounded = groundSpecifics(draftResult.content, sources);
+        const factNote = "\n\nFact check (automatic): " + (sources.length
+          ? `${grounded.kept} sentence${grounded.kept === 1 ? "" : "s"} with figures matched ${sources.length} page${sources.length === 1 ? "" : "s"} read from the companies' own sites; ${grounded.dropped} unsupported sentence${grounded.dropped === 1 ? "" : "s"} removed.`
+          : `no pages could be read from these companies' sites, so the card contains no specific facts; ${grounded.dropped} sentence${grounded.dropped === 1 ? "" : "s"} with unsupported figures or citations removed.`);
 
         const today = new Date().toISOString().split("T")[0]!;
         const status = draftResult.lintPassed ? "pending_review" : "lint_failed";
@@ -148,10 +153,10 @@ Automatic fact check: ${flagged.flagged} sentence${flagged.flagged === 1 ? "" : 
             period_start: today,
             period_end: today,
             storage_ref: "inline",
-            content: flagged.text,
+            content: renderCitations(grounded.text, sources, new Date().toISOString().split("T")[0]!),
             status: status,
             attempt_count: draftResult.attempts,
-            lint_output: draftResult.lintOutput ? draftResult.lintOutput + flagNote : flagNote || null,
+            lint_output: (draftResult.lintOutput ?? "") + factNote,
           })
           .execute();
 

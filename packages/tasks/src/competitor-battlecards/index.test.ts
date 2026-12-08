@@ -1,8 +1,12 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const finder = vi.hoisted(() => vi.fn());
+vi.mock("@3eo/integrations", async (orig) => ({ ...(await orig<typeof import("@3eo/integrations")>()), findTrustedSources: finder }));
 import { competitorBattlecardsTask } from "./index.js";
 import type { StepContext } from "../types.js";
 
 describe("competitor-battlecards", () => {
+  beforeEach(() => { finder.mockReset(); finder.mockResolvedValue({ pages: [], tried: 0 }); });
   const gatherStep = competitorBattlecardsTask.steps[0]!;
   const draftStep = competitorBattlecardsTask.steps[1]!;
 
@@ -146,7 +150,7 @@ describe("competitor-battlecards", () => {
       expect(result).toEqual({ written: 1 });
     });
 
-    it("forbids invented specifics about competitors, and marks any the model states anyway before storing", async () => {
+    it("with no readable pages, forbids specifics and deletes any the model states anyway", async () => {
       const draftWithLintGate = vi.fn().mockResolvedValue({
         content: "Rival raised 40 million dollars in 2024. Rival is a well known brand.",
         lintPassed: true, attempts: 1, lintOutput: "ok",
@@ -164,10 +168,38 @@ describe("competitor-battlecards", () => {
       await draftStep.run(ctx, { runId: "run-1", brandNames: ["Acme"], competitors: [{ domain: "comp1.com", name: "Comp 1" }] });
 
       const prompt = draftWithLintGate.mock.calls[0][0] as string;
-      for (const required of ["no web access", "State no figures, dates, prices", "Never put a source in brackets or parentheses", "[CHECK]", "[SOURCE NEEDED"]) expect(prompt).toContain(required);
+      for (const required of ["no web access", "State no figures, dates, prices", "Never put a source in brackets or parentheses"]) expect(prompt).toContain(required);
       expect(prompt).not.toContain("general industry knowledge");
-      expect(stored[0]!.content).toBe("Rival raised 40 million dollars in 2024. [CHECK] Rival is a well known brand.");
-      expect(stored[0]!.lint_output).toContain("Automatic fact check: 1 sentence with a figure, date or citation was marked [CHECK]");
+      expect(stored[0]!.content).toBe("Rival is a well known brand.");
+      expect(stored[0]!.lint_output).toContain("no pages could be read from these companies' sites");
+      expect(stored[0]!.lint_output).toContain("1 sentence with unsupported figures or citations removed");
+    });
+
+    it("reads each competitor's own site, keeps only figures those pages back, and lists the sources", async () => {
+      finder.mockImplementation(async ({ domains }: { domains: string[] }) => domains[0] === "comp1.com"
+        ? { pages: [{ url: "https://comp1.com/pricing", text: "Compco pricing starts at 49 dollars per month for the starter plan with unlimited reports." }], tried: 1 }
+        : { pages: [], tried: 0 });
+      const draftWithLintGate = vi.fn().mockResolvedValue({
+        content: "Compco starter pricing is 49 dollars per month on the starter plan [S1]. Compco has 5000 customers [S1]. Compco offers reports.",
+        lintPassed: true, attempts: 1, lintOutput: "ok",
+      });
+      const stored: Array<Record<string, unknown>> = [];
+      const chain = { select: vi.fn().mockReturnThis(), where: vi.fn().mockReturnThis(), orderBy: vi.fn().mockReturnThis(), limit: vi.fn().mockReturnThis(), execute: vi.fn().mockResolvedValue([]), executeTakeFirst: vi.fn().mockResolvedValue(undefined) };
+      const ctx = {
+        logger: { info: vi.fn() }, tenantId: "tenant-1", clients: { llm: { draftWithLintGate } },
+        db: { selectFrom: vi.fn().mockImplementation(() => chain), insertInto: vi.fn().mockImplementation(() => ({ values: (v: Record<string, unknown>) => { stored.push(v); return { execute: vi.fn().mockResolvedValue({}) }; } })) },
+      } as unknown as StepContext;
+
+      await draftStep.run(ctx, { runId: "run-1", brandNames: ["Acme"], siteDomain: "acme.com", competitors: [{ domain: "comp1.com", name: "Compco" }] });
+
+      expect(finder).toHaveBeenCalledWith(expect.objectContaining({ domains: ["comp1.com"] }));
+      expect(finder).toHaveBeenCalledWith(expect.objectContaining({ domains: ["acme.com"] }));
+      expect(draftWithLintGate.mock.calls[0][0]).toContain("[S1] https://comp1.com/pricing");
+      const content = stored[0]!.content as string;
+      expect(content).toContain("49 dollars per month on the starter plan [1].");
+      expect(content).not.toContain("5000");
+      expect(content).toContain("Compco offers reports.");
+      expect(content).toContain("1. https://comp1.com/pricing (read ");
     });
   });
 });
