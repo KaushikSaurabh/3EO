@@ -43,6 +43,25 @@ export function periodFigure(series: MetricPoint[], average = false): PeriodFigu
   return { current: total(values.slice(0, PERIOD_DAYS)), previous: before.length === PERIOD_DAYS ? total(before) : null };
 }
 
+/**
+ * Average position for the latest 28 days against the 28 before, the way Google works it out: weighted by how often
+ * the site was shown each day. A day with no impressions is stored as position 0 and carries no weight, so it cannot
+ * pull the average towards the top.
+ */
+export function positionFigure(position: MetricPoint[], impressions: MetricPoint[]): PeriodFigure | null {
+  const shown = new Map(impressions.map((p) => [p.period_date, Number(p.value)]));
+  const days = [...position].sort((a, b) => b.period_date.localeCompare(a.period_date));
+  const average = (part: MetricPoint[]) => {
+    let weight = 0, sum = 0;
+    for (const p of part) { const w = shown.get(p.period_date) ?? 0; const v = Number(p.value); if (w > 0 && v > 0) { weight += w; sum += v * w; } }
+    return weight ? sum / weight : null;
+  };
+  const current = average(days.slice(0, PERIOD_DAYS));
+  if (current === null) return null;
+  const before = days.slice(PERIOD_DAYS, PERIOD_DAYS * 2);
+  return { current, previous: before.length === PERIOD_DAYS ? average(before) : null };
+}
+
 const FACTOR_TEXT = { findingsScore: "open issues", trendsScore: "recent figures moving the wrong way", freshnessScore: "data that is out of date" } as const;
 
 export interface ScoreParts { issues: number; trends: number; current: number }
@@ -104,7 +123,7 @@ export async function fetchOverviewData(db: Kysely<Database>, brand: { id: strin
     const num = (point: { value: string } | null) => (point && Number.isFinite(Number(point.value)) ? Number(point.value) : null);
     const impressionsFigure = periodFigure(impressions);
     const clicksFigure = periodFigure(clicks);
-    const positionFigure = periodFigure(position, true);
+    const positionNow = positionFigure(position, impressions);
     const pillarScores = { SEO: num(seo), AEO: num(aeo), GEO: num(geo) };
     const topIssues = issues
       .map((row) => {
@@ -124,8 +143,8 @@ export async function fetchOverviewData(db: Kysely<Database>, brand: { id: strin
         asOf: overall?.period_date ?? null,
         pillars: PILLARS.map((pillar) => ({ pillar, score: pillarScores[pillar], ...pillarFactors(factors?.detail, pillar) })),
       },
-      search: impressionsFigure && clicksFigure && positionFigure
-        ? { impressions: impressionsFigure, clicks: clicksFigure, position: positionFigure, through: impressions[0]!.period_date }
+      search: impressionsFigure && clicksFigure && positionNow
+        ? { impressions: impressionsFigure, clicks: clicksFigure, position: positionNow, through: impressions[0]!.period_date }
         : null,
       impressionsSeries: impressions,
       pageSpeed: num(speed),
@@ -147,7 +166,10 @@ export interface OverviewExtras {
   // Last 28 daily values, oldest first, for the small trend lines.
   clicksTrend: number[];
   positionTrend: number[];
+  // Up to 90 dated values each, oldest first, for the charts that open their own section.
+  charts: { position: TrendPoint[]; clickRate: TrendPoint[]; visits: TrendPoint[]; phoneSpeed: TrendPoint[]; health: TrendPoint[] };
 }
+export interface TrendPoint { date: string; value: number }
 
 export async function fetchOverviewExtras(db: Kysely<Database>, tenantId: string): Promise<OverviewExtras> {
   return withTenant(db, tenantId, async (trx) => {
@@ -168,6 +190,13 @@ export async function fetchOverviewExtras(db: Kysely<Database>, tenantId: string
     };
     const trend = async (key: string) => (await trx.selectFrom("metrics").select(["period_date", "value"]).where("tenant_id", "=", tenantId).where("metric_key", "=", key).orderBy("period_date", "desc").limit(PERIOD_DAYS).execute())
       .map((p) => Number(p.value)).filter(Number.isFinite).reverse();
+
+    const history = async (key: string, hash?: string): Promise<TrendPoint[]> => {
+      let query = trx.selectFrom("metrics").select(["period_date", "value"]).where("tenant_id", "=", tenantId).where("metric_key", "=", key);
+      if (hash) query = query.where("dimensions_hash", "=", hash);
+      return (await query.orderBy("period_date", "desc").limit(90).execute())
+        .map((p) => ({ date: String(p.period_date).slice(0, 10), value: Number(p.value) })).filter((p) => Number.isFinite(p.value)).reverse();
+    };
 
     const coverage = PILLARS.map((pillar) => {
       const byPage = new Map<string, CoverageItem>();
@@ -194,6 +223,11 @@ export async function fetchOverviewExtras(db: Kysely<Database>, tenantId: string
       vitals: { lcp: await latest("psi_lcp"), inp: await latest("psi_inp"), cls: await latest("psi_cls") },
       clicksTrend: await trend("gsc_clicks"),
       positionTrend: await trend("gsc_position"),
+      charts: {
+        // Position 0 means the site was not shown that day: there is no position to plot.
+        position: (await history("gsc_position")).filter((p) => p.value > 0), clickRate: await history("gsc_ctr"), visits: await history("ga4_sessions"),
+        phoneSpeed: await history("psi_performance_score", "mobile_lab"), health: await history("health_score_overall"),
+      },
     };
   });
 }
