@@ -107,10 +107,12 @@ describe("Search intelligence workspace", () => {
 
   it("uses task IDs to keep identical keyword_not_ranked types in separate findings lists", async () => {
     mocks.findings.mockImplementation(async (_db, _tenant, filters) => ({ items: [finding(filters.taskId, "keyword_not_ranked")], total: 1 }));
-    for (const [page, taskId] of [[RankPage, "rank-tracking"], [CompetitorPage, "competitor-serp-benchmark"]] as const) {
+    for (const [page, taskId, label] of [[RankPage, "rank-tracking", "Rank tracking"], [CompetitorPage, "competitor-serp-benchmark", "Competitor benchmark"]] as const) {
       const output = await html(page(props({ taskId: "keyword-research", page: "2", status: "resolved", severity: "info" })));
       expect(mocks.findings).toHaveBeenLastCalledWith({}, "pilot-tenant", { status: "resolved", severity: "info", taskId }, 50, 50);
-      expect(output).toContain(`<code>${taskId}</code>`);
+      // The check is named in plain words; the internal task name never reaches the page.
+      expect(output).toContain(`<td>${label}</td>`);
+      expect(output).not.toContain(`<code>${taskId}</code>`);
     }
   });
 

@@ -6,10 +6,19 @@ export const SEVERITY_COLOR: Record<string, string> = {
   info: "var(--accent)",
 };
 
+import { ISSUE_CATALOG } from "@3eo/tasks/src/audit-report/issue-catalog.js";
+
+/** The plain-language name of a kind of finding: the issue catalogue's title, else a readable version of the stored key. */
+export function issueTitle(type: string) {
+  return ISSUE_CATALOG[type]?.title ?? fieldLabel(type);
+}
+
 // Plain-language names for types where the automatic wording reads wrongly.
 const LABELS: Record<string, string> = {
   tier_c_spend_blocked: "Paid task paused (budget)",
   search_query_opportunity: "Search where you could rank higher",
+  keyword_opportunity: "A keyword worth targeting",
+  ai_citation_setup_suggestion: "Suggested setup for tracking AI citations",
 };
 
 export function fieldLabel(value: string) {

@@ -142,8 +142,8 @@ describe("AEO audit routes and real findings pagination", () => {
     records = [row(1, "ai-crawler-audit", "fetch_failed"), row(2, "ai-discovery-files-audit", "fetch_failed")];
     const crawler = await renderPage(CrawlerPage, { taskId: "ai-discovery-files-audit" });
     const discovery = await renderPage(DiscoveryPage);
-    expect(links(crawler).filter(link => link.href.startsWith("/findings/"))).toEqual([{ href: `/findings/${records[0].id}`, text: "fetch_failed" }]);
-    expect(links(discovery).filter(link => link.href.startsWith("/findings/"))).toEqual([{ href: `/findings/${records[1].id}`, text: "fetch_failed" }]);
+    expect(links(crawler).filter(link => link.href.startsWith("/findings/"))).toEqual([{ href: `/findings/${records[0].id}`, text: "A page could not be fetched" }]);
+    expect(links(discovery).filter(link => link.href.startsWith("/findings/"))).toEqual([{ href: `/findings/${records[1].id}`, text: "A page could not be fetched" }]);
   });
 
   it("recovers an out-of-range page without fabricating rows or offering a next page", async () => {

@@ -140,7 +140,9 @@ describe("GEO visibility and derived competitor discovery", () => {
   it("ignores unknown type/task overrides and keeps unrecognized future finding types visible in the full view", async () => {
     records = [row(1, "future_recorded_type")];
     const output = await html(await CitationPage(props({ findingType: "invented", taskId: "different-task" })));
-    expect(output).toContain("future_recorded_type");
+    // Shown under a readable name, never the stored key.
+    expect(output).toContain("Future recorded type");
+    expect(output).not.toContain("future_recorded_type");
     expect(mocks.findings).toHaveBeenCalledWith({}, "pilot-tenant", { status: "all", severity: undefined, taskId: "ai-citation-tracking" }, 50, 0);
   });
 
