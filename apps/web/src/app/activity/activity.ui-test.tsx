@@ -138,9 +138,11 @@ describe("Activity: what was done and what is next", () => {
     expect(buildActivity(RAW, { now: NOW, manager: false }).upcoming.map((u) => u.check)).toEqual(["Sitemap monitoring", "Rank tracking", "On-page content health"]);
   });
 
-  it("the monthly score is a figure, not an issue", () => {
+  it("the daily health score is routine, never an issue or a row of its own", () => {
     const raw = { ...RAW, runs: [run("r-score", "health-score", "Cross", "2026-12-07T16:00:00Z")], artifacts: [], newFindings: [] };
-    expect(buildActivity(raw, { now: NOW, manager: false }).rows[0]).toMatchObject({ check: "Composite health", result: "Figures updated", href: "/composite-health" });
+    const view = buildActivity(raw, { now: NOW, manager: false });
+    expect(view.rows).toEqual([]);
+    expect(view.routineCount).toBe(1);
   });
 
   it("the area filter narrows recent work", async () => {

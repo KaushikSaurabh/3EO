@@ -74,7 +74,6 @@ export function MetricTrend({ metric, series, health = false, idSuffix, headingL
           </details>
         </>
       )}
-      <code className="analytics-key">{metric.key}</code>
       {/* "none" is a real recorded dimensions_hash meaning "no real series
           identity" (confirmed: backlinks_summary) - showing it as a
           "Dimension: none" badge would leak an internal value as if it

@@ -19,9 +19,10 @@ const BLOCKED_FINDING = "tier_c_spend_blocked";
 const REPORT_KINDS = new Set(["monthly_report", "audit_report"]);
 const FIGURE_KINDS = new Set(["backlink_list"]);
 // Stored as findings but not issues: the pause record and the monthly score's own breakdown.
-const NOT_ISSUES = [BLOCKED_FINDING, "health_score_factors"];
-// A check whose result is a new monthly figure, worth a row even though it finds no issues.
-const FIGURE_CHECKS = new Set(["health-score"]);
+export const NOT_ISSUES = [BLOCKED_FINDING, "health_score_factors"];
+// A check whose result is a new figure worth a row of its own even though it finds no issues. Empty now
+// that the health score is worked out daily: a daily figure is routine and belongs in the footer count.
+const FIGURE_CHECKS = new Set<string>();
 
 // Which page shows each check's work. The name is the label that page already has in the sidebar
 // (workspace-nav.ts), so a check is called the same thing everywhere; `label` is only for pages that
@@ -158,7 +159,7 @@ export async function fetchActivityRaw(db: Kysely<Database>, tenantId: string, n
       .execute();
 
     const openIssues = await trx.selectFrom("findings").select(sql<string>`count(*)`.as("n"))
-      .where("tenant_id", "=", tenantId).where("resolved_at", "is", null).where("finding_type", "not in", NOT_ISSUES).executeTakeFirstOrThrow();
+      .where("tenant_id", "=", tenantId).where("resolved_at", "is", null).where("severity", "!=", "info").where("finding_type", "not in", NOT_ISSUES).executeTakeFirstOrThrow();
     const resolvedIssues = await trx.selectFrom("findings").select(sql<string>`count(*)`.as("n"))
       .where("tenant_id", "=", tenantId).where("resolved_at", ">=", windowStart).where("finding_type", "not in", NOT_ISSUES).executeTakeFirstOrThrow();
     const pending = await trx.selectFrom("artifacts").select(["kind"]).select(sql<string>`count(*)`.as("n"))

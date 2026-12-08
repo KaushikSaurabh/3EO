@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   // @3eo/db ships TS source directly (package.json "main": "src/index.ts"),
   // no prebuilt dist consumed here - Next's bundler needs to transpile it
   // itself, same as any other workspace package shipped as source.
-  transpilePackages: ["@3eo/db"],
+  transpilePackages: ["@3eo/db", "@3eo/tasks"],
   // This repo already has canonical root-level AGENTS.md/CLAUDE.md -
   // Next.js 16's auto-generated per-app versions are redundant noise, not
   // harmful (they're scoped to apps/web, never touched the real root

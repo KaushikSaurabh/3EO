@@ -1,0 +1,155 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import OverviewPage from "./page";
+import { periodFigure, pillarFactors, type OverviewData } from "@/lib/overview-data";
+
+const mocks = vi.hoisted(() => ({ tenant: vi.fn(), overview: vi.fn(), extras: vi.fn(), activity: vi.fn(), articles: vi.fn() }));
+vi.mock("@/lib/db", () => ({ db: {} }));
+vi.mock("@/lib/tenant-data", () => ({ fetchPilotTenant: mocks.tenant }));
+vi.mock("@/lib/overview-data", async (original) => ({ ...(await original<object>()), fetchOverviewData: mocks.overview, fetchOverviewExtras: mocks.extras }));
+vi.mock("@/lib/article-requests", async (original) => ({ ...(await original<object>()), fetchArticleUsage: mocks.articles }));
+vi.mock("@/lib/activity-data", async (original) => ({ ...(await original<object>()), fetchActivityRaw: mocks.activity }));
+
+const points = (values: number[]) => values.map((value, index) => ({ period_date: `2026-${index < 30 ? "12" : "11"}-${String(30 - (index % 30)).padStart(2, "0")}`, value: String(value) }));
+
+const DATA: OverviewData = {
+  tenant: { id: "t1", name: "Brand One" },
+  health: {
+    overall: 80, asOf: "2026-11-30",
+    pillars: [
+      { pillar: "SEO", score: 73, heldBackBy: "recent figures moving the wrong way", limited: false },
+      { pillar: "AEO", score: 81, heldBackBy: "open issues", limited: false },
+      { pillar: "GEO", score: 84, heldBackBy: "data that is out of date", limited: true },
+    ],
+  },
+  search: { impressions: { current: 498, previous: 202 }, clicks: { current: 7, previous: 9 }, position: { current: 10.4, previous: 14.3 }, through: "2026-12-05" },
+  impressionsSeries: points([32, 40, 51]),
+  pageSpeed: 71,
+  openIssues: 18,
+  topIssues: [
+    { type: "sitemap_gsc_error", title: "Google Search Console reports an error on the sitemap", count: 1, urgent: true, area: "SEO", href: "/technical/sitemap" },
+    { type: "ai_discovery_file_missing", title: "An AI discovery file is missing", count: 15, urgent: false, area: "AEO", href: "/answers/discovery-files" },
+  ],
+  latestReport: { id: "a-report", periodStart: "2026-11-01" },
+};
+const EXTRAS = {
+  coverage: [
+    { pillar: "SEO", items: [
+      { label: "Sitemap monitoring", href: "/technical/sitemap", issues: 2, urgent: true, drafts: 0, checked: true, sample: false },
+      { label: "Rank tracking", href: "/search/rank-tracking", issues: 0, urgent: false, drafts: 0, checked: true, sample: true },
+    ] },
+    { pillar: "AEO", items: [{ label: "Direct-answer optimization", href: "/answers/direct-answer-optimization", issues: 0, urgent: false, drafts: 3, checked: true, sample: false }] },
+    { pillar: "GEO", items: [{ label: "AI citation tracking", href: "/ai/citation-tracking", issues: 0, urgent: false, drafts: 0, checked: false, sample: false }] },
+  ],
+  vitals: { lcp: 4200, inp: 30, cls: 0.3 },
+  clicksTrend: [0, 1, 0, 2], positionTrend: [14, 12, 11, 10],
+};
+const ACTIVITY = {
+  timezone: "UTC", suspended: false, paidAllowance: 20, paidRunsThisMonth: 0, hasAnyRun: true,
+  openIssues: 18, resolvedIssues: 2, pendingDrafts: 8, pendingReports: 6, approved: 3,
+  runs: [{ id: "r1", status: "succeeded", startedAt: new Date(), finishedAt: new Date(), taskId: "sitemap-review", pillar: "SEO", tier: "A" }],
+  newFindings: [], artifacts: [], paused: [], schedules: [],
+};
+
+const render = async () => renderToStaticMarkup(await OverviewPage());
+const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.tenant.mockResolvedValue({ id: "t1", name: "Brand One", role: "viewer" });
+  mocks.overview.mockResolvedValue(DATA);
+  mocks.activity.mockResolvedValue(ACTIVITY);
+  mocks.extras.mockResolvedValue(EXTRAS);
+  mocks.articles.mockResolvedValue({ used: 1, cap: 4, remaining: 3, monthLabel: "December 2026" });
+});
+
+describe("Overview: the whole project at a glance", () => {
+  it("opens with health, issues and what is waiting, in one sentence", async () => {
+    expect(text(await render())).toContain("Health is 80 out of 100. 18 open issues on the site, and 14 items waiting for your review.");
+  });
+
+  it("shows each area's score with what holds it back, and flags an area with little current data", async () => {
+    const page = text(await render());
+    expect(page).toContain("Held back most by recent figures moving the wrong way.");
+    expect(page).toContain("Limited data");
+    expect(page).toContain("Held back most by data that is out of date.");
+  });
+
+  it("says in words whether each search figure got better or worse", async () => {
+    const page = text(await render());
+    expect(page).toContain("296 more than the previous 28 days");
+    expect(page).toContain("2 fewer than the previous 28 days");
+    expect(page).toContain("3.9 places higher than the previous 28 days");
+  });
+
+  it("gives every item that needs the person a button, and groups issues with a count", async () => {
+    const html = await render();
+    expect(html).toContain('href="/studio?status=pending_review"');
+    expect(html).toContain('href="/studio/a-report"');
+    expect(text(html)).toContain("November 2026 report");
+    expect(text(html)).toContain("An AI discovery file is missing 15 places · AEO");
+    expect(text(html)).toContain("Urgent: Google Search Console reports an error on the sitemap");
+  });
+
+  it("shows every watched page by area with what is open on it", async () => {
+    const page = text(await render());
+    expect(page).toContain("Everything being watched");
+    expect(page).toContain("Sitemap monitoring 2 open issues");
+    expect(page).toContain("Rank tracking No open issues Sample data");
+    expect(page).toContain("Direct-answer optimization 3 drafts to review");
+    expect(page).toContain("AI citation tracking Not checked yet");
+  });
+
+  it("gives site speed a verdict in words and the article allowance a button", async () => {
+    const html = await render();
+    const page = text(html);
+    expect(page).toContain("4.2 s Poor");
+    expect(page).toContain("30 ms Good");
+    expect(page).toContain("0.30 Poor");
+    expect(page).toContain("1 of 4 requested in December 2026");
+    expect(html).toContain('href="/studio/articles"');
+  });
+
+  it("never shows internal names", async () => {
+    const page = text(await render());
+    for (const banned of ["gsc_", "health_score", "psi_", "sitemap_gsc_error", "ai_discovery_file_missing", "sitemap-review", "Latest run", "succeeded", "$"]) expect(page, banned).not.toContain(banned);
+  });
+
+  it("a new brand with no score, no search data and no checks still reads as a page", async () => {
+    mocks.overview.mockResolvedValue({ ...DATA, health: { overall: null, asOf: null, pillars: DATA.health.pillars.map((p) => ({ ...p, score: null, heldBackBy: null, limited: false })) }, search: null, impressionsSeries: [], pageSpeed: null, openIssues: 0, topIssues: [], latestReport: null });
+    mocks.activity.mockResolvedValue({ ...ACTIVITY, hasAnyRun: false, runs: [], pendingDrafts: 0, pendingReports: 0, openIssues: 0 });
+    mocks.extras.mockResolvedValue({ coverage: EXTRAS.coverage.map((c) => ({ ...c, items: [] })), vitals: { lcp: null, inp: null, cls: null }, clicksTrend: [], positionTrend: [] });
+    const page = text(await render());
+    expect(page).toContain("No open issues on the site.");
+    expect(page).toContain("The first health score is worked out after the first month of checks.");
+    expect(page).toContain("No data");
+    expect(page).toContain("Nothing needs you right now.");
+    expect(page).toContain("No checks have run yet.");
+    expect(page).not.toContain("null");
+    expect(page).not.toContain("NaN");
+  });
+
+  it("no accessible brand renders without querying", async () => {
+    mocks.tenant.mockResolvedValue(null);
+    expect(text(await render())).toContain("No brand available");
+    expect(mocks.overview).not.toHaveBeenCalled();
+  });
+});
+
+describe("Overview figures", () => {
+  it("compares the latest 28 days with the 28 before, and refuses a shorter earlier period", () => {
+    const full = points([...Array(28).fill(2), ...Array(28).fill(1)]);
+    expect(periodFigure(full)).toEqual({ current: 56, previous: 28 });
+    expect(periodFigure(full.slice(0, 40))).toEqual({ current: 56, previous: null });
+    expect(periodFigure(full, true)).toEqual({ current: 2, previous: 1 });
+    expect(periodFigure([])).toBeNull();
+  });
+
+  it("reads only known numbers from the stored score breakdown", () => {
+    const detail = [{ pillar: "GEO", findingsScore: 99.5, trendsScore: 100, freshnessScore: 21.8 }, { pillar: "AEO", findingsScore: 95, trendsScore: 100, freshnessScore: 90 }];
+    expect(pillarFactors(detail, "GEO")).toEqual({ heldBackBy: "data that is out of date", limited: true });
+    expect(pillarFactors(detail, "AEO")).toEqual({ heldBackBy: null, limited: false });
+    expect(pillarFactors(detail, "SEO")).toEqual({ heldBackBy: null, limited: false });
+    expect(pillarFactors("not an array", "SEO")).toEqual({ heldBackBy: null, limited: false });
+  });
+});

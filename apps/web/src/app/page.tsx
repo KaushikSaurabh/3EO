@@ -1,21 +1,58 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { fetchOverviewData } from "@/lib/overview-data";
-import { fetchPilotTenant } from "@/lib/tenant-data";
-import { fetchMetricSeries } from "@/lib/metrics-data";
-import { SeverityLabel } from "@/components/SeverityLabel";
-import { MetricTrend } from "@/components/AnalyticsPage";
+import { fetchOverviewData, fetchOverviewExtras, type CoverageItem, type PeriodFigure } from "@/lib/overview-data";
+import { fetchArticleUsage } from "@/lib/article-requests";
 import { Sparkline } from "@/components/Sparkline";
+import { fetchPilotTenant } from "@/lib/tenant-data";
+import { canManageOrganization } from "@/lib/auth-data";
+import { buildActivity, fetchActivityRaw } from "@/lib/activity-data";
+import { monthYear, shortDate } from "@/lib/report-view";
+import { MetricTrend } from "@/components/AnalyticsPage";
 
-// Live findings/runs/metrics, not static content - must be rendered per
-// request, never pre-rendered/cached at build time.
+// Live figures, rendered per request, never pre-rendered or cached at build time.
 export const dynamic = "force-dynamic";
 
-const PILLARS = [
-  { key: "health_score_seo" as const, label: "SEO", dotClass: "pillar-dot", color: "var(--seo)" },
-  { key: "health_score_aeo" as const, label: "AEO", dotClass: "pillar-dot aeo", color: "var(--violet)" },
-  { key: "health_score_geo" as const, label: "GEO", dotClass: "pillar-dot geo", color: "var(--geo)" },
-];
+const PILLAR_NAME = { SEO: "Search (SEO)", AEO: "Answers (AEO)", GEO: "AI presence (GEO)" } as const;
+const PILLAR_HREF = { SEO: "/search-analytics", AEO: "/answers/discovery-files", GEO: "/ai/citation-tracking" } as const;
+const whole = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
+const count = (n: number, one: string, many = `${one}s`) => `${whole.format(n)} ${n === 1 ? one : many}`;
+
+// The change against the 28 days before, in words and with an arrow, so it never rests on colour alone.
+function Change({ figure, lowerIsBetter = false, digits = 0 }: { figure: PeriodFigure; lowerIsBetter?: boolean; digits?: number }) {
+  if (figure.previous === null) return <div className="activity-tile-change overview-change-flat">No earlier period to compare yet</div>;
+  const change = Number((figure.current - figure.previous).toFixed(digits));
+  if (change === 0) return <div className="activity-tile-change overview-change-flat">Same as the previous 28 days</div>;
+  const better = lowerIsBetter ? change < 0 : change > 0;
+  return <div className={`activity-tile-change ${better ? "overview-change-good" : "overview-change-bad"}`}>
+    <span aria-hidden="true">{change > 0 ? "▲" : "▼"}</span> {Math.abs(change).toFixed(digits)} {lowerIsBetter ? `places ${better ? "higher" : "lower"}` : change > 0 ? "more" : "fewer"} than the previous 28 days
+  </div>;
+}
+
+// Google's published "good" and "poor" limits for each reading.
+function Vital({ label, value, good, poor, show }: { label: string; value: number | null; good: number; poor: number; show: (v: number) => string }) {
+  const verdict = value === null ? null : value <= good ? "Good" : value <= poor ? "Needs work" : "Poor";
+  return <div>
+    <dt>{label}</dt>
+    <dd>{value === null ? "No data" : <>{show(value)} <span className={`activity-result ${verdict === "Good" ? "activity-result-good" : verdict === "Poor" ? "activity-result-bad" : "activity-result-warn"}`}>{verdict}</span></>}</dd>
+  </div>;
+}
+
+function coverageStatus(item: CoverageItem): { text: string; tone: string } {
+  const parts = [item.issues ? count(item.issues, "open issue") : "", item.drafts ? `${count(item.drafts, "draft")} to review` : ""].filter(Boolean);
+  if (parts.length) return { text: parts.join(", "), tone: item.urgent ? "bad" : item.issues ? "warn" : "info" };
+  return item.checked ? { text: "No open issues", tone: "good" } : { text: "Not checked yet", tone: "info" };
+}
+
+function ScoreRing({ score }: { score: number }) {
+  const radius = 52;
+  const around = 2 * Math.PI * radius;
+  return <svg className="overview-ring" viewBox="0 0 120 120" role="img" aria-label={`Health score ${Math.round(score)} out of 100`}>
+    <circle cx="60" cy="60" r={radius} className="overview-ring-track" />
+    <circle cx="60" cy="60" r={radius} className="overview-ring-value" strokeDasharray={`${(Math.min(100, Math.max(0, score)) / 100) * around} ${around}`} transform="rotate(-90 60 60)" />
+    <text x="60" y="64" textAnchor="middle" className="overview-ring-number">{Math.round(score)}</text>
+    <text x="60" y="82" textAnchor="middle" className="overview-ring-unit">out of 100</text>
+  </svg>;
+}
 
 export default async function OverviewPage() {
   const brand = await fetchPilotTenant(db);
@@ -27,104 +64,173 @@ export default async function OverviewPage() {
       </div>
     );
   }
-  const data = await fetchOverviewData(db, brand);
-  if (!data.tenant) return null; // unreachable: fetchOverviewData always echoes the authorized brand
-
-  // The history column reuses the exact trend used everywhere else
-  // (composite-health). The three pillar rows get a real sparkline each
-  // (same fetchMetricSeries call, just plotted small) instead of a bare
-  // number - the full per-pillar trend is one click away at
-  // /composite-health either way.
-  const [healthHistory, seoHistory, aeoHistory, geoHistory] = await Promise.all([
-    fetchMetricSeries(db, data.tenant.id, "health_score_overall", 90),
-    fetchMetricSeries(db, data.tenant.id, "health_score_seo", 90),
-    fetchMetricSeries(db, data.tenant.id, "health_score_aeo", 90),
-    fetchMetricSeries(db, data.tenant.id, "health_score_geo", 90),
+  const now = new Date();
+  const [data, extras, activityRaw, articles] = await Promise.all([
+    fetchOverviewData(db, brand), fetchOverviewExtras(db, brand.id), fetchActivityRaw(db, brand.id, now), fetchArticleUsage(db, brand.id, now),
   ]);
-  const pillarHistory: Record<typeof PILLARS[number]["key"], typeof healthHistory> = {
-    health_score_seo: seoHistory, health_score_aeo: aeoHistory, health_score_geo: geoHistory,
-  };
-  const sortedValues = (series: typeof healthHistory) =>
-    [...series].sort((a, b) => a.period_date.localeCompare(b.period_date)).map((point) => Number(point.value));
+  const impressionsTrend = [...data.impressionsSeries].sort((a, b) => a.period_date.localeCompare(b.period_date)).slice(-28).map((p) => Number(p.value));
+  const scoreOf = (pillar: string) => health.pillars.find((p) => p.pillar === pillar)?.score ?? null;
+  const activity = activityRaw ? buildActivity(activityRaw, { now, manager: canManageOrganization(brand.role) }) : null;
+  const { health, search } = data;
+  const waiting = activity?.waiting ?? { drafts: 0, reports: 0, openIssues: 0 };
+  const toReview = waiting.drafts + waiting.reports;
+  const problems = activity?.problems ?? [];
 
   return (
-    <div>
-      <div className="overview-tenant">{data.tenant.name}</div>
-      <h1 className="overview-heading">Overview</h1>
+    <div className="findings-page activity-page overview-page">
+      <header className="findings-heading">
+        <div className="finding-tenant">{data.tenant.name}</div>
+        <h1>Overview</h1>
+        <p>
+          {health.overall !== null ? `Health is ${Math.round(health.overall)} out of 100. ` : ""}
+          {data.openIssues ? `${count(data.openIssues, "open issue")} on the site` : "No open issues on the site"}
+          {toReview ? `, and ${count(toReview, "item")} waiting for your review.` : "."}
+        </p>
+      </header>
 
-      {/* Round 016: real health-stage, adapted from signal/signal.css's
-          .health-stage (220px summary + flexible history + breakdown) -
-          Signal's own fixture always shows a score; ours is honestly
-          empty right now (no health-score run yet in this pilot), same
-          wording /composite-health already established. */}
-      <section className="overview-health-stage" aria-label="Composite health">
-        <div className="overview-health-summary">
-          <span className="drafting-rail-eyebrow">Composite health</span>
-          <div className="health-score">
-            {data.healthScore ? Number(data.healthScore.value).toFixed(0) : "—"}
-            <span>/100</span>
-          </div>
-          <p className="overview-stat-meta">
-            {data.healthScore ? `as of ${data.healthScore.period_date}` : "no health-score run yet"}
-          </p>
-          <Link href="/composite-health" className="text-button-link">Score breakdown →</Link>
+      <section className="activity-panel overview-health" aria-label="Health">
+        <div className="overview-health-score">
+          {health.overall !== null ? <ScoreRing score={health.overall} /> : <p className="finding-muted">The first health score is worked out after the first month of checks.</p>}
+          {health.asOf ? <div className="activity-tile-meta">Based on data up to {shortDate(health.asOf)}</div> : null}
+          <Link href="/composite-health">How the score is built →</Link>
         </div>
-        <div className="overview-health-history">
-          <MetricTrend
-            metric={{ key: "health_score_overall", label: "Health over time", description: "Composite health score, daily observations.", format: "score", color: "var(--accent)" }}
-            series={healthHistory}
-            health
-            headingLevel={3}
-          />
+        <ul className="overview-pillars">
+          {health.pillars.map((p) => <li key={p.pillar}>
+            <div className="overview-pillar-head">
+              <Link href={PILLAR_HREF[p.pillar]}>{PILLAR_NAME[p.pillar]}</Link>
+              {p.limited ? <span className="report-chip">Limited data</span> : null}
+              <strong>{p.score === null ? "No score yet" : Math.round(p.score)}</strong>
+            </div>
+            <div className="activity-area-bar"><span style={{ width: `${p.score ?? 0}%` }} /></div>
+            <div className="activity-tile-meta">
+              {p.score === null ? "Scored after the first month of checks." : p.heldBackBy ? `Held back most by ${p.heldBackBy}.` : "Nothing is holding this back."}
+            </div>
+          </li>)}
+        </ul>
+      </section>
+
+      <section className="activity-tiles" aria-label="Search and site speed">
+        <div className="activity-tile">
+          <div className="activity-tile-label">Times shown in Google</div>
+          <div className="activity-tile-value overview-with-spark">{search ? whole.format(search.impressions.current) : "No data"}<Sparkline values={impressionsTrend} color="var(--accent)" /></div>
+          {search ? <Change figure={search.impressions} /> : null}
+          <div className="activity-tile-meta">Last 28 days of data</div>
         </div>
-        <div className="overview-health-breakdown">
-          {PILLARS.map((pillar) => {
-            const score = data.pillarScores[pillar.key];
-            const values = sortedValues(pillarHistory[pillar.key]);
-            return (
-              <Link key={pillar.key} href="/composite-health" className="health-line">
-                <div>
-                  <span className={pillar.dotClass} aria-hidden="true" /> {pillar.label}
-                </div>
-                <Sparkline values={values} color={pillar.color} />
-                <strong>{score ? Number(score.value).toFixed(0) : "—"}</strong>
-              </Link>
-            );
-          })}
+        <div className="activity-tile">
+          <div className="activity-tile-label">Clicks from Google</div>
+          <div className="activity-tile-value overview-with-spark">{search ? whole.format(search.clicks.current) : "No data"}<Sparkline values={extras.clicksTrend} color="var(--accent)" /></div>
+          {search ? <Change figure={search.clicks} /> : null}
+          <div className="activity-tile-meta">Last 28 days of data</div>
+        </div>
+        <div className="activity-tile">
+          <div className="activity-tile-label">Average position in Google</div>
+          <div className="activity-tile-value overview-with-spark">{search ? search.position.current.toFixed(1) : "No data"}<Sparkline values={extras.positionTrend.map((v) => -v)} color="var(--accent)" /></div>
+          {search ? <Change figure={search.position} lowerIsBetter digits={1} /> : null}
+          <div className="activity-tile-meta">1 is the top result</div>
+        </div>
+        <div className="activity-tile">
+          <div className="activity-tile-label">Page speed on phones</div>
+          <div className="activity-tile-value">{data.pageSpeed === null ? "No data" : <>{Math.round(data.pageSpeed)}<span className="overview-of">/100</span></>}</div>
+          <div className="activity-tile-change overview-change-flat">{data.pageSpeed === null ? "" : data.pageSpeed >= 90 ? "Fast" : data.pageSpeed >= 50 ? "Needs work" : "Slow"}</div>
+          <div className="activity-tile-meta"><Link href="/technical/core-web-vitals">Core Web Vitals →</Link></div>
         </div>
       </section>
 
-      {/* Real work-grid analog: the actionable findings signal (bigger,
-          left) beside a real latest-run status (narrower, right) - no
-          invented "next action" recommendation or "daily brief" activity
-          narrative, since neither has real data behind it. */}
-      <div className="overview-work-grid">
-        <section className="overview-findings">
-          <h2>Open findings by severity</h2>
-          {data.openFindingsBySeverity.length === 0 ? (
-            <p className="finding-muted" style={{ fontSize: 13 }}>No open findings.</p>
-          ) : (
-            <table className="overview-findings-table">
-              <tbody>
-                {data.openFindingsBySeverity.map((row) => (
-                  <tr key={row.severity}>
-                    <td><SeverityLabel severity={row.severity} /></td>
-                    <td>{row.count}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          <Link href="/opportunities" className="text-button-link">Go to Work queue →</Link>
+      <div className="activity-split">
+        <div>
+        <section className="activity-panel overview-trend">
+          <MetricTrend
+            metric={{ key: "gsc_impressions", label: "Times shown in Google, by day", description: `How often the site appeared in Google results${search ? `, up to ${shortDate(search.through)}` : ""}.`, format: "number", color: "var(--accent)" }}
+            series={data.impressionsSeries}
+          />
         </section>
-        <aside className="overview-stat">
-          <div className="overview-stat-label">Latest run</div>
-          <div className="overview-stat-value status">{data.latestRun?.status ?? "no runs yet"}</div>
-          <div className="overview-stat-meta">
-            {data.latestRun ? new Date(data.latestRun.started_at).toLocaleString("en-US") : ""}
+        <section className="activity-panel">
+          <h2>What to fix first</h2>
+          {data.topIssues.length ? <>
+            <ul className="overview-issues">
+              {data.topIssues.map((issue) => <li key={issue.type}>
+                <span className={`activity-result ${issue.urgent ? "activity-result-bad" : "activity-result-warn"}`}><span className="visually-hidden">{issue.urgent ? "Urgent: " : ""}</span>{issue.title}</span>
+                <span className="overview-issue-count">{issue.count > 1 ? `${whole.format(issue.count)} places` : "1 place"}{issue.area ? ` · ${issue.area === "Cross" ? "All areas" : issue.area}` : ""}</span>
+                {issue.href ? <Link href={issue.href}>See it<span className="visually-hidden">: {issue.title}</span></Link> : null}
+              </li>)}
+            </ul>
+            <p className="activity-note">Most urgent first. <Link href="/opportunities">Open the work queue for all {count(data.openIssues, "open issue")}</Link></p>
+          </> : <p className="finding-muted">No open issues on the site.</p>}
+        </section>
+        </div>
+
+        <div>
+          <section className="activity-panel">
+            <h2>Needs you</h2>
+            {toReview + waiting.openIssues + problems.length === 0 ? <p className="finding-muted">Nothing needs you right now.</p> : <ul className="activity-actions">
+              {problems.map((problem) => <li key={problem.key} className="activity-action-problem">
+                <div><strong>{problem.check}</strong><span>{problem.meaning}</span></div>
+              </li>)}
+              {waiting.drafts ? <li>
+                <div><strong>{count(waiting.drafts, "draft")}</strong><span>ready for your review</span></div>
+                <Link href="/studio?status=pending_review" className="findings-button">Review drafts</Link>
+              </li> : null}
+              {waiting.reports ? <li>
+                <div><strong>{count(waiting.reports, "report")}</strong><span>ready to read and approve</span></div>
+                <Link href="/reports" className="findings-button">Open reports</Link>
+              </li> : null}
+              {data.latestReport ? <li>
+                <div><strong>{monthYear(data.latestReport.periodStart)} report</strong><span>the latest monthly report</span></div>
+                <Link href={`/studio/${data.latestReport.id}`} className="findings-button overview-button-quiet">Read it</Link>
+              </li> : null}
+            </ul>}
+          </section>
+        <section className="activity-panel">
+          <h2>Articles this month</h2>
+          <div className="overview-allowance">
+            <div><strong>{articles.used} of {articles.cap}</strong><span>requested in {articles.monthLabel}</span></div>
+            <Link href="/studio/articles" className="findings-button">{articles.remaining > 0 ? "Request an article" : "See your articles"}</Link>
           </div>
-        </aside>
+          <div className="activity-meter" role="img" aria-label={`${articles.used} of ${articles.cap} articles requested this month`}><span style={{ width: `${articles.cap ? Math.min(100, (articles.used / articles.cap) * 100) : 0}%` }} /></div>
+        </section>
+
+        <section className="activity-panel">
+          <h2>Site speed on phones</h2>
+          <dl className="overview-work overview-vitals">
+            <Vital label="Main content appears in" value={extras.vitals.lcp} good={2500} poor={4000} show={(v) => `${(v / 1000).toFixed(1)} s`} />
+            <Vital label="Responds to a tap in" value={extras.vitals.inp} good={200} poor={500} show={(v) => `${whole.format(v)} ms`} />
+            <Vital label="Layout shift while loading" value={extras.vitals.cls} good={0.1} poor={0.25} show={(v) => v.toFixed(2)} />
+          </dl>
+          <p className="activity-note"><Link href="/technical/core-web-vitals">Core Web Vitals</Link></p>
+        </section>
+
+        <section className="activity-panel">
+          <h2>Work done for you</h2>
+          {activity && activity.hasAnyRun ? <>
+            <dl className="overview-work">
+              <div><dt>Checks completed</dt><dd>{whole.format(activity.totals.completed)}</dd></div>
+              <div><dt>Drafts and reports prepared</dt><dd>{whole.format(activity.totals.prepared)}</dd></div>
+              <div><dt>Issues resolved</dt><dd>{whole.format(activity.totals.resolvedIssues)}</dd></div>
+            </dl>
+            <p className="activity-note">Last 30 days.{activity.summary.nextCheck ? ` Next check: ${activity.summary.nextCheck}.` : ""} <Link href="/activity">See all activity</Link></p>
+          </> : <p className="finding-muted">No checks have run yet.{activity?.summary.nextCheck ? ` The first checks are scheduled for ${activity.summary.nextCheck}.` : ""}</p>}
+        </section>
+        </div>
       </div>
+
+      <section className="activity-panel">
+        <h2>Everything being watched</h2>
+        <div className="overview-coverage">
+          {extras.coverage.map((column) => <div key={column.pillar}>
+            <h3><Link href={PILLAR_HREF[column.pillar]}>{PILLAR_NAME[column.pillar]}</Link>{scoreOf(column.pillar) !== null ? <strong>{Math.round(scoreOf(column.pillar)!)}</strong> : null}</h3>
+            {column.items.length ? <ul>
+              {column.items.map((item) => {
+                const status = coverageStatus(item);
+                return <li key={item.href ?? item.label}>
+                  {item.href ? <Link href={item.href}>{item.label}</Link> : <span>{item.label}</span>}
+                  <span className={`activity-result activity-result-${status.tone}`}>{status.text}</span>
+                  {item.sample ? <span className="report-chip report-chip-sample">Sample data</span> : null}
+                </li>;
+              })}
+            </ul> : <p className="finding-muted">Nothing is scheduled for this area yet.</p>}
+          </div>)}
+        </div>
+      </section>
     </div>
   );
 }

@@ -580,3 +580,58 @@ h3 { font: 650 15px/1.4 inherit; margin: 0; }
   .activity-page .findings-table td:empty { display: none; }
   .activity-page .activity-check { order: -1; flex: 1 1 100%; min-width: 0; }
 }
+
+/* Overview: the whole project at a glance. Built from the same tiles and panels as Activity. */
+.overview-health { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 32px; align-items: center; }
+.overview-health-score { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; font-size: 13px; }
+.overview-ring { width: 150px; height: 150px; }
+.overview-ring-track { fill: none; stroke: var(--pearl); stroke-width: 10; }
+.overview-ring-value { fill: none; stroke: var(--accent); stroke-width: 10; stroke-linecap: round; }
+.overview-ring-number { font: 650 34px var(--display); fill: var(--ink); letter-spacing: -1px; }
+.overview-ring-unit { font-size: 10px; fill: var(--muted); }
+.overview-pillars { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
+.overview-pillar-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+.overview-pillar-head a { color: var(--ink); }
+.overview-pillar-head a:hover { color: var(--accent); }
+.overview-pillar-head strong { margin-left: auto; font: 650 20px var(--display); font-variant-numeric: tabular-nums; }
+.overview-pillar-head .report-chip { margin-left: 0; }
+.overview-pillars .activity-area-bar { height: 10px; margin-bottom: 6px; }
+.overview-change-good { color: var(--green); }
+.overview-change-bad { color: var(--red); }
+.overview-change-flat { color: var(--muted); font-weight: 500; }
+.overview-of { margin-left: 3px; font-size: 14px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
+.overview-trend .analytics-metric { border: 0; box-shadow: none; padding: 0; background: none; }
+.overview-button-quiet { background: transparent; color: var(--accent); }
+.overview-issues { list-style: none; margin: 0; padding: 0; }
+.overview-issues li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: 4px 16px; padding: 11px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.overview-issues li:first-child { border-top: 0; padding-top: 0; }
+.overview-issue-count { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.overview-work { margin: 0; display: grid; gap: 0; }
+.overview-work > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.overview-work > div:first-child { border-top: 0; padding-top: 0; }
+.overview-work dt { color: var(--muted); }
+.overview-work dd { margin: 0; font: 650 20px var(--display); font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) {
+  .overview-health { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .overview-issues li { grid-template-columns: minmax(0, 1fr) auto; }
+  .overview-issues li > .activity-result { grid-column: 1 / -1; }
+}
+.overview-with-spark { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.overview-with-spark .pillar-sparkline { width: 96px; height: 30px; }
+.overview-allowance { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.overview-allowance strong { display: block; font: 650 20px var(--display); }
+.overview-allowance span { font-size: 12px; color: var(--muted); }
+.overview-allowance .findings-button { white-space: nowrap; }
+.overview-vitals dd { font: 600 14px inherit; display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
+.overview-vitals .activity-result { font-size: 12px; }
+.overview-coverage { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+.overview-coverage h3 { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 8px; padding-bottom: 8px; border-bottom: 2px solid var(--ink); font-size: 14px; }
+.overview-coverage h3 a { color: var(--ink); }
+.overview-coverage h3 strong { font: 650 18px var(--display); font-variant-numeric: tabular-nums; }
+.overview-coverage ul { list-style: none; margin: 0; padding: 0; }
+.overview-coverage li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.overview-coverage li > a, .overview-coverage li > span:first-child { flex: 1 1 auto; color: var(--ink); font-weight: 600; }
+.overview-coverage li > a:hover { color: var(--accent); }
+.overview-coverage .activity-result { font-weight: 500; font-size: 12px; color: var(--muted); }
+.overview-coverage .report-chip { margin-left: 0; }
+@media (max-width: 1100px) { .overview-coverage { grid-template-columns: minmax(0, 1fr); gap: 24px; } }

@@ -19,7 +19,6 @@ export interface NavGroup {
 
 export const TOP_LINKS = [
   { href: "/", label: "Overview" },
-  { href: "/composite-health", label: "Composite health" },
   { href: "/opportunities", label: "Work queue" },
   { href: "/activity", label: "Activity" },
 ] as const;
@@ -128,6 +127,8 @@ export function isSubItemActive(pathname: string, search: string, item: SubItem,
 // isSubItemActive is - otherwise the breadcrumb would always say "AI
 // citation tracking" even while viewing the Competitor discovery preset.
 export function sectionNameForPath(pathname: string, search: string = ""): string {
+  // Reached from the Overview's score, no longer a sidebar link of its own.
+  if (pathname === "/composite-health") return "Composite health";
   for (const link of TOP_LINKS) {
     if (pathname === link.href || (link.href !== "/" && pathname.startsWith(`${link.href}/`))) return link.label;
   }
