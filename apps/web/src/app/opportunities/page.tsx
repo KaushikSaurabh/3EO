@@ -55,7 +55,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
             const check = checkFor(group.taskId);
             return <li key={`${group.type}-${group.taskId}`}>
               <span className={`activity-result ${group.urgent ? "activity-result-bad" : "activity-result-warn"}`}><span className="visually-hidden">{group.urgent ? "Urgent: " : ""}</span>{issueTitle(group.type)}</span>
-              <span className="overview-issue-count">{count(group.count, "place")}{group.area ? ` · ${group.area === "Cross" ? "All areas" : group.area}` : ""}{group.newThisWeek ? ` · ${group.newThisWeek} new this week` : ""}</span>
+              <span className="overview-issue-count">{count(group.count, "place")}{group.area ? ` · ${group.area === "Cross" ? "All areas" : group.area}` : ""}{group.newThisWeek ? ` · ${group.newThisWeek} new this week` : ""}{group.sample ? <span className="report-chip report-chip-sample">Sample data</span> : null}</span>
               <Link href={listHref(group.type)}>See {group.count === 1 ? "it" : `all ${group.count}`}<span className="visually-hidden">: {issueTitle(group.type)}</span></Link>
               {info ? <p>{info.why}</p> : null}
               <Pages group={group} />
@@ -81,7 +81,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
           <h2>Ideas to grow</h2>
           {ideas.length ? <ul className="activity-actions">
             {ideas.map((group) => <li key={`${group.type}-${group.taskId}`}>
-              <div><strong>{issueTitle(group.type)}</strong><span>{count(group.count, "idea")} from {checkFor(group.taskId).label}</span></div>
+              <div><strong>{issueTitle(group.type)}</strong><span>{count(group.count, "idea")} from {checkFor(group.taskId).label}{group.sample ? <span className="report-chip report-chip-sample">Sample data</span> : null}</span></div>
               <Link href={listHref(group.type)} className="findings-button overview-button-quiet">See {group.count === 1 ? "it" : "them"}</Link>
             </li>)}
           </ul> : <p className="finding-muted">No new ideas right now.</p>}

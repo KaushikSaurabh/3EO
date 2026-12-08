@@ -18,6 +18,12 @@ const LABELS: Record<string, string> = {
   tier_c_spend_blocked: "Paid task paused (budget)",
   search_query_opportunity: "Search where you could rank higher",
   keyword_opportunity: "A keyword worth targeting",
+  cpc: "Cost per click in ads",
+  searchVolume: "Searches a month",
+  competition: "Competition in ads",
+  userCanonical: "Address the page declares as its main one",
+  googleCanonical: "Address Google chose as the main one",
+  canonical_mismatch: "Google chose a different main address than the page declares",
   ai_citation_setup_suggestion: "Suggested setup for tracking AI citations",
 };
 

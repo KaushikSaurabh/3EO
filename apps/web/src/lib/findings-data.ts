@@ -1,6 +1,15 @@
 import { sql, type Kysely } from "kysely";
 import type { Database } from "@3eo/db/src/types.js";
 import { withTenant } from "@3eo/db/src/client.js";
+import { PAID_DATA_LIVE } from "./activity-data";
+
+type Trx = Parameters<Parameters<typeof withTenant>[2]>[0];
+// Checks whose figures come from a paid source that is not live yet: everything they record is sample data.
+async function sampleChecks(trx: Trx, taskIds: string[]): Promise<Set<string>> {
+  if (PAID_DATA_LIVE || !taskIds.length) return new Set();
+  const rows = await trx.selectFrom("tasks").select("task_id").where("tier", "=", "C").where("task_id", "in", taskIds).execute();
+  return new Set(rows.map((row) => row.task_id));
+}
 
 export interface FindingListItem {
   id: string;
@@ -11,6 +20,8 @@ export interface FindingListItem {
   first_seen_at: Date;
   last_seen_at: Date;
   resolved_at: Date | null;
+  /** Recorded by a check that runs on sample data. */
+  sample?: boolean;
 }
 
 export interface FindingListFilters {
@@ -27,6 +38,7 @@ export interface WorkQueueGroup {
   /** Every record of this kind is informational: an idea to act on, not a fault. */
   idea: boolean;
   newThisWeek: number;
+  sample: boolean;
   /** Up to three of the affected addresses, most recently seen first. */
   pages: string[];
 }
@@ -36,7 +48,7 @@ export interface WorkQueueSummary { groups: WorkQueueGroup[]; resolvedLast30Days
 export async function fetchWorkQueueSummary(db: Kysely<Database>, tenantId: string, excludeTypes: readonly string[]): Promise<WorkQueueSummary> {
   return withTenant(db, tenantId, async (trx) => {
     const rows = await trx.selectFrom("findings as f").leftJoin("tasks as t", "t.task_id", "f.task_id")
-      .select(["f.finding_type", "f.task_id", "t.pillar"])
+      .select(["f.finding_type", "f.task_id", "t.pillar", "t.tier"])
       .select([
         sql<string>`count(*)`.as("n"),
         sql<boolean>`bool_or(f.severity in ('critical', 'error'))`.as("urgent"),
@@ -46,11 +58,11 @@ export async function fetchWorkQueueSummary(db: Kysely<Database>, tenantId: stri
         sql<string[] | null>`(array_agg(f.entity_url order by f.last_seen_at desc) filter (where f.entity_url is not null))[1:3]`.as("pages"),
       ])
       .where("f.tenant_id", "=", tenantId).where("f.resolved_at", "is", null).where("f.finding_type", "not in", [...excludeTypes])
-      .groupBy(["f.finding_type", "f.task_id", "t.pillar"]).execute();
+      .groupBy(["f.finding_type", "f.task_id", "t.pillar", "t.tier"]).execute();
     const resolved = await trx.selectFrom("findings").select(sql<string>`count(*)`.as("n"))
       .where("tenant_id", "=", tenantId).where("finding_type", "not in", [...excludeTypes]).where(sql<boolean>`resolved_at > now() - interval '30 days'`).executeTakeFirst();
     return {
-      groups: rows.map((row) => ({ type: row.finding_type, taskId: row.task_id, area: row.pillar ?? "", count: Number(row.n), urgent: row.urgent === true, urgentCount: Number(row.urgent_n), idea: row.idea === true, newThisWeek: Number(row.new_week), pages: row.pages ?? [] }))
+      groups: rows.map((row) => ({ type: row.finding_type, taskId: row.task_id, area: row.pillar ?? "", count: Number(row.n), urgent: row.urgent === true, urgentCount: Number(row.urgent_n), idea: row.idea === true, newThisWeek: Number(row.new_week), sample: row.tier === "C" && !PAID_DATA_LIVE, pages: row.pages ?? [] }))
         .sort((a, b) => Number(b.urgent) - Number(a.urgent) || b.count - a.count || a.type.localeCompare(b.type)),
       resolvedLast30Days: Number(resolved?.n ?? 0),
     };
@@ -97,7 +109,8 @@ export async function fetchFindingsList(
       .offset(offset)
       .execute();
 
-    return { items, total };
+    const sample = await sampleChecks(trx, Array.from(new Set(items.map((item) => item.task_id))));
+    return { items: items.map((item) => ({ ...item, sample: sample.has(item.task_id) })), total };
   });
 }
 
@@ -146,6 +159,7 @@ export interface FindingDetail {
   first_seen_at: Date;
   last_seen_at: Date;
   resolved_at: Date | null;
+  sample?: boolean;
 }
 
 // Evidence step per SCREEN_MAP.md ("B/findings/[findingId]/[stage]") - this
@@ -165,6 +179,7 @@ export async function fetchFindingDetail(db: Kysely<Database>, tenantId: string,
     return {
       ...row,
       detail: typeof row.detail === "string" ? JSON.parse(row.detail) : row.detail,
+      sample: (await sampleChecks(trx, [row.task_id])).has(row.task_id),
     } as FindingDetail;
   });
 }

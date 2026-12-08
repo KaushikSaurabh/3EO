@@ -1,12 +1,14 @@
 import Link from "next/link";
 import type { ArtifactSummary, FindingDetail as Finding } from "@/lib/findings-data";
-import { fieldLabel, timestamp, webUrl } from "@/lib/finding-presentation";
+import { ISSUE_CATALOG } from "@3eo/tasks/src/audit-report/issue-catalog.js";
+import { fieldLabel, issueTitle, webUrl } from "@/lib/finding-presentation";
+import { checkFor } from "@/lib/activity-data";
+import { shortDate } from "@/lib/report-view";
 import { SeverityLabel } from "@/components/SeverityLabel";
-import { ARTIFACT_STATUS } from "@/lib/artifact-presentation";
 
-export const FINDING_STAGES = ["finding", "evidence", "fix", "impact"] as const;
-export type FindingStage = typeof FINDING_STAGES[number];
-const STAGE_LABELS = { finding: "Finding", evidence: "Evidence", fix: "Fix", impact: "Impact" };
+const day = (value: Date) => shortDate(new Date(value).toISOString());
+// A draft that did not pass its own checks is not shown: there is nothing for the person to do with it.
+const DRAFT_STATUS: Record<string, string> = { pending_review: "Ready for your review", approved: "Approved" };
 
 function DetailValue({ value }: { value: unknown }) {
   if (value === null || value === undefined) return <span className="finding-muted">Not recorded</span>;
@@ -24,71 +26,55 @@ function DetailValue({ value }: { value: unknown }) {
   return url ? <a href={url} target="_blank" rel="noopener noreferrer">{text}<span className="visually-hidden"> (opens in a new tab)</span></a> : <span className="finding-value">{text}</span>;
 }
 
-function RecordedDetails({ finding }: { finding: Finding }) {
+export function FindingDetail({ tenantName, finding, artifacts }: { tenantName: string; finding: Finding; artifacts: ArtifactSummary[] }) {
+  const info = ISSUE_CATALOG[finding.finding_type];
+  const check = checkFor(finding.task_id);
+  const pageUrl = finding.entity_url ? webUrl(finding.entity_url) : null;
+  const urgent = ["critical", "error"].includes(finding.severity);
+  const idea = finding.severity === "info";
   const entries = Object.entries(finding.detail);
-  const prominent = entries.filter(([key, value]) => ["message", "issue"].includes(key) && typeof value === "string" && value.trim());
-  const remaining = entries.filter(([key]) => !prominent.some(([primary]) => primary === key));
+  const message = entries.find(([key, value]) => ["message", "issue"].includes(key) && typeof value === "string" && value.trim());
+  const rest = entries.filter(([key]) => key !== message?.[0]);
+  const drafts = artifacts.filter((artifact) => DRAFT_STATUS[artifact.status]);
   return (
-    <section className="finding-section">
-      <h2>Recorded evidence</h2>
-      <p className="finding-muted">Details captured by {finding.task_id}. Last seen {timestamp(finding.last_seen_at)}.</p>
-      {entries.length === 0 ? <p>No detail fields were recorded for this finding.</p> : null}
-      {prominent.map(([key, value]) => <div className="finding-message" key={key}><h3>{fieldLabel(key)}</h3><p>{String(value)}</p></div>)}
-      {remaining.length ? <dl className="finding-details">{remaining.map(([key, value]) => <div key={key}><dt title={key}>{fieldLabel(key)}</dt><dd><DetailValue value={value} /></dd></div>)}</dl> : null}
-    </section>
-  );
-}
-
-function Artifacts({ finding, artifacts }: { finding: Finding; artifacts: ArtifactSummary[] }) {
-  return (
-    <section className="finding-section">
-      <h2>Artifacts from this run</h2>
-      <p className="finding-muted">These artifacts share the finding’s run. That association alone does not establish that an artifact fixes this finding.</p>
-      {artifacts.length === 0 ? <p>No artifacts were produced by this finding’s run.</p> : (
-        <ul className="finding-artifacts">{artifacts.map(artifact => {
-          const status = ARTIFACT_STATUS[artifact.status];
-          return <li key={artifact.id} id={`artifact-${artifact.id}`}>
-            <div><Link href={`/findings/${finding.id}/fix#artifact-${artifact.id}`}>{fieldLabel(artifact.kind)}</Link><code className="finding-artifact-id">{artifact.id}</code></div>
-            <div><span className="finding-severity" title={artifact.status}><span aria-hidden="true" className="finding-severity-dot" style={{ background: status.color }} />{status.label}</span><small>Generated {timestamp(artifact.generated_at)}</small>{artifact.approved_at ? <small>Approved {timestamp(artifact.approved_at)}</small> : null}</div>
-          </li>;
-        })}</ul>
-      )}
-      {artifacts.length ? <p className="finding-muted">Artifact contents and review actions are not available on this page.</p> : null}
-    </section>
-  );
-}
-
-export function FindingDetail({ tenantName, finding, artifacts, stage = "finding" }: { tenantName: string; finding: Finding; artifacts: ArtifactSummary[]; stage?: FindingStage }) {
-  const base = `/findings/${finding.id}`;
-  const stageIndex = FINDING_STAGES.indexOf(stage);
-  const sourceUrl = finding.entity_url ? webUrl(finding.entity_url) : null;
-  const mainMessage = [finding.detail.message, finding.detail.issue].find(value => typeof value === "string" && value.trim());
-  return (
-    <div className="findings-page">
-      <nav className="finding-breadcrumb" aria-label="Breadcrumb"><Link href="/opportunities">Opportunities</Link><span aria-hidden="true">/</span><span>{STAGE_LABELS[stage]}</span></nav>
+    <div className="findings-page activity-page">
+      <nav className="finding-breadcrumb" aria-label="Breadcrumb"><Link href="/opportunities">Work queue</Link><span aria-hidden="true">/</span><span>{idea ? "Idea" : "Issue"}</span></nav>
       <header className="findings-heading">
         <div className="finding-tenant">{tenantName}</div>
-        <div className="finding-heading-status"><SeverityLabel severity={finding.severity} /><span>{finding.resolved_at ? "Resolved" : "Open"}</span></div>
-        <h1>{fieldLabel(finding.finding_type)}</h1>
-        {typeof mainMessage === "string" ? <p className="finding-intro">{mainMessage}</p> : null}
-        <div className="finding-meta"><span>Task <code>{finding.task_id}</code></span><span>First seen <strong>{timestamp(finding.first_seen_at)}</strong></span><span>Last seen <strong>{timestamp(finding.last_seen_at)}</strong></span></div>
-        <div className="finding-entity">Entity: {finding.entity_url ? sourceUrl ? <a href={sourceUrl} target="_blank" rel="noopener noreferrer">{finding.entity_url}<span className="visually-hidden"> (opens in a new tab)</span></a> : <span>{finding.entity_url}</span> : <span className="finding-muted">No entity URL recorded</span>}</div>
+        <h1>{issueTitle(finding.finding_type)}{finding.sample ? <span className="report-chip report-chip-sample">Sample data</span> : null}</h1>
+        {info ? <p className="finding-intro">{info.why}</p> : null}
       </header>
-      <nav className="finding-stages" aria-label="Finding stages">{FINDING_STAGES.map((item, index) => <Link key={item} href={item === "finding" ? base : `${base}/${item}`} aria-current={item === stage ? "page" : undefined}><span aria-hidden="true">{index + 1}</span>{STAGE_LABELS[item]}</Link>)}</nav>
-      {stage === "finding" ? <>
-        <RecordedDetails finding={finding} />
-        <Artifacts finding={finding} artifacts={artifacts} />
-      </> : stage === "evidence" ? <>
-        <RecordedDetails finding={finding} />
-        <section className="finding-section"><h2>Observation record</h2><dl className="finding-details"><div><dt>Finding ID</dt><dd><code>{finding.id}</code></dd></div><div><dt>Finding type</dt><dd><code>{finding.finding_type}</code></dd></div><div><dt>Run ID</dt><dd><code>{finding.run_id}</code></dd></div></dl><p className="finding-muted">The entity link opens the current page. Stored detail fields above represent the recorded observation; no separate captured-page or crawler-log record is supplied here.</p></section>
-      </> : stage === "fix" ? <>
-        <Artifacts finding={finding} artifacts={artifacts} />
-        <section className="finding-section"><h2>Implementation</h2><p>No implementation or recheck record is available in this finding’s data.</p><p className="finding-muted">An artifact’s approval status is a review decision. It does not establish that a change was deployed or that the finding was resolved.</p></section>
-      </> : <>
-        <section className="finding-section"><h2>Recorded outcome</h2><dl className="finding-details"><div><dt>Finding status</dt><dd>{finding.resolved_at ? "Resolved" : "Open"}</dd></div><div><dt>First seen</dt><dd>{timestamp(finding.first_seen_at)}</dd></div><div><dt>Last seen</dt><dd>{timestamp(finding.last_seen_at)}</dd></div><div><dt>Resolved at</dt><dd>{finding.resolved_at ? timestamp(finding.resolved_at) : "No resolution recorded"}</dd></div></dl><p className="finding-muted">Last seen is an observation timestamp. This record does not include an implementation timeline or recheck history.</p></section>
-        <section className="finding-section"><h2>Score impact</h2><p>No measured score impact is available for this finding.</p><p className="finding-muted">The data supplied to this page does not attribute health-score changes, search traffic, or AI citations to an individual fix.</p><Link href="/">View the current Overview →</Link></section>
-      </>}
-      <nav className="finding-next" aria-label="Continue finding investigation">{stageIndex > 0 ? <Link href={stageIndex === 1 ? base : `${base}/${FINDING_STAGES[stageIndex - 1]}`}>← {STAGE_LABELS[FINDING_STAGES[stageIndex - 1]]}</Link> : <Link href="/opportunities">← All opportunities</Link>}{stageIndex < 3 ? <Link className="findings-button" href={`${base}/${FINDING_STAGES[stageIndex + 1]}`}>{STAGE_LABELS[FINDING_STAGES[stageIndex + 1]]} →</Link> : <Link href="/opportunities">Back to opportunities →</Link>}</nav>
+
+      <section className="activity-tiles" aria-label="Status">
+        <div className="activity-tile"><div className="activity-tile-label">Status</div><div className="activity-tile-value finding-tile-word">{finding.resolved_at ? "Resolved" : "Open"}</div><div className="activity-tile-meta">{finding.resolved_at ? `Resolved on ${day(finding.resolved_at)}` : idea ? "An idea to act on, not a fault" : urgent ? "Urgent: fix this first" : "Not urgent"}</div></div>
+        <div className="activity-tile"><div className="activity-tile-label">First found</div><div className="activity-tile-value finding-tile-word">{day(finding.first_seen_at)}</div><div className="activity-tile-meta">By the {check.label} check</div></div>
+        <div className="activity-tile"><div className="activity-tile-label">Last checked</div><div className="activity-tile-value finding-tile-word">{day(finding.last_seen_at)}</div><div className="activity-tile-meta">{finding.resolved_at ? "The last time it was seen" : "Still there on this date"}</div></div>
+        <div className="activity-tile"><div className="activity-tile-label">Where</div><div className="activity-tile-value finding-tile-where">{finding.entity_url ? pageUrl ? <a href={pageUrl} target="_blank" rel="noopener noreferrer">{finding.entity_url}<span className="visually-hidden"> (opens in a new tab)</span></a> : finding.entity_url : "The whole site"}</div></div>
+      </section>
+
+      {info ? <section className="activity-panel">
+        <h2>How to fix it</h2>
+        <p className="finding-fix">{info.fix}</p>
+        {check.href && check.href !== "/opportunities" ? <p className="activity-note"><Link href={check.href}>Open {check.label} →</Link></p> : null}
+      </section> : null}
+
+      {drafts.length ? <section className="activity-panel">
+        <h2>Prepared for you by the same check</h2>
+        <ul className="activity-actions">{drafts.map((artifact) => <li key={artifact.id}>
+          <div><strong>{fieldLabel(artifact.kind)}</strong><span>{DRAFT_STATUS[artifact.status]} · prepared {day(artifact.generated_at)}</span></div>
+          <Link href={`/studio/${artifact.id}`} className="findings-button">{artifact.status === "approved" ? "Open it" : "Review it"}</Link>
+        </li>)}</ul>
+      </section> : null}
+
+      <section className="activity-panel">
+        <h2>What was recorded</h2>
+        {entries.length === 0 ? <p className="finding-muted">Nothing further was recorded.</p> : null}
+        {/* A stored code word ("canonical_mismatch") is turned into words; a sentence is shown as written. */}
+        {message ? <p className="finding-fix">{/^[a-z0-9_]+$/.test(String(message[1])) ? fieldLabel(String(message[1])) : String(message[1])}</p> : null}
+        {rest.length ? <dl className="finding-details">{rest.map(([key, value]) => <div key={key}><dt>{fieldLabel(key)}</dt><dd><DetailValue value={value} /></dd></div>)}</dl> : null}
+      </section>
+
+      <nav className="finding-next" aria-label="Back"><Link href="/opportunities">← Back to the work queue</Link></nav>
     </div>
   );
 }

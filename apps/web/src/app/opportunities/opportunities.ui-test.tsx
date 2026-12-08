@@ -7,7 +7,7 @@ vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/tenant-data", () => ({ fetchPilotTenant: mocks.tenant }));
 vi.mock("@/lib/findings-data", () => ({ fetchWorkQueueSummary: mocks.summary, fetchFindingsList: mocks.findings }));
 
-const group = (over: object) => ({ type: "sitemap_gsc_error", taskId: "sitemap-review", area: "SEO", count: 1, urgent: true, urgentCount: 1, idea: false, newThisWeek: 1, pages: ["https://example.test/sitemap.xml"], ...over });
+const group = (over: object) => ({ type: "sitemap_gsc_error", taskId: "sitemap-review", area: "SEO", count: 1, urgent: true, urgentCount: 1, idea: false, newThisWeek: 1, sample: false, pages: ["https://example.test/sitemap.xml"], ...over });
 // The page returns the shared list page, itself an async component, which static rendering cannot await on its own.
 const render = async (query = {}) => {
   const element = await WorkQueuePage({ searchParams: Promise.resolve(query) });
@@ -21,7 +21,7 @@ beforeEach(() => {
   mocks.summary.mockResolvedValue({ resolvedLast30Days: 2, groups: [
     group({}),
     group({ type: "ai_discovery_file_missing", taskId: "ai-discovery-files-audit", area: "AEO", count: 15, urgent: false, urgentCount: 0, newThisWeek: 0, pages: ["https://example.test/llms.txt", "https://example.test/ai/faq.json", "not a web address"] }),
-    group({ type: "keyword_opportunity", taskId: "keyword-research", area: "SEO", count: 3, urgent: false, urgentCount: 0, idea: true, newThisWeek: 0, pages: [] }),
+    group({ type: "keyword_opportunity", taskId: "keyword-research", area: "SEO", count: 3, urgent: false, urgentCount: 0, idea: true, newThisWeek: 0, sample: true, pages: [] }),
   ] });
   mocks.findings.mockResolvedValue({ total: 1, items: [{ id: "f1", task_id: "sitemap-review", finding_type: "sitemap_gsc_error", severity: "error", entity_url: null, first_seen_at: new Date("2026-12-01T00:00:00Z"), last_seen_at: new Date("2026-12-07T00:00:00Z"), resolved_at: null }] });
 });
@@ -49,7 +49,7 @@ describe("Work queue", () => {
     expect(html).toContain('href="/opportunities?findingType=ai_discovery_file_missing#all"');
     expect(html).toContain('href="https://example.test/llms.txt"');
     expect(html).not.toContain('href="not a web address"');
-    expect(page).toContain("A keyword worth targeting 3 ideas from Keyword research");
+    expect(page).toContain("A keyword worth targeting 3 ideas from Keyword research Sample data");
   });
 
   it("leaves score and pause records out of the list, and never shows internal names", async () => {

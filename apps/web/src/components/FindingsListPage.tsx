@@ -55,7 +55,7 @@ export async function FindingsListPage({ searchParams, route, title, description
             <thead><tr><th scope="col">Check</th><th scope="col">What was found</th><th scope="col">Severity</th><th scope="col">Page</th><th scope="col">Last seen</th></tr></thead>
             <tbody>{items.map(finding => (
               <tr key={finding.id}>
-                <td>{checkFor(finding.task_id).label}</td>
+                <td>{checkFor(finding.task_id).label}{finding.sample ? <span className="report-chip report-chip-sample">Sample data</span> : null}</td>
                 <td><Link href={`/findings/${finding.id}`} className="finding-row-link">{findingTypes?.find(type => type.value === finding.finding_type)?.label ?? issueTitle(finding.finding_type)}</Link></td>
                 <td><SeverityLabel severity={finding.severity} /></td>
                 <td>{finding.entity_url ? webUrl(finding.entity_url) ? <a href={webUrl(finding.entity_url)!} target="_blank" rel="noopener noreferrer" className="finding-entity-link">{finding.entity_url}<span className="visually-hidden"> (opens in a new tab)</span></a> : <span className="finding-entity-link">{finding.entity_url}</span> : <span className="finding-muted">Whole site</span>}</td>
