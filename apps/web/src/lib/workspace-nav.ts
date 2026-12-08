@@ -21,6 +21,7 @@ export const TOP_LINKS = [
   { href: "/", label: "Overview" },
   { href: "/composite-health", label: "Composite health" },
   { href: "/opportunities", label: "Work queue" },
+  { href: "/activity", label: "Activity" },
 ] as const;
 
 export const NAV_GROUPS: NavGroup[] = [

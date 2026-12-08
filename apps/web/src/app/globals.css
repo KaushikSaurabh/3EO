@@ -487,3 +487,96 @@ h3 { font: 650 15px/1.4 inherit; margin: 0; }
 .studio-notes { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
 .article-inline button { font: inherit; font-size: 13px; background: transparent; color: var(--accent); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 3px 10px; cursor: pointer; }
 .article-inline button:hover, .article-inline button:focus-visible { border-color: var(--accent); }
+
+/* Activity: what was done for the brand and what is next. Numbers first, lists folded away. */
+.activity-note { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
+.activity-check { font-weight: 600; min-width: 150px; }
+.activity-date { white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+.activity-page .technical-nav { margin-bottom: 16px; }
+.activity-page .findings-heading { margin-bottom: 18px; }
+.activity-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+.activity-tile, .activity-panel { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+.activity-tile { padding: 16px 18px; }
+.activity-tile-label { font-size: 12px; color: var(--muted); }
+.activity-tile-value { font: 650 30px/1.2 var(--display); letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
+.activity-tile-meta { font-size: 12px; color: var(--muted); }
+.activity-tile-change { font-size: 12px; font-weight: 600; margin: 2px 0; }
+.activity-tile a { font-weight: 600; }
+.activity-panel { padding: 20px 22px; margin-bottom: 16px; }
+.activity-panel h2 { font-size: 16px; margin: 0 0 14px; }
+.activity-split { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: 16px; }
+.activity-split > .activity-panel { display: flex; flex-direction: column; }
+.activity-split .activity-chart { flex: 1; display: flex; flex-direction: column; }
+.activity-split .activity-chart-plot { flex: 1; min-height: 150px; }
+.activity-split .activity-chart-scale, .activity-split .activity-bars { height: auto; }
+.activity-status { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 10px !important; padding: 4px 12px 4px 10px; border-radius: 999px; background: #e6f3f0; color: var(--green) !important; font-size: 13px; font-weight: 600; }
+.activity-status > span { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.activity-status-attention { background: #fbece9; color: var(--red) !important; }
+.activity-chart { margin: 0; }
+.activity-chart-plot { display: flex; gap: 8px; }
+.activity-chart-scale { display: flex; flex-direction: column; justify-content: space-between; height: 150px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; min-width: 16px; line-height: 1; }
+.activity-bars { flex: 1; min-width: 0; display: flex; align-items: stretch; gap: 3px; height: 150px; border-bottom: 1px solid var(--line); background: linear-gradient(var(--line), var(--line)) 0 0 / 100% 1px no-repeat, linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat; }
+.activity-bar { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; }
+.activity-bar-done { display: block; background: var(--accent); border-radius: 3px 3px 0 0; }
+.activity-bar-failed { display: block; background: var(--red); border-radius: 3px; }
+.activity-bar:hover { background: rgba(49, 87, 213, 0.08); }
+.activity-bar:hover .activity-bar-done { background: #2343ae; }
+.activity-bar:hover::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); z-index: 5; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--ink); color: #fff; font-size: 12px; white-space: nowrap; box-shadow: var(--shadow-md); pointer-events: none; }
+.activity-bar:nth-child(-n+7):hover::after { left: 0; transform: none; }
+.activity-bar:nth-last-child(-n+7):hover::after { left: auto; right: 0; transform: none; }
+.activity-chart-axis { display: flex; justify-content: space-between; padding-left: 24px; margin-top: 6px; font-size: 11px; color: var(--muted); }
+.activity-key-failed { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--red); margin-right: 4px; }
+.activity-subhead { font-size: 13px; margin: 20px 0 10px; }
+.activity-areas { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; }
+.activity-areas li { display: grid; grid-template-columns: 70px minmax(0, 1fr) 40px; align-items: center; gap: 12px; }
+.activity-areas strong { text-align: right; font-variant-numeric: tabular-nums; }
+.activity-area-bar { display: block; height: 8px; border-radius: 999px; background: var(--pearl); overflow: hidden; }
+.activity-area-bar span { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+.activity-actions { list-style: none; margin: 0; padding: 0; }
+.activity-actions li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.activity-actions li:first-child { border-top: 0; padding-top: 0; }
+.activity-actions li > div { min-width: 0; }
+.activity-actions strong { display: block; font: 650 17px var(--display); }
+.activity-actions span { font-size: 12px; color: var(--muted); }
+.activity-actions .findings-button { white-space: nowrap; flex-shrink: 0; }
+.activity-action-problem strong { color: var(--red); }
+.activity-steps, .activity-week { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.activity-steps { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px; }
+.activity-steps li { position: relative; }
+.activity-steps li:not(:last-child)::before { content: ""; position: absolute; top: 13px; left: 36px; right: -20px; height: 2px; background: var(--line); }
+.activity-step-marker { position: relative; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin-bottom: 10px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 13px; font-weight: 700; }
+.activity-step-label { font-size: 13px; font-weight: 600; }
+.activity-steps p { margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.activity-result { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
+.activity-result::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+.activity-result-good::before { background: var(--green); }
+.activity-result-warn::before { background: var(--orange); }
+.activity-result-bad::before { background: var(--red); }
+.activity-week-notable { margin-top: 6px; font-size: 11px; line-height: 1.4; color: var(--ink); }
+.activity-week { grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
+.activity-week li { padding: 10px 12px; border-left: 1px solid var(--line); }
+.activity-week li:first-child { border-left: 0; }
+.activity-week-today { background: #eef2fb; }
+.activity-page .finding-nested { margin-top: 14px; font-size: 13px; }
+.activity-paid h2 .report-chip { vertical-align: middle; }
+.activity-meter { height: 10px; border-radius: 999px; background: var(--pearl); overflow: hidden; max-width: 420px; }
+.activity-meter span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+@media (max-width: 1100px) {
+  .activity-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .activity-split { grid-template-columns: minmax(0, 1fr); }
+}
+/* Phone: each table row stacks (check name first) so the result is never off-screen. */
+@media (max-width: 700px) {
+  .activity-steps { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .activity-steps li:not(:last-child)::before { content: none; }
+  .activity-bars { gap: 1px; }
+  .activity-week { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .activity-week li { border-top: 1px solid var(--line); margin-top: -1px; }
+  .activity-actions li { flex-wrap: wrap; }
+  .activity-page .findings-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .activity-page .findings-table tr { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 12px; border-bottom: 1px solid var(--line); }
+  .activity-page .findings-table tbody tr:last-child { border-bottom: 0; }
+  .activity-page .findings-table td { padding: 0; border: 0; }
+  .activity-page .findings-table td:empty { display: none; }
+  .activity-page .activity-check { order: -1; flex: 1 1 100%; min-width: 0; }
+}
