@@ -115,3 +115,15 @@ describe("buildSetupDraft", () => {
     expect(d.competitors).toEqual([]);
   });
 });
+
+describe("trusted source sites", () => {
+  it("accepts domains, rejects junk and more than five", () => {
+    expect(validateSetup({ ...valid, trustedSources: ["nta.ac.in"] })).toMatchObject({ ok: true });
+    expect(validateSetup({ ...valid, trustedSources: ["not a domain"] })).toMatchObject({ ok: false, code: "trusted_source_domain" });
+    expect(validateSetup({ ...valid, trustedSources: ["a.com", "b.com", "c.com", "d.com", "e.com", "f.com"] })).toMatchObject({ ok: false, code: "trusted_sources_limit" });
+  });
+  it("is read from the form, one per line", () => {
+    const form = new FormData(); form.set("trustedSources", "nta.ac.in\n ugc.gov.in \n");
+    expect(parseSetupForm(form).trustedSources).toEqual(["nta.ac.in", "ugc.gov.in"]);
+  });
+});

@@ -13,3 +13,4 @@ export * from "./ai-capture.js";
 export * from "./cdp/types.js";
 export * from "./website-excerpt.js";
 export * from "./content-structure-lint.js";
+export * from "./trusted-sources.js";

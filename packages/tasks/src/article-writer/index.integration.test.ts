@@ -71,7 +71,7 @@ describe("article-writer against real Postgres", () => {
     expect(prompt).toContain("Why student visa rejections are rising in 2026");
     expect(prompt).toContain("Writer Brand, Inc. (writer.test)"); // first brand name, comma intact; www stripped
     expect(prompt).toContain("House style (hard rules");
-    expect(prompt).toContain("[CHECK]");
+    expect(prompt).toContain("no web access");
     // the brand's real questions and keywords reach the model; a prompt containing a comma stays whole
     expect(prompt).toContain("* Why are visa rejections rising in 2026, really?");
     expect(prompt).toContain("* Is a GIFT City degree worth it?");
@@ -83,7 +83,8 @@ describe("article-writer against real Postgres", () => {
     await request(tenantId, "A topic whose draft will fail the lint");
     await run(llm(async () => draft({ lintPassed: false, attempts: 3, lintOutput: "1 high-severity tell(s)." })));
     const [a] = await withTenant(t.db, tenantId, (trx) => trx.selectFrom("artifacts").select(["status", "attempt_count", "lint_output"]).where("kind", "=", "blog_post_draft").orderBy("generated_at", "desc").limit(1).execute());
-    expect(a).toEqual({ status: "lint_failed", attempt_count: 3, lint_output: "1 high-severity tell(s)." });
+    expect(a).toMatchObject({ status: "lint_failed", attempt_count: 3 });
+    expect(a!.lint_output).toContain("1 high-severity tell(s).");
     expect((await states(tenantId))[0]!.status).toBe("done"); // the request was served; the review status carries the failure
   });
 
@@ -124,7 +125,7 @@ describe("article-writer against real Postgres", () => {
     expect((await states(otherId))[0]!.status).toBe("requested");
   });
 
-  // filler without digits: the writer marks any sentence with a figure as [CHECK], which these structure tests are not about
+  // filler without digits: sentences with a figure are deleted by the fact check, which these structure tests are not about
   const words = (n: number) => Array.from({ length: n }, (_, i) => `w${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + (Math.floor(i / 26) % 26))}`).join(" ");
   const GOOD = `# A Clear Title\n\n## Why does this matter?\n\n${words(70)}\n\n${words(70)}\n\n## Frequently Asked Questions\n\n### Q: What is it?\n\n${words(35)}\n\n## Conclusion\n\n${words(60)}`;
   const BAD = `# A Clear Title\n\n## Not a question heading\n\nToo short.`;
@@ -165,25 +166,56 @@ describe("article-writer against real Postgres", () => {
     expect(client.draftWithLintGate).toHaveBeenCalledTimes(1);
   });
 
-  it("marks every sentence with a figure or citation that the model left unmarked, and tells the reviewer how many", async () => {
+  it("with no trusted sources, deletes every sentence that states a figure or citation, and says so", async () => {
     await clear();
     await request(tenantId, "A topic where the model invents specifics");
     const invented = `# Title\n\n## Why does this matter?\n\nThe notice came out on 10 March (UGC press release). It changed the rules. Plain general sentence.\n\n${words(70)}`;
     await run(llm(async () => draft({ content: invented })));
     const [a] = await withTenant(t.db, tenantId, (trx) => trx.selectFrom("artifacts").select(["content", "lint_output", "status"]).where("kind", "=", "blog_post_draft").orderBy("generated_at", "desc").limit(1).execute());
-    expect(a!.content).toContain("(UGC press release). [CHECK]");
-    expect(a!.content).toContain("It changed the rules. Plain general sentence."); // no figure, left alone
-    expect(a!.lint_output).toContain("Automatic fact check: 1 sentence with a figure, date or citation was marked [CHECK]");
+    expect(a!.content).not.toContain("10 March");
+    expect(a!.content).not.toContain("press release");
+    expect(a!.content).toContain("It changed the rules. Plain general sentence.");
+    expect(a!.content).not.toContain("[CHECK]");
+    expect(a!.lint_output).toContain("no trusted source pages were found");
+    expect(a!.lint_output).toContain("1 sentence with unsupported figures or citations removed");
     expect(a!.status).toBe("pending_review");
   });
 
-  it("stores a clean draft untouched and adds no fact-check note", async () => {
+  it("with trusted sources, puts the real pages in the prompt, keeps only supported figures, and lists the sources", async () => {
+    await clear();
+    await withTenant(t.db, tenantId, (trx) => trx.insertInto("tenant_properties").values({ tenant_id: tenantId, provider: "content", property_type: "trusted_sources", property_id: "official.example", verified_at: null }).execute());
+    try {
+      await request(tenantId, "UGC NET application fee");
+      const page = { url: "https://official.example/ugcnet/fee", text: "The application fee for UGC NET is 1150 rupees for the general category. Payment is made online." };
+      const findSources = vi.fn(async () => ({ pages: [page], tried: 1 }));
+      const draftText = `# Title\n\n## What is the fee?\n\nThe general category fee is 1150 rupees [S1]. The deadline is 31 January [S1]. The fee is 9999 rupees [S1]. Fee payment is online.\n\n${words(70)}`;
+      const client = llm(async () => draft({ content: draftText }));
+      await withTenant(t.db, tenantId, (trx) => step.run({ tenantId, db: trx, logger, usage: { record: vi.fn() }, clients: { llm: client } } as unknown as StepContext, { runId, findSources }));
+      expect(findSources).toHaveBeenCalledWith({ domains: ["official.example"], topic: "UGC NET application fee" });
+      const prompt = client.draftWithLintGate.mock.calls[0]![0] as string;
+      expect(prompt).toContain("[S1] https://official.example/ugcnet/fee");
+      expect(prompt).toContain("1150 rupees");
+      const [a] = await withTenant(t.db, tenantId, (trx) => trx.selectFrom("artifacts").select(["content", "lint_output"]).where("kind", "=", "blog_post_draft").orderBy("generated_at", "desc").limit(1).execute());
+      expect(a!.content).toContain("The general category fee is 1150 rupees [1].");
+      expect(a!.content).not.toContain("31 January"); // not in the source
+      expect(a!.content).not.toContain("9999"); // wrong figure for a real page
+      expect(a!.content).toContain("Fee payment is online.");
+      expect(a!.content).toContain("## Sources");
+      expect(a!.content).toContain("1. https://official.example/ugcnet/fee (read ");
+      expect(a!.lint_output).toContain("1 sentence with figures or dates matched 1 source page");
+      expect(a!.lint_output).toContain("2 unsupported sentences removed");
+    } finally {
+      await withTenant(t.db, tenantId, (trx) => trx.deleteFrom("tenant_properties").where("provider", "=", "content").execute());
+    }
+  });
+
+  it("stores a clean draft untouched and reports nothing removed", async () => {
     await clear();
     await request(tenantId, "A topic with a draft that states no specifics");
     await run(llm(async () => draft({ content: GOOD })));
     const [a] = await withTenant(t.db, tenantId, (trx) => trx.selectFrom("artifacts").select(["content", "lint_output"]).where("kind", "=", "blog_post_draft").orderBy("generated_at", "desc").limit(1).execute());
     expect(a!.content).toBe(GOOD);
-    expect(a!.lint_output).not.toContain("Automatic fact check");
+    expect(a!.lint_output).toContain("0 sentences with unsupported figures or citations removed");
   });
 
   it("always writes the first request, but starts no new one once the time budget is used, leaving the rest queued", async () => {
@@ -227,7 +259,7 @@ describe("composeArticlePrompt", () => {
     const p = composeArticlePrompt({ topic: "How NIRF ranks universities", brandName: "edunews.today", siteDomain: "edunews.today" });
     expect(p).toContain('"How NIRF ranks universities"');
     expect(p).toContain("edunews.today (edunews.today)");
-    for (const required of ["single H1", "every subheading as a question", "Frequently Asked Questions", "100 words or fewer", "[CHECK]", "no web access"]) expect(p).toContain(required);
+    for (const required of ["single H1", "every subheading as a question", "Frequently Asked Questions", "100 words or fewer", "no web access"]) expect(p).toContain(required);
   });
   it("limits the FAQ to the real questions it is given, and says never to invent", () => {
     const p = composeArticlePrompt({ topic: "A topic for the article", brandName: "B", siteDomain: null, faqQuestions: ["What is NIRF?", "How is NAAC graded?"] });
@@ -252,7 +284,7 @@ describe("composeArticlePrompt", () => {
   });
   it("forbids invented specifics and sources, and asks for explicit research gaps instead (the first real draft invented both)", () => {
     const p = composeArticlePrompt({ topic: "What changed in the exam in 2026?", brandName: "B", siteDomain: null });
-    for (const required of ["Write NO statistics", "Never put a source in brackets or parentheses", "[SOURCE NEEDED: what to look up]", "confirmed from the official notice", "cannot look anything up"]) expect(p).toContain(required);
+    for (const required of ["Write NO statistics", "Never put a source in brackets or parentheses", "confirmed from the official notice", "cannot look anything up"]) expect(p).toContain(required);
     expect(p).not.toContain("named source and year"); // the old instruction that pushed the model to invent citations
     expect(p).not.toContain("attribute it to");
   });

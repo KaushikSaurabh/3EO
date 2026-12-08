@@ -21,6 +21,8 @@ export interface SetupValue {
   competitors: Array<{ name: string; domain: string }>;
   prompts: string[];
   platforms: string[];
+  /** Sites the article writer may take facts from (domains). Empty = it writes no specific facts. */
+  trustedSources?: string[];
 }
 
 // Fixed messages, looked up by code. The code is the only thing that travels in a URL: the page
@@ -36,6 +38,8 @@ export const SETUP_ERROR = {
   prompts_limit: "Track at most 25 prompts.",
   prompt_length: "Each prompt must be 8 to 300 characters on one line.",
   no_platform: "Choose at least one AI platform.",
+  trusted_source_domain: "A trusted source site is not a valid domain. Use names like ugcnet.nta.ac.in, one per line.",
+  trusted_sources_limit: "Use at most 5 trusted source sites.",
 } as const;
 export type SetupErrorCode = keyof typeof SETUP_ERROR;
 export const isSetupErrorCode = (value: unknown): value is SetupErrorCode => typeof value === "string" && Object.prototype.hasOwnProperty.call(SETUP_ERROR, value);
@@ -79,7 +83,15 @@ export function validateSetup(input: SetupValue): SetupParse {
   const platforms = uniqueBy(input.platforms.filter((p) => known.has(p)), (p) => p);
   if (platforms.length < 1) return fail("no_platform");
 
-  return { ok: true, value: { brandNames, competitors: competitorsUnique, prompts, platforms } };
+  const trustedSources: string[] = [];
+  for (const raw of input.trustedSources ?? []) {
+    const domain = normalizeDomain(raw);
+    if (!DOMAIN.test(domain) || domain.length > 120) return fail("trusted_source_domain");
+    if (!trustedSources.includes(domain)) trustedSources.push(domain);
+  }
+  if (trustedSources.length > 5) return fail("trusted_sources_limit");
+
+  return { ok: true, value: { brandNames, competitors: competitorsUnique, prompts, platforms, trustedSources } };
 }
 
 // "Name | domain.com" per line.
@@ -96,6 +108,7 @@ export function parseSetupForm(form: Pick<FormData, "get" | "getAll">): SetupVal
     competitors: [...checked("competitor"), ...lines(text("competitorExtra"))].map(parseCompetitorLine),
     prompts: [...checked("prompt"), ...lines(text("promptExtra"))],
     platforms: checked("platform"),
+    trustedSources: lines(text("trustedSources")),
   };
 }
 
@@ -115,6 +128,7 @@ export async function saveBrandSetup(db: Kysely<Database>, input: { tenantId: st
     ["seo", "competitor_names", formatList(v.competitors.map((c) => c.name))],
     ["ai", "tracked_prompts", formatList(v.prompts)],
     ["ai", "tracked_platforms", v.platforms.join(",")],
+    ["content", "trusted_sources", formatList(v.trustedSources ?? [])],
   ];
 
   await withTenant(db, input.tenantId, async (trx) => {
@@ -133,6 +147,7 @@ export interface SetupDraft {
   competitors: Array<{ name: string; domain: string; checked: boolean; suggested: boolean }>;
   prompts: Array<{ prompt: string; checked: boolean; suggested: boolean }>;
   platforms: Array<{ id: string; label: string; note?: string; checked: boolean }>;
+  trustedSources: string;
 }
 
 interface Suggestion { aliases: string[]; competitors: Array<{ name: string; domains: string[] }>; prompts: string[] }
@@ -175,6 +190,7 @@ export async function fetchSavedSetup(db: Kysely<Database>, tenantId: string) {
       competitors: domains.map((domain, i) => ({ name: names[i] ?? domain, domain })),
       prompts: parseList(get("ai", "tracked_prompts") ?? ""),
       platforms: parseList(get("ai", "tracked_platforms") ?? ""),
+      trustedSources: parseList(get("content", "trusted_sources") ?? ""),
     };
   });
 }
@@ -198,6 +214,7 @@ export function buildSetupDraft(saved: Awaited<ReturnType<typeof fetchSavedSetup
     brandNames: brandNames.join("\n"),
     competitors,
     prompts,
+    trustedSources: (saved.trustedSources ?? []).join("\n"),
     platforms: AI_PLATFORMS.map((p) => ({ ...p, checked: saved.platforms.length ? saved.platforms.includes(p.id) : true })),
   };
 }

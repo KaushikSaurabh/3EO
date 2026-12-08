@@ -50,6 +50,12 @@ export function BrandSetupForm({ draft, outcome }: { draft: SetupDraft; outcome:
       </label>)}
     </fieldset>
 
+    <fieldset style={{ border: 0, padding: 0, margin: "0 0 20px" }}>
+      <legend style={{ fontWeight: 600, marginBottom: 6 }}>Trusted source sites</legend>
+      <p className="finding-muted" style={{ margin: "0 0 8px", fontSize: 12 }}>The only sites the article writer may take facts from, such as the official body for your subject. One domain per line, at most 5. With none listed, articles contain no figures, dates or named documents.</p>
+      <textarea name="trustedSources" rows={3} defaultValue={draft.trustedSources} style={field} aria-label="Trusted source sites, one per line" />
+    </fieldset>
+
     <button type="submit" className="findings-button">Save setup</button>
   </form>;
 }

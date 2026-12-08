@@ -32,6 +32,7 @@ export const CONFIG_ITEMS: ConfigItem[] = [
   { provider: "seo", type: "target_keywords", label: "Target keywords", usedBy: ["keyword-research", "rank-tracking", "competitor-serp-benchmark"] },
   { provider: "seo", type: "competitor_domains", label: "Competitor domains", soft: true, usedBy: ["ai-citation-tracking", "competitor-serp-benchmark", "competitor-battlecards"] },
   { provider: "brand", type: "name", label: "Brand names", usedBy: ["ai-citation-tracking", "competitor-battlecards"] },
+  { provider: "content", type: "trusted_sources", label: "Trusted source sites", soft: true, usedBy: ["article-writer"] },
   { provider: "ai", type: "tracked_platforms", label: "AI platforms to track", usedBy: ["ai-citation-tracking"] },
   { provider: "ai", type: "tracked_prompts", label: "AI prompts to track", usedBy: ["ai-citation-tracking"] },
 ];

@@ -22,10 +22,18 @@ pull those sections in. This file is the whole reference; don't vendor RightWrit
    **How this is met for model-written drafts (articles, battlecards):** a model with no web
    access cannot supply a real source; told to cite one, it INVENTS one (the first real article,
    2026-12-07, cited a press release, a memo and a survey that do not exist). So the model is told
-   to write no figures, dates or named documents, and to leave `[SOURCE NEEDED: what to look up]`
-   where a source would help; a human adds the verified figure and source. Code marks any
-   sentence with a figure or citation as `[CHECK]` (`article-writer/flag-specifics.ts`) and the
-   reviewer resolves every marker before approving.
+   to write no figures, dates or named documents of its own. Facts now come from retrieval, with no
+   human gap-filling: each brand lists the sites it trusts (Brand settings, "Trusted source sites",
+   at most 5 domains). For a topic the writer reads the matching pages on those sites
+   (`packages/integrations/src/trusted-sources.ts`: sitemap, else home-page links; HTML only; never
+   leaves the listed domains) and may state a figure, date or named document only from that text,
+   tagging the sentence `[S1]`. Code then checks every such sentence (`article-writer/ground.ts`):
+   it must cite a real passage, every number must appear in it, and most of its content words must
+   too. Anything else carrying a figure or a citation is deleted, never left as a placeholder. The
+   published article lists the pages it used under "Sources". With no trusted sites, or no matching
+   page, the article simply contains no specific facts. Known ceilings: a named claim with no number
+   is not checked; PDF-only notices are not read; a page can be out of date, so the reader sees the
+   "read on" date. (Battlecards still use the older `[CHECK]` flagger, `flag-specifics.ts`.)
 4. **Never reveal production methods/tools in client-facing output** (audit-report,
    monthly-report content) - describe findings and recommendations, not how the pipeline
    generated them.

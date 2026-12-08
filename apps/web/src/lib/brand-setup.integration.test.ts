@@ -65,6 +65,14 @@ describe("saveBrandSetup against real Postgres", () => {
     expect(get(rows, "seo", "competitor_names")).toBeUndefined();
   });
 
+  it("saves trusted source sites as clean domains, reads them back, and removes the row when emptied", async () => {
+    await saveBrandSetup(t.db, { tenantId, role: "owner", value: { ...value, trustedSources: ["https://www.UGCNET.nta.ac.in/x", "nta.ac.in", "nta.ac.in"] } });
+    expect(get(await props(tenantId), "content", "trusted_sources")).toBe("ugcnet.nta.ac.in\nnta.ac.in");
+    expect((await fetchSavedSetup(t.db, tenantId)).trustedSources).toEqual(["ugcnet.nta.ac.in", "nta.ac.in"]);
+    await saveBrandSetup(t.db, { tenantId, role: "owner", value: { ...value, trustedSources: [] } });
+    expect(get(await props(tenantId), "content", "trusted_sources")).toBeUndefined();
+  });
+
   it("never touches another brand's settings", async () => {
     expect(await props(otherId)).toEqual([]);
   });
