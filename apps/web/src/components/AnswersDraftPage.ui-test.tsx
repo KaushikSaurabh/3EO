@@ -52,7 +52,7 @@ describe("AEO draft workspaces and existing Studio review", () => {
     const output = await html(page());
     expect(mocks.artifacts).toHaveBeenCalledWith({}, "pilot-tenant", { kind }, 50, 0);
     expect(output).toContain(empty);
-    expect(output).toContain("0 artifacts");
+    expect(output).toContain("0 items");
     expect(output).toContain(`href="${audit}"`);
     expect(output).toContain(`href="/studio?kind=${kind}"`);
     expect(output).not.toContain(`href="/studio/${id}"`);
@@ -67,8 +67,8 @@ describe("AEO draft workspaces and existing Studio review", () => {
     }] });
     const output = await html(DirectAnswerPage());
     expect(mocks.artifacts).toHaveBeenCalledWith({}, "pilot-tenant", { kind: "direct_answer_suggestions" }, 50, 0);
-    expect(output).toContain("1 artifact");
-    expect(output).toContain("Lint failed");
+    expect(output).toContain("1 item");
+    expect(output).toContain("Did not pass checks");
     expect(output).toContain(`href="/studio/${id}"`);
     expect(output).toContain('href="/studio?kind=direct_answer_suggestions"');
     expect(output).toContain('href="/answers/crawler-access"');
@@ -85,7 +85,7 @@ describe("AEO draft workspaces and existing Studio review", () => {
     const output = await html(await StudioArtifactPage({ params: Promise.resolve({ id }) }));
     expect(mocks.detail).toHaveBeenCalledWith({}, "pilot-tenant", id);
     expect(output).toContain('class="studio-draft">## Answer draft\n\nA recorded answer. &lt;script&gt;');
-    expect(output).toContain("Lint failed");
+    expect(output).toContain("Did not pass checks");
     expect(output).toContain("Attempt count</dt><dd>3</dd>");
     expect(output).toContain("Content editing, regeneration and version comparisons are not available here.");
     expect(output).not.toContain("Recorded payload");
@@ -110,7 +110,7 @@ describe("AEO draft workspaces and existing Studio review", () => {
 
   it("does not query artifacts when no tenant exists", async () => {
     mocks.tenant.mockResolvedValue(null);
-    expect(await html(SchemaPage())).toContain("No tenant found");
+    expect(await html(SchemaPage())).toContain("No brand available");
     expect(mocks.artifacts).not.toHaveBeenCalled();
   });
 

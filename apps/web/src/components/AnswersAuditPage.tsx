@@ -12,7 +12,7 @@ export async function AnswersAuditPage({ module: moduleId, searchParams }: {
   const module = ANSWER_MODULES[moduleId];
   const drafts = Object.values(ANSWER_DRAFTS).filter(draft => draft.audits.some(audit => audit === moduleId));
   const tenant = await fetchPilotTenant(db);
-  if (!tenant) return <div><h1>No tenant found</h1><p className="finding-muted">The tenants table is empty - nothing to show yet.</p></div>;
+  if (!tenant) return <div><h1>No brand available</h1><p className="finding-muted">Your account has not been given access to a brand yet.</p></div>;
 
   return <div className="monitor-shape">
     <FindingsListPage

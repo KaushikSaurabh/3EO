@@ -69,10 +69,10 @@ describe("Backlinks workspace", () => {
   it("lists both pending-review artifacts and links to Studio's existing review and kind filter", async () => {
     const output = await html(await BacklinksPage());
     expect(mocks.artifacts).toHaveBeenCalledWith({}, "pilot-tenant", { kind: "backlink_list" }, 50, 0);
-    expect(output.match(/Pending review/g)).toHaveLength(2);
+    expect(output.match(/Ready for your review/g)).toHaveLength(2);
     expect(output).toContain(`href="/studio/${id}"`);
     expect(output).toContain('href="/studio?kind=backlink_list"');
-    expect(output).toContain("Read-only review.");
+    expect(output).toContain("Nothing is approved or published without you.");
   });
 
   it("reuses Studio's structured payload table for null-content backlink lists", async () => {
@@ -119,7 +119,7 @@ describe("Backlinks workspace", () => {
 
   it("does not query tenant data when no tenant exists", async () => {
     mocks.tenant.mockResolvedValue(null);
-    expect(await html(await BacklinksPage())).toContain("No tenant found");
+    expect(await html(await BacklinksPage())).toContain("No brand available");
     expect(mocks.dimensions).not.toHaveBeenCalled();
     expect(mocks.artifacts).not.toHaveBeenCalled();
   });

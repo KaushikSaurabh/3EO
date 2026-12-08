@@ -17,7 +17,7 @@ const METRICS: MetricDefinition[] = [
 
 export default async function CoreWebVitalsPage() {
   const tenant = await fetchPilotTenant(db);
-  if (!tenant) return <div><h1>No tenant found</h1><p className="finding-muted">The tenants table is empty - nothing to show yet.</p></div>;
+  if (!tenant) return <div><h1>No brand available</h1><p className="finding-muted">Your account has not been given access to a brand yet.</p></div>;
 
   const groups = await Promise.all(METRICS.map(async metric => {
     const dimensions = await fetchMetricDimensions(db, tenant.id, metric.key);

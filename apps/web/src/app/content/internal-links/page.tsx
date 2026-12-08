@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function InternalLinksPage({ searchParams }: { searchParams: Promise<FindingsSearchParams> }) {
   const tenant = await fetchPilotTenant(db);
-  if (!tenant) return <div><h1>No tenant found</h1><p className="finding-muted">The tenants table is empty - nothing to show yet.</p></div>;
+  if (!tenant) return <div><h1>No brand available</h1><p className="finding-muted">Your account has not been given access to a brand yet.</p></div>;
   return <div>
     <div className="monitor-shape">
       <FindingsListPage

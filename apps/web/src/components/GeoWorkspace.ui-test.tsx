@@ -149,7 +149,7 @@ describe("GEO visibility and derived competitor discovery", () => {
   it("renders the honest empty battlecards view and its filtered Studio destination", async () => {
     const output = await html(await BattlecardsPage());
     expect(output).toContain("No competitor battlecard observations recorded yet");
-    expect(output).toContain("0 artifacts");
+    expect(output).toContain("0 items");
     expect(output).toContain('href="/studio?kind=competitor_battlecard"');
     expect(mocks.artifacts).toHaveBeenCalledWith({}, "pilot-tenant", { kind: "competitor_battlecard" }, 50, 0);
   });
@@ -158,14 +158,14 @@ describe("GEO visibility and derived competitor discovery", () => {
     mocks.artifacts.mockResolvedValue({ items: [{ id: row(1).id, kind: "competitor_battlecard", status: "lint_failed",
       period_start: "2026-10-01", period_end: "2026-10-07", generated_at: new Date("2026-10-07T12:00:00Z"), approved_at: null }], total: 1 });
     const output = await html(await BattlecardsPage());
-    expect(output).toContain("Lint failed");
+    expect(output).toContain("Did not pass checks");
     expect(output).toContain(`href="/studio/${row(1).id}"`);
-    expect(output).toContain("Read-only review.");
+    expect(output).toContain("Nothing is approved or published without you.");
   });
 
   it("does not query either data source without a tenant", async () => {
     mocks.tenant.mockResolvedValue(null);
-    for (const page of [CitationPage(props()), BattlecardsPage()]) expect(await html(await page)).toContain("No tenant found");
+    for (const page of [CitationPage(props()), BattlecardsPage()]) expect(await html(await page)).toContain("No brand available");
     expect(mocks.findings).not.toHaveBeenCalled();
     expect(mocks.artifacts).not.toHaveBeenCalled();
   });

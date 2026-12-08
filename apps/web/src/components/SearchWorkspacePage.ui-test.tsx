@@ -141,7 +141,7 @@ describe("Search intelligence workspace", () => {
 
   it("does not query findings or metrics without a tenant", async () => {
     mocks.tenant.mockResolvedValue(null);
-    expect(await html(KeywordPage(props()))).toContain("No tenant found");
+    expect(await html(KeywordPage(props()))).toContain("No brand available");
     expect(mocks.dimensions).not.toHaveBeenCalled();
     expect(mocks.findings).not.toHaveBeenCalled();
   });

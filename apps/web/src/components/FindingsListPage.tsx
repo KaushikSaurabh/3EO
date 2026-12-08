@@ -25,7 +25,7 @@ export async function FindingsListPage({ searchParams, route, title, description
   const requestedType = Array.isArray(query.findingType) ? query.findingType[0] : query.findingType;
   const findingType = findingTypes?.find(type => type.value === requestedType)?.value;
   const tenant = suppliedTenant ?? await fetchPilotTenant(db);
-  if (!tenant) return <div><h1>No tenant found</h1><p style={{ color: "var(--muted)" }}>The tenants table is empty - nothing to show yet.</p></div>;
+  if (!tenant) return <div><h1>No brand available</h1><p className="finding-muted">Your account has not been given access to a brand yet.</p></div>;
 
   // finding_type is a real SQL predicate, so count and page both come from the DB.
   const filters = { status, severity, taskId, findingType, excludeTypes };

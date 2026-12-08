@@ -21,14 +21,14 @@ export async function ArtifactRail({ tenantId, kind, relatedLinks }: {
 
   return (
     <aside className="drafting-rail">
-      <span className="drafting-rail-eyebrow">{kind ? "Recorded drafts" : "All recorded artifacts"}</span>
+      <span className="drafting-rail-eyebrow">{kind ? "Prepared so far" : "Drafts and reports"}</span>
       <div className="drafting-rail-stat">{total}</div>
       <p className="drafting-rail-note">
-        {total === 0 ? `No ${kind ? "drafts" : "artifacts"} recorded ${kind ? "for this kind" : ""} yet.` : `Across ${breakdown.length} review ${breakdown.length === 1 ? "status" : "statuses"}${kind ? "" : ", every kind"}.`}
+        {total === 0 ? "Nothing has been prepared yet." : kind ? "Prepared for this brand so far." : "Everything prepared for this brand so far."}
       </p>
-      <h2>Review status</h2>
+      <h2>Where they stand</h2>
       {breakdown.length === 0 ? (
-        <p className="monitor-rail-empty">Nothing to break down yet.</p>
+        <p className="monitor-rail-empty">Nothing to count yet.</p>
       ) : (
         <ul className="monitor-severity-list">
           {breakdown.map((row) => (
@@ -42,7 +42,7 @@ export async function ArtifactRail({ tenantId, kind, relatedLinks }: {
           ))}
         </ul>
       )}
-      <p className="drafting-rail-note">Open an artifact to review and approve it. Nothing is published or approved automatically.</p>
+      <p className="drafting-rail-note">Open an item to read it and approve it. Nothing is approved or published without you.</p>
       {relatedLinks?.length ? (
         <nav className="monitor-rail-links" aria-label="Related destinations">
           <ul>

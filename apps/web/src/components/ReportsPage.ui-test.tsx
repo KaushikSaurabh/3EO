@@ -67,12 +67,12 @@ describe("Reports entry point and shared JSON review", () => {
     for (const kind of ["monthly_report", "audit_report"]) expect(mocks.list).toHaveBeenCalledWith({}, "pilot-tenant", { kind }, 50, 0);
     for (const kind of ["monthly_report", "audit_report"]) expect(mocks.statusBreakdown).toHaveBeenCalledWith({}, "pilot-tenant", { kind });
     // 4 from the two per-kind artifact tables' rows + 1 from the combined
-    // rail's own "Pending review" status label (round 015's drafting shape).
-    expect(output.match(/Pending review/g)).toHaveLength(5);
+    // rail's own "Ready for your review" status label (round 015's drafting shape).
+    expect(output.match(/Ready for your review/g)).toHaveLength(5);
     for (let index = 1; index <= 4; index++) expect(output).toContain(`href="/studio/${identifier(index)}"`);
     for (const date of ["2026-08-01", "2026-08-31", "2026-09-01", "2026-09-30"]) expect(output).toContain(`dateTime="${date}"`);
     expect(output).toContain('dateTime="2026-09-30T12:00:00.000Z"');
-    expect(output).toContain("No timestamp recorded");
+    expect(output).toContain("Not yet");
     expect(output).toContain('href="/studio?kind=monthly_report"');
     expect(output).toContain('href="/studio?kind=audit_report"');
     expect(output).toContain("Compiled deliverables");
@@ -89,7 +89,7 @@ describe("Reports entry point and shared JSON review", () => {
     expect(mocks.detail).toHaveBeenCalledWith({}, "pilot-tenant", identifier(1));
     expect(output).toContain("Older report format");
     expect(output).toContain("Test compiled report");
-    expect(output).toContain("Pending review");
+    expect(output).toContain("Ready for your review");
     expect(output).toContain("No approval timestamp recorded");
     expect(output).toContain("end-of-record &lt;script&gt;unsafe()&lt;/script&gt;");
     expect(output).not.toContain("Drafted content");
@@ -123,13 +123,13 @@ describe("Reports entry point and shared JSON review", () => {
     const output = await html(await ReportsPage());
     expect(output).toContain("No monthly reports recorded");
     expect(output).toContain("No audit reports recorded");
-    expect(output).not.toContain("Pending review");
+    expect(output).not.toContain("Ready for your review");
     expect(output).toContain("No reports recorded yet.");
   });
 
   it("does not query reports without a tenant", async () => {
     mocks.tenant.mockResolvedValue(null);
-    expect(await html(await ReportsPage())).toContain("No tenant found");
+    expect(await html(await ReportsPage())).toContain("No brand available");
     expect(mocks.list).not.toHaveBeenCalled();
   });
 

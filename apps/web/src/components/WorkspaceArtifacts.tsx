@@ -13,7 +13,7 @@ export async function WorkspaceArtifacts({ tenantId, kind, title, description, e
   return <section className="content-artifacts" aria-labelledby={headingId}>
     <h2 id={headingId}>{title}</h2>
     <p className="content-description">{description}</p>
-    <p className="findings-count">{total} {total === 1 ? "artifact" : "artifacts"} · most recently generated first{total > items.length ? ` · showing the latest ${items.length}` : ""}</p>
+    <p className="findings-count">{total} {total === 1 ? "item" : "items"} · newest first{total > items.length ? ` · showing the latest ${items.length}` : ""}</p>
     {items.length ? <ArtifactTable items={items} /> : <div className="content-empty">
       <h3>{emptyTitle}</h3><p>{emptyDescription}</p>
     </div>}

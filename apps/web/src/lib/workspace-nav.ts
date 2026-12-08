@@ -80,8 +80,8 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    id: "studio", label: "SEO · Content studio", href: "/studio",
-    destination: "Artifact review", prefixes: ["/studio"],
+    id: "studio", label: "Content studio", href: "/studio",
+    destination: "Drafts and reports to review", prefixes: ["/studio"],
   },
   {
     id: "reports", label: "Reports", href: "/reports",

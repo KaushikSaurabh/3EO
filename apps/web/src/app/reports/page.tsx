@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function ReportsPage() {
   const tenant = await fetchPilotTenant(db);
-  if (!tenant) return <div><h1>No tenant found</h1><p className="finding-muted">The tenants table is empty - nothing to show yet.</p></div>;
+  if (!tenant) return <div><h1>No brand available</h1><p className="finding-muted">Your account has not been given access to a brand yet.</p></div>;
 
   const [monthly, audit, monthlyStatus, auditStatus] = await Promise.all([
     WorkspaceArtifacts({
@@ -17,7 +17,7 @@ export default async function ReportsPage() {
       title: "Monthly reports",
       description: "Compiled summaries of recorded findings and metrics for each reporting period. Open a report in Content studio to inspect its stored content and review record.",
       emptyTitle: "No monthly reports recorded",
-      emptyDescription: "No monthly report artifact has been recorded for this brand.",
+      emptyDescription: "No monthly report has been prepared for this brand yet.",
     }),
     WorkspaceArtifacts({
       tenantId: tenant.id,
@@ -25,7 +25,7 @@ export default async function ReportsPage() {
       title: "Audit reports",
       description: "Compiled audit deliverables for each reporting period. Open a report in Content studio to inspect its structured fields and expand or collapse the recorded findings tables.",
       emptyTitle: "No audit reports recorded",
-      emptyDescription: "No audit report artifact has been recorded for this brand.",
+      emptyDescription: "No audit report has been prepared for this brand yet.",
     }),
     fetchArtifactsStatusBreakdown(db, tenant.id, { kind: "monthly_report" }),
     fetchArtifactsStatusBreakdown(db, tenant.id, { kind: "audit_report" }),

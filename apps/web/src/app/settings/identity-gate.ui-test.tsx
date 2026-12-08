@@ -53,7 +53,7 @@ describe("members and organization are for owners and admins only", () => {
 
   it("no accessible brand renders the empty state without querying", async () => {
     mocks.tenant.mockResolvedValue(null);
-    expect(renderToStaticMarkup(await PeoplePage())).toContain("No tenant found");
+    expect(renderToStaticMarkup(await PeoplePage())).toContain("No brand available");
     expect(mocks.view).not.toHaveBeenCalled();
   });
 });

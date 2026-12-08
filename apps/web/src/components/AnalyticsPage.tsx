@@ -88,7 +88,7 @@ export async function AnalyticsPage({ title, description, metrics, health = fals
 }) {
   const tenant = await fetchPilotTenant(db);
   if (!tenant) {
-    return <div><h1>No tenant found</h1><p className="analytics-note">The tenants table is empty - nothing to show yet.</p></div>;
+    return <div><h1>No brand available</h1><p className="analytics-note">Your account has not been given access to a brand yet.</p></div>;
   }
   const series = await fetchMetricSeriesMulti(db, tenant.id, metrics.map((metric) => metric.key), 90);
   const emptyHealth = health && metrics.every((metric) => series[metric.key].length === 0);

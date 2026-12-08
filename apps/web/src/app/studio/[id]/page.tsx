@@ -19,7 +19,7 @@ export default async function StudioArtifactPage({ params, searchParams }: { par
   // own keys only: "constructor" / "__proto__" are `in` every object and would render an empty alert
   const notice = typeof requested === "string" && Object.prototype.hasOwnProperty.call(APPROVAL_NOTICE, requested) ? APPROVAL_NOTICE[requested as ApprovalResult] : null;
   const tenant = await fetchPilotTenant(db);
-  if (!tenant) return <div><h1>No tenant found</h1><p className="finding-muted">The tenants table is empty - nothing to show yet.</p></div>;
+  if (!tenant) return <div><h1>No brand available</h1><p className="finding-muted">Your account has not been given access to a brand yet.</p></div>;
   const artifact = await fetchArtifactDetail(db, tenant.id, id);
   if (!artifact) notFound();
   const payload = artifactPayload(artifact);

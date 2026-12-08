@@ -10,7 +10,7 @@ export async function SearchWorkspacePage({ module: moduleId, searchParams }: {
   module: SearchModuleId; searchParams: Promise<FindingsSearchParams>;
 }) {
   const tenant = await fetchPilotTenant(db);
-  if (!tenant) return <div><h1>No tenant found</h1><p className="finding-muted">The tenants table is empty - nothing to show yet.</p></div>;
+  if (!tenant) return <div><h1>No brand available</h1><p className="finding-muted">Your account has not been given access to a brand yet.</p></div>;
   const module = SEARCH_MODULES[moduleId];
   const [findings, ...metrics] = await Promise.all([
     FindingsListPage({ tenant, searchParams, route: module.href, title: `SEO · ${module.label}`,

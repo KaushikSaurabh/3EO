@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function OrganizationSettingsPage() {
   const tenant = await fetchPilotTenant(db);
-  if (!tenant) return <div><h1>No tenant found</h1><p className="finding-muted">The tenants table is empty - nothing to show yet.</p></div>;
+  if (!tenant) return <div><h1>No brand available</h1><p className="finding-muted">Your account has not been given access to a brand yet.</p></div>;
   if (!canManageOrganization(tenant.role)) return <div className="findings-page content-workspace">
     <header className="findings-heading"><div className="finding-tenant">{tenant.name}</div><h1>Organization</h1></header>
     <section className="findings-empty"><h2>Only owners and admins can see this</h2><p>Your role in this organization does not include viewing its settings.</p></section>

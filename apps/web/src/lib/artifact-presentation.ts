@@ -2,13 +2,13 @@ import type { ArtifactDetail, ArtifactListFilters } from "./artifacts-data";
 
 // Shared with the finding's same-run artifact summaries.
 export const ARTIFACT_STATUS = {
-  pending_review: { label: "Pending review", color: "var(--orange)" },
-  lint_failed: { label: "Lint failed", color: "var(--red)" },
+  pending_review: { label: "Ready for your review", color: "var(--orange)" },
+  lint_failed: { label: "Did not pass checks", color: "var(--red)" },
   approved: { label: "Approved", color: "var(--green)" },
 };
 
 // Lists are read-only; approval happens on an artifact's own page (see artifact-approval.ts).
-export const STUDIO_REVIEW_NOTICE = "Read-only review. Open an artifact to approve it. Content editing, regeneration and version comparisons are not available here.";
+export const STUDIO_REVIEW_NOTICE = "Open an item to read it and approve it. Nothing is approved or published without you.";
 export const STUDIO_DETAIL_NOTICE = "Content editing, regeneration and version comparisons are not available here.";
 
 type ArtifactPayload =

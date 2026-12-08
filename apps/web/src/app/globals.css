@@ -135,7 +135,7 @@ h3 { font: 650 15px/1.4 inherit; margin: 0; }
 .finding-row-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .finding-entity-link { display: inline-block; min-width: 180px; max-width: 340px; overflow-wrap: anywhere; }
 .finding-date { min-width: 150px; font-size: 12px; color: var(--muted); }
-.finding-severity { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; text-transform: capitalize; white-space: nowrap; }
+.finding-severity { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; white-space: nowrap; }
 .finding-severity-dot { display: inline-block; width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; }
 .finding-muted { color: var(--muted); }
 .findings-empty { border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); padding: 48px 32px; text-align: center; }

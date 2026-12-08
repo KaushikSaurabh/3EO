@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function ArticlesPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   const tenant = await fetchPilotTenant(db);
-  if (!tenant) return <div><h1>No tenant found</h1><p className="finding-muted">The tenants table is empty - nothing to show yet.</p></div>;
+  if (!tenant) return <div><h1>No brand available</h1><p className="finding-muted">Your account has not been given access to a brand yet.</p></div>;
 
   const code = (await searchParams)?.notice;
   const notice = isArticleNoticeCode(code) ? ARTICLE_NOTICE[code] : null;

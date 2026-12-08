@@ -43,13 +43,13 @@ describe("Studio list page", () => {
     await html(await StudioPage(props()));
     expect(mocks.statusBreakdown).toHaveBeenCalledWith({}, "pilot-tenant", {});
     const output = await html(await StudioPage(props()));
-    expect(output).toContain("All recorded artifacts");
+    expect(output).toContain("Drafts and reports");
   });
 
   it("scopes the rail to the selected kind, matching the list's own filter", async () => {
     const output = await html(await StudioPage(props({ kind: "blog_post_draft" })));
     expect(mocks.statusBreakdown).toHaveBeenCalledWith({}, "pilot-tenant", { kind: "blog_post_draft" });
-    expect(output).toContain("Recorded drafts");
+    expect(output).toContain("Prepared so far");
   });
 
   it("shows the real status breakdown with recorded counts, not a fabricated figure", async () => {
@@ -57,8 +57,8 @@ describe("Studio list page", () => {
     const output = await html(await StudioPage(props()));
     expect(output).toContain('class="drafting-rail-stat">10<');
     const rail = output.match(/<aside class="drafting-rail">([\s\S]*?)<\/aside>/)?.[1];
-    expect(rail).toContain("Pending review");
-    expect(rail).toContain("Lint failed");
+    expect(rail).toContain("Ready for your review");
+    expect(rail).toContain("Did not pass checks");
     // "Approved" legitimately still appears elsewhere (the status filter
     // dropdown always offers all three options) - absent from the rail's
     // own breakdown specifically is the real claim worth checking.
@@ -72,12 +72,12 @@ describe("Studio list page", () => {
     }], total: 1 });
     const output = await html(await StudioPage(props()));
     expect(output).toContain(`href="/studio/${id}"`);
-    expect(output).toContain("1 artifact");
+    expect(output).toContain("1 item");
   });
 
   it("does not query without a tenant", async () => {
     mocks.tenant.mockResolvedValue(null);
-    expect(await html(await StudioPage(props()))).toContain("No tenant found");
+    expect(await html(await StudioPage(props()))).toContain("No brand available");
     expect(mocks.list).not.toHaveBeenCalled();
     expect(mocks.statusBreakdown).not.toHaveBeenCalled();
   });

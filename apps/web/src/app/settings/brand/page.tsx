@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export default async function BrandSettingsPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   const tenant = await fetchPilotTenant(db);
-  if (!tenant) return <div><h1>No tenant found</h1><p className="finding-muted">The tenants table is empty - nothing to show yet.</p></div>;
+  if (!tenant) return <div><h1>No brand available</h1><p className="finding-muted">Your account has not been given access to a brand yet.</p></div>;
   const brand = await fetchBrandSettings(db, tenant.id);
   if (!brand) return <div><h1>Brand not found</h1><p className="finding-muted">This brand no longer exists.</p></div>;
 

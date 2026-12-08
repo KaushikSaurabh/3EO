@@ -91,8 +91,9 @@ describe("review aids on a written draft", () => {
 });
 
 describe("unknown artifact status", () => {
-  it("renders the raw status instead of crashing the page", async () => {
+  it("a status the page does not know reads as in progress instead of crashing, and its stored name stays hidden", async () => {
     const html = await render("owner", { status: "archived" });
-    expect(html).toContain("archived");
+    expect(html).toContain("In progress");
+    expect(html).not.toContain("archived");
   });
 });
