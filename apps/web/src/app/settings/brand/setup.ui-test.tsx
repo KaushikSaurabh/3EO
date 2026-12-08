@@ -2,12 +2,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import BrandSettingsPage from "./page";
 
-const mocks = vi.hoisted(() => ({ tenant: vi.fn(), settings: vi.fn(), saved: vi.fn(), suggestion: vi.fn() }));
+const mocks = vi.hoisted(() => ({ tenant: vi.fn(), settings: vi.fn(), saved: vi.fn(), suggestion: vi.fn(), sources: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/tenant-data", () => ({ fetchPilotTenant: mocks.tenant }));
 vi.mock("@/lib/brand-settings-data", () => ({ fetchBrandSettings: mocks.settings }));
 vi.mock("@/lib/brand-setup", async (original) => ({ ...(await original<object>()), fetchSavedSetup: mocks.saved, fetchSuggestion: mocks.suggestion }));
-vi.mock("./actions", () => ({ saveBrandSetupAction: vi.fn() }));
+vi.mock("@/lib/source-suggestions", async (original) => ({ ...(await original<object>()), fetchSourceSuggestions: mocks.sources }));
+vi.mock("./actions", () => ({ saveBrandSetupAction: vi.fn(), decideSourceAction: vi.fn() }));
 
 const settings = {
   name: "Brand", organizationName: "Org", reportingTimezone: "UTC", locationCode: 2356, languageCode: "en", tierCEnabled: false,
@@ -20,6 +21,7 @@ const render = async (role: string, query: Record<string, string> = {}) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.sources.mockResolvedValue([]);
   mocks.settings.mockResolvedValue(settings);
   mocks.saved.mockResolvedValue({ brandNames: [], competitors: [], prompts: [], platforms: [] });
   mocks.suggestion.mockResolvedValue({ aliases: ["EduNews"], competitors: [{ name: "EdSurge", domains: ["edsurge.com"] }], prompts: ["how do I choose a university abroad?"] });
@@ -93,5 +95,30 @@ describe("paid research budget line", () => {
     expect(html).toContain("Paid tasks do not start when this is off or the allowance is used up");
     expect(html).toContain("Spent this month $3.40. No budget is set for writing.");
     expect(html).not.toContain("not yet enforced");
+  });
+});
+
+describe("suggested source sites", () => {
+  it("shows the app's proposals with yes and no to an owner, and nothing to an editor", async () => {
+    mocks.settings.mockResolvedValue(settings);
+    mocks.saved.mockResolvedValue({ brandNames: [], competitors: [], prompts: [], platforms: [], trustedSources: [] });
+    mocks.suggestion.mockResolvedValue(null);
+    mocks.sources.mockResolvedValue([{ domain: "nta.ac.in", official: true }, { domain: "bigblog.com", official: false }]);
+    const owner = await render("owner");
+    expect(owner).toContain("Suggested source sites");
+    expect(owner).toContain("nta.ac.in");
+    expect(owner).toContain("Looks like a government, regulator or university site");
+    expect(owner).toContain("Not an official-looking domain: check it before saying yes");
+    expect(owner).toContain("Use it");
+    expect(owner).toContain("Not this one");
+    const editor = await render("editor");
+    expect(editor).not.toContain("Suggested source sites");
+  });
+  it("shows the outcome of a decision from the URL code only, and ignores an unknown code", async () => {
+    mocks.settings.mockResolvedValue(settings);
+    mocks.saved.mockResolvedValue({ brandNames: [], competitors: [], prompts: [], platforms: [], trustedSources: [] });
+    mocks.suggestion.mockResolvedValue(null);
+    expect(await render("owner", { sources: "yes" })).toContain("The article writer can now take facts from this site.");
+    expect(await render("owner", { sources: "constructor" })).not.toContain("Suggested source sites");
   });
 });

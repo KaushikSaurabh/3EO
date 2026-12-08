@@ -5,6 +5,8 @@ import { timestamp } from "@/lib/finding-presentation";
 import { canManageOrganization } from "@/lib/auth-data";
 import { SETUP_ERROR, buildSetupDraft, fetchSavedSetup, fetchSuggestion, isSetupErrorCode, type SetupErrorCode } from "@/lib/brand-setup";
 import { BrandSetupForm } from "@/components/BrandSetupForm";
+import { SourceSuggestions } from "@/components/SourceSuggestions";
+import { SOURCE_NOTICE, fetchSourceSuggestions, isDecisionResult } from "@/lib/source-suggestions";
 
 export const dynamic = "force-dynamic";
 
@@ -16,12 +18,14 @@ export default async function BrandSettingsPage({ searchParams }: { searchParams
 
   // Owners and admins can review and save the setup; everyone else sees the read-only view.
   const draft = canManageOrganization(tenant.role) ? buildSetupDraft(await fetchSavedSetup(db, tenant.id), await fetchSuggestion(db, tenant.id)) : null;
+  const sourceSuggestions = canManageOrganization(tenant.role) ? await fetchSourceSuggestions(db, tenant.id) : [];
   const query = (await searchParams) ?? {};
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const outcome = one(query.setup) === "saved" ? { ok: true, text: "Setup saved. Tasks that were waiting on these settings can run at their next scheduled tick." }
     : one(query.setup) === "forbidden" ? { ok: false, text: "Your role cannot change the brand setup." }
     : one(query.setup) === "invalid" ? { ok: false, text: isSetupErrorCode(one(query.code)) ? SETUP_ERROR[one(query.code) as SetupErrorCode] : "That setup is not valid." }
     : null;
+  const sourceOutcome = isDecisionResult(one(query.sources)) ? SOURCE_NOTICE[one(query.sources) as keyof typeof SOURCE_NOTICE] : null;
 
   // A task cannot start while a setting it requires (non-optional) is missing.
   const config = brand.config;
@@ -87,6 +91,10 @@ export default async function BrandSettingsPage({ searchParams }: { searchParams
             </table>
           </div>
         </section>
+        {sourceSuggestions.length > 0 || sourceOutcome ? <section className="finding-section">
+          <h2>Suggested source sites</h2>
+          <SourceSuggestions suggestions={sourceSuggestions} outcome={sourceOutcome} />
+        </section> : null}
         {draft ? <section className="finding-section">
           <h2>Review suggested setup</h2>
           <BrandSetupForm draft={draft} outcome={outcome} />

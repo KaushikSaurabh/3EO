@@ -1,17 +1,16 @@
 import type { StepContext, TaskModule } from "../types.js";
-import { formatList } from "@3eo/db/src/property-lists.js";
+import { parseList } from "@3eo/db/src/property-lists.js";
 import { getWebsiteExcerpt, isOfficialDomain, normalizeDomainList, probeDomain } from "@3eo/integrations";
 
-// Learns, per brand, which sites the article writer may take facts from, so nobody has to type them in. The model
-// only PROPOSES (it can name a domain that does not exist); code verifies each one answers with a real page, and
-// adopts by itself only government / regulator / university style domains. Anything else is recorded as a suggestion
-// for a person. A list a person already saved is never touched.
+// Learns, per brand, which sites the article writer could take facts from, so nobody has to research them. The model
+// only PROPOSES (it can name a domain that does not exist); code verifies each one answers with a real page. NOTHING is
+// adopted here: the proposals are stored as a finding and a person says yes or no on the Brand page (a domain only
+// looks official; a person confirms it is the right source). A saved list, and domains a person rejected, are respected.
 
 export interface TrustedSourceDiscoveryInput { runId: string; baseUrl: string; brandName?: string; keywords: string[] }
 
 const TASK_ID = "trusted-source-discovery";
 const FINDING = "trusted_source_suggestion";
-const MAX_ADOPTED = 5;
 
 export const trustedSourceDiscoveryTask: TaskModule = {
   taskId: TASK_ID,
@@ -23,7 +22,7 @@ export const trustedSourceDiscoveryTask: TaskModule = {
           .where("tenant_id", "=", ctx.tenantId).where("provider", "=", "content").where("property_type", "=", "trusted_sources").executeTakeFirst();
         if (saved?.property_id.trim()) {
           ctx.logger.info(`${TASK_ID}: a list is already saved, leaving it alone`);
-          return { adopted: 0, suggested: 0, skipped: "already_set" };
+          return { suggested: 0, skipped: "already_set" };
         }
         if (!ctx.clients.llm) throw new Error(`${TASK_ID}: llm client is not configured on ctx.clients.llm`);
 
@@ -43,28 +42,28 @@ export const trustedSourceDiscoveryTask: TaskModule = {
         try { raw = JSON.parse(draft.content.trim().replace(/^```(?:json)?\s*/, "").replace(/\s*```$/, "")); }
         catch { throw new Error(`${TASK_ID}: the model did not return JSON`); }
 
-        const proposed = normalizeDomainList((raw.sources ?? []).map((s) => (typeof s?.domain === "string" ? s.domain : "")));
+        const rejectedRow = await ctx.db.selectFrom("tenant_properties").select("property_id")
+          .where("tenant_id", "=", ctx.tenantId).where("provider", "=", "content").where("property_type", "=", "rejected_sources").executeTakeFirst();
+        const rejected = new Set(parseList(rejectedRow?.property_id ?? ""));
+        const proposed = normalizeDomainList((raw.sources ?? []).map((s) => (typeof s?.domain === "string" ? s.domain : ""))).filter((d) => !rejected.has(d));
         const verified: Array<{ domain: string; official: boolean }> = [];
         for (const domain of proposed.slice(0, 8)) {
           if (await probeDomain(domain).catch(() => false)) verified.push({ domain, official: isOfficialDomain(domain) });
-        }
-        const adopt = verified.filter((v) => v.official).slice(0, MAX_ADOPTED).map((v) => v.domain);
-        if (adopt.length) {
-          await ctx.db.insertInto("tenant_properties")
-            .values({ tenant_id: ctx.tenantId, provider: "content", property_type: "trusted_sources", property_id: formatList(adopt), verified_at: new Date() }).execute();
         }
 
         const now = new Date();
         await ctx.db.updateTable("findings").set({ resolved_at: now })
           .where("tenant_id", "=", ctx.tenantId).where("task_id", "=", TASK_ID).where("finding_type", "=", FINDING).where("resolved_at", "is", null).execute();
-        await ctx.db.insertInto("findings").values({
-          tenant_id: ctx.tenantId, task_id: TASK_ID, run_id: input.runId, finding_type: FINDING, severity: "info", entity_url: null,
-          detail: JSON.stringify({ adopted: adopt, suggested: verified.filter((v) => !adopt.includes(v.domain)).map((v) => v.domain), unverified: proposed.length - verified.length }),
-          first_seen_at: now, last_seen_at: now,
-        }).execute();
+        if (verified.length) {
+          await ctx.db.insertInto("findings").values({
+            tenant_id: ctx.tenantId, task_id: TASK_ID, run_id: input.runId, finding_type: FINDING, severity: "info", entity_url: null,
+            detail: JSON.stringify({ suggested: verified, unverified: proposed.length - verified.length }),
+            first_seen_at: now, last_seen_at: now,
+          }).execute();
+        }
 
-        ctx.logger.info(`${TASK_ID}: done`, { adopted: adopt.length, verified: verified.length, proposed: proposed.length });
-        return { adopted: adopt.length, suggested: verified.length - adopt.length };
+        ctx.logger.info(`${TASK_ID}: done`, { verified: verified.length, proposed: proposed.length });
+        return { suggested: verified.length };
       },
     },
   ],

@@ -33,7 +33,7 @@ pull those sections in. This file is the whole reference; don't vendor RightWrit
    published article lists the pages it used under "Sources". With no trusted sites, or no matching
    page, the article simply contains no specific facts. Known ceilings: a named claim with no number
    is not checked; PDF-only notices are not read; a page can be out of date, so the reader sees the
-   "read on" date. The trusted sites are learned, not typed: `trusted-source-discovery` (monthly, once per brand) has the model propose official domains, verifies each answers with a real page, and adopts by itself only government/regulator/university domains (never overwriting a saved list); anything else is only suggested. Battlecards use the same machinery, reading each competitor's own site and the brand's.
+   "read on" date. The trusted sites are researched by the app but confirmed by a person: `trusted-source-discovery` (monthly) has the model propose official domains and verifies each answers with a real page; nothing is used until an owner or admin says yes on the Brand page ("Suggested source sites"); a no is remembered and never proposed again. Battlecards use the same machinery, reading each competitor's own site and the brand's.
 4. **Never reveal production methods/tools in client-facing output** (audit-report,
    monthly-report content) - describe findings and recommendations, not how the pipeline
    generated them.
