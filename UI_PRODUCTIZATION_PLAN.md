@@ -23,6 +23,41 @@ must be visible there too.
 
 ## Current status (read this first when resuming)
 
+### UI pass, as of 2026-12-08 (newer than everything below)
+
+Governing brief: `FABLE_UI_PASS_BRIEF.md` (repo root). Semrush comparison and sources:
+`research/semrush-2026-12-08/sources.md`.
+
+Done and pushed to both remotes (latest `80fe434`):
+- **Activity** (`/activity`): tiles, daily chart, needs-you, process steps, 7-day schedule.
+- **Overview** (`/`): score ring with the 50/30/20 breakdown per area, four clickable headline
+  figures, impressions chart, six trend charts that each open their section, what to fix first
+  with why and how, needs-you, articles allowance, phone speed, coverage by area. Average
+  position is now weighted by impressions and ignores no-impression days.
+- **Work queue** (`/opportunities`): tiles, issues grouped by kind with why/fix/affected pages,
+  ideas apart from issues, full list folded behind one line.
+- **Issue page** (`/findings/[id]`): one page; the four stage tabs were removed.
+- **Studio list** and every shared findings/drafts table: client wording, no internal task or
+  type names, no IDs, sample-data labels, "No brand available" state on every page.
+- Health score works on a rolling 28 days (code deployed).
+
+Open, in order:
+1. **Production write, approved by Johnny but blocked by the permission system:** set the
+   health-score schedule to daily (`update tenant_task_schedules set cadence='daily',
+   next_run_at=now() where task_id='health-score' and tenant_id='9466ec1b-...'`). Until then the
+   score is monthly and the Overview's health trend card stays empty.
+2. Studio: decide whether backlink lists count as "ready for your review" (Overview excludes
+   them: 14 to review; Studio counts them: 25). Then the Studio detail page and the article flow.
+3. Remaining pages: Reports, the workspace pages (their findings tables are already cleaned),
+   Brand settings, People, Organization.
+4. Phone navigation (the sidebar has no phone layout). Johnny: "later".
+5. Write flows (invitations, role changes, brand creation), then Railway hosting last.
+6. Housekeeping: declare `@3eo/tasks` in `apps/web/package.json`; 3 old type errors in
+   `brand-setup.test.ts`; stale `.next` types mention the removed stage route until the next build.
+
+Not verified: none of these pages has been opened through the real signed-in app. All checks
+were static renders of the real pages on production data with sign-in stubbed.
+
 **As of 2026-09-27.**
 
 1. **AI-citation data source: LOCKED.** DataForSEO `llm_responses` (`model_name: gpt-5-mini`,
