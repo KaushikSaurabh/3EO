@@ -59,7 +59,7 @@ export async function runSeed(
           // Paid (Tier C) tasks are gated on these (apps/runner/src/spend-gate.ts); a new demo brand
           // starts with a small budget so its weekly paid tasks run. Existing tenants are never changed.
           tier_c_enabled: true,
-          tier_c_monthly_budget_usd: "10.00",
+          tier_c_monthly_task_runs: 20,
         })
         .returning("id")
         .executeTakeFirstOrThrow();

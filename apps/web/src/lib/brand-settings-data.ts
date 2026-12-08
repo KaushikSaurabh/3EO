@@ -1,4 +1,4 @@
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 import type { Database } from "@3eo/db/src/types.js";
 import { withTenant } from "@3eo/db/src/client.js";
 
@@ -48,7 +48,8 @@ export interface BrandSettings {
   locationCode: number;
   languageCode: string;
   tierCEnabled: boolean;
-  tierCMonthlyBudgetUsd: string;
+  tierCMonthlyTaskRuns: number;
+  tierCRunsThisMonth: number;
   config: ConfigRow[];
   scheduledTasks: Array<{ task_id: string; cadence: string; next_run_at: Date | null; last_run_at: Date | null }>;
   spendThisMonth: Array<{ source: string; usd: string }>;
@@ -59,7 +60,7 @@ export interface BrandSettings {
 export async function fetchBrandSettings(db: Kysely<Database>, tenantId: string): Promise<BrandSettings | null> {
   const tenant = await db
     .selectFrom("tenants")
-    .select(["name", "organization_id", "reporting_timezone", "default_location_code", "default_language_code", "tier_c_enabled", "tier_c_monthly_budget_usd"])
+    .select(["name", "organization_id", "reporting_timezone", "default_location_code", "default_language_code", "tier_c_enabled", "tier_c_monthly_task_runs"])
     .where("id", "=", tenantId)
     .executeTakeFirst();
   if (!tenant) return null;
@@ -92,6 +93,15 @@ export async function fetchBrandSettings(db: Kysely<Database>, tenantId: string)
       .groupBy("source")
       .execute();
 
+    const paidRuns = await trx
+      .selectFrom("job_run_steps")
+      .innerJoin("tasks", "tasks.task_id", "job_run_steps.task_id")
+      .select(sql<string>`count(distinct job_run_steps.run_id)`.as("n"))
+      .where("job_run_steps.tenant_id", "=", tenantId)
+      .where("tasks.tier", "=", "C")
+      .where("job_run_steps.created_at", ">=", monthStart)
+      .executeTakeFirstOrThrow();
+
     return {
       name: tenant.name,
       organizationName: org?.name ?? null,
@@ -99,7 +109,8 @@ export async function fetchBrandSettings(db: Kysely<Database>, tenantId: string)
       locationCode: tenant.default_location_code,
       languageCode: tenant.default_language_code,
       tierCEnabled: tenant.tier_c_enabled,
-      tierCMonthlyBudgetUsd: tenant.tier_c_monthly_budget_usd,
+      tierCMonthlyTaskRuns: tenant.tier_c_monthly_task_runs,
+      tierCRunsThisMonth: Number(paidRuns.n),
       config,
       scheduledTasks: scheduledTasks as BrandSettings["scheduledTasks"],
       spendThisMonth: spend.map((row) => ({ source: row.source, usd: String(row.usd ?? "0") })),

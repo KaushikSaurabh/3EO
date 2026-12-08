@@ -11,7 +11,7 @@ vi.mock("./actions", () => ({ saveBrandSetupAction: vi.fn() }));
 
 const settings = {
   name: "Brand", organizationName: "Org", reportingTimezone: "UTC", locationCode: 2356, languageCode: "en", tierCEnabled: false,
-  tierCMonthlyBudgetUsd: "0", config: [], scheduledTasks: [], spendThisMonth: [],
+  tierCMonthlyTaskRuns: 0, tierCRunsThisMonth: 0, config: [], scheduledTasks: [], spendThisMonth: [],
 };
 const render = async (role: string, query: Record<string, string> = {}) => {
   mocks.tenant.mockResolvedValue({ id: "t1", name: "Brand", role });
@@ -83,14 +83,14 @@ describe("brand setup review form", () => {
 });
 
 describe("paid research budget line", () => {
-  it("states that the budget is enforced, counts only paid research, and shows AI writing spend separately", async () => {
+  it("states the paid-run allowance and what is used, and shows AI writing spend separately", async () => {
     mocks.settings.mockResolvedValue({
-      ...settings, tierCEnabled: true, tierCMonthlyBudgetUsd: "10",
+      ...settings, tierCEnabled: true, tierCMonthlyTaskRuns: 20, tierCRunsThisMonth: 3,
       spendThisMonth: [{ source: "dataforseo", usd: "1.25" }, { source: "elmo", usd: "0.50" }, { source: "llm", usd: "3.40" }],
     });
     const html = await render("owner");
-    expect(html).toContain("Monthly budget $10.00, spent this month $1.75.");
-    expect(html).toContain("Paid tasks do not start when this is off or the budget is used up");
+    expect(html).toContain("3 of 20 paid task runs used this month.");
+    expect(html).toContain("Paid tasks do not start when this is off or the allowance is used up");
     expect(html).toContain("Spent this month $3.40. No budget is set for writing.");
     expect(html).not.toContain("not yet enforced");
   });

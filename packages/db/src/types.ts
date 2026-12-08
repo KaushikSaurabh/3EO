@@ -16,7 +16,9 @@ export interface Database {
     organization_id: string | null;
     reporting_timezone: Generated<string>;
     tier_c_enabled: Generated<boolean>;
-    tier_c_monthly_budget_usd: Generated<string>; // NUMERIC comes back as string
+    tier_c_monthly_budget_usd: Generated<string>; // DEPRECATED (0028): no longer read; the cap is tier_c_monthly_task_runs
+    // migrations/0028: paid (Tier C) task runs allowed per calendar month (UTC).
+    tier_c_monthly_task_runs: Generated<number>;
     // migrations/0025: how many articles this brand may request per calendar month (UTC).
     monthly_article_cap: Generated<number>;
     // migrations/0026: offboarding. NULL = active; once this moment passes, scheduled tasks stop (data is kept).
