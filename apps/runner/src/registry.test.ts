@@ -33,7 +33,7 @@ describe("createDefaultRegistry", () => {
     return { selectFrom } as unknown as Kysely<Database>;
   };
 
-  it("registers all 30 tasks", () => {
+  it("registers all 31 tasks", () => {
     const keys = Object.keys(registry);
     expect(keys).toEqual([
       "health-score",
@@ -58,6 +58,7 @@ describe("createDefaultRegistry", () => {
       "direct-answer-optimization",
       "schema-generation",
       "rank-tracking",
+      "trusted-source-discovery",
       "ai-citation-setup-suggestion",
       "ai-citation-tracking",
       "competitor-serp-benchmark",

@@ -231,6 +231,8 @@ export async function runSeed(
         { task_id: "article-writer", tracker_id: "TSK-039", tier: "B" as const, pillar: "SEO" as const, cadence: "hourly" as const },
         // Which searches already show the site but sit off the first page: feeds Studio's article suggestions.
         { task_id: "gsc-query-opportunities", tracker_id: "TSK-040", tier: "A" as const, pillar: "SEO" as const, cadence: "weekly" as const },
+        // Learns which official sites the article writer may use as sources; once per brand, never overwrites a saved list.
+        { task_id: "trusted-source-discovery", tracker_id: "TSK-041", tier: "B" as const, pillar: "SEO" as const, cadence: "monthly" as const },
       ];
 
       // blog-post-draft (DEL-001) is Tier B: it spends real Claude API

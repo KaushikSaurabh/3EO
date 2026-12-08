@@ -4,6 +4,7 @@ import type { TaskModule } from "@3eo/tasks";
 import {
   gscHealthTask,
   gscQueryOpportunitiesTask,
+  trustedSourceDiscoveryTask,
   gscTechnicalHealthTask,
   aiCrawlerAuditTask,
   ga4AnalysisTask,
@@ -496,6 +497,15 @@ export function createDefaultRegistry(): TaskRegistry {
         // requires, just narrowed to its hostname.
         const siteDomain = new URL(baseUrl).hostname;
         return { keywords, locationCode, languageCode, siteDomain, runId };
+      },
+    },
+    "trusted-source-discovery": {
+      module: trustedSourceDiscoveryTask,
+      prepareInput: async (trx, tenantId, runId) => {
+        const baseUrl = await requireBaseUrl(trx, tenantId, "trusted-source-discovery");
+        const brand = await getProperty(trx, tenantId, "brand", "name");
+        const kw = await getProperty(trx, tenantId, "seo", "target_keywords");
+        return { runId, baseUrl, brandName: brand ? parseList(brand.property_id)[0] : undefined, keywords: kw ? parseList(kw.property_id) : [] };
       },
     },
     "ai-citation-setup-suggestion": {

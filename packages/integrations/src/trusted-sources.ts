@@ -159,3 +159,17 @@ export async function findTrustedSources(opts: FindSourcesOptions): Promise<{ pa
 }
 
 function safeHost(url: string): string { try { return new URL(url).hostname.toLowerCase(); } catch { return ""; } }
+
+/**
+ * "Official" = government, regulator, public university or intergovernmental. These are the only domains the app adopts
+ * as trusted sources by itself; anything else is only ever suggested to a person.
+ * ponytail: matched by name pattern. A country this misses is simply treated as "other" (safe), add its suffix here.
+ */
+const OFFICIAL = /(?:^|\.)(?:gov|mil|edu|int|ac|nic)(?:\.[a-z]{2})?$|(?:^|\.)(?:gov|edu|ac|nic)\.[a-z]{2}$|\.gouv\.[a-z]{2}$|\.gob\.[a-z]{2}$/;
+export const isOfficialDomain = (domain: string): boolean => OFFICIAL.test(domain.toLowerCase());
+
+/** True when the domain answers with an HTML page over a public address (a made-up domain does not). */
+export async function probeDomain(domain: string, fetchFn: typeof fetch = fetch, dns?: (host: string) => Promise<string[]>): Promise<boolean> {
+  const got = await safeGet(`https://${domain}/`, [domain], fetchFn, dns);
+  return !!got && (got.res.headers.get("content-type") ?? "").includes("html");
+}

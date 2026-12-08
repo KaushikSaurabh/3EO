@@ -79,3 +79,17 @@ describe("findTrustedSources fragments", () => {
     expect(r.pages.map((p) => p.url)).toEqual(["https://official.example/ugcnet/fee"]);
   });
 });
+
+import { isOfficialDomain, probeDomain } from "./trusted-sources.js";
+describe("official domains and probing", () => {
+  it("recognises government, regulator and university domains only", () => {
+    for (const d of ["nta.ac.in", "ugcnet.nta.ac.in", "ugc.gov.in", "nic.in", "mit.edu", "ox.ac.uk", "who.int", "service.gov.uk", "education.gouv.fr", "x.edu.au"]) expect(isOfficialDomain(d), d).toBe(true);
+    for (const d of ["bigblog.com", "edunews.today", "gov.example.com", "ac.fake.com"]) expect(isOfficialDomain(d), d).toBe(false);
+  });
+  it("probes: a real HTML page passes, a missing or private one does not", async () => {
+    const ok = site({ "official.example/": { type: "text/html", body: "<p>hi</p>" } });
+    expect(await probeDomain("official.example", ok, PUBLIC)).toBe(true);
+    expect(await probeDomain("official.example", site({}), PUBLIC)).toBe(false);
+    expect(await probeDomain("official.example", ok, async () => ["10.0.0.1"])).toBe(false);
+  });
+});
