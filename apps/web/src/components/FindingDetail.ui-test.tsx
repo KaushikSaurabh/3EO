@@ -49,7 +49,7 @@ describe("Issue page", () => {
     expect(page).toContain("Where The whole site");
     expect(text(render({ sample: true, detail: { issue: "canonical_mismatch", cpc: 2 } }))).toContain("Sample data");
     expect(text(render({ detail: { issue: "canonical_mismatch", cpc: 2 } }))).toContain("Google chose a different main address than the page declares Cost per click in ads 2");
-    expect(page).toContain("Nothing further was recorded.");
+    expect(page).toContain("Nothing further to show.");
     expect(page).not.toContain("How to fix it");
   });
 });

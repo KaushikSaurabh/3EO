@@ -18,21 +18,21 @@ export default async function BacklinksPage() {
     tenantId: tenant.id,
     kind: "backlink_list",
     title: "Backlink lists",
-    description: "Open a recorded list in Content studio to inspect its target, fetch time and backlink rows, including source and destination URLs, anchor text, follow status and recorded risk fields. Review status does not establish that a backlink was changed.",
-    emptyTitle: "No backlink lists recorded",
-    emptyDescription: "No backlink list artifact has been recorded for this brand.",
+    description: "Open a list to see every link: where it comes from, where it points, its anchor text and whether it passes authority.",
+    emptyTitle: "No backlink lists yet",
+    emptyDescription: "No backlink list has been prepared for this brand yet.",
   });
 
   return <div className="analytics-page backlinks-page">
     <header className="analytics-heading">
       <div className="analytics-tenant">{tenant.name}</div>
       <h1>SEO · Backlinks</h1>
-      <p>Inspect recorded backlink audit summaries and open the full backlink lists for review.</p>
+      <p>How many sites link to this one, and the full lists of those links.</p>
     </header>
-    <p className="analytics-note">Rank and spam score are the values recorded with each summary. Rank is not a keyword position, and this page does not infer a rating or risk threshold from either score.</p>
+    <p className="analytics-note">Rank and spam score come with each summary. Rank here is a link-strength score, not a position in search results.</p>
     <SearchMetricSeries
       tenantId={tenant.id}
-      metric={{ key: "backlinks_summary", label: "Total backlinks", description: "Recorded total backlink count, with rank/referring domains/spam score as supporting fields.", format: "number", color: "var(--seo)" }}
+      metric={{ key: "backlinks_summary", label: "Total backlinks", description: "Total backlinks, with rank, referring domains and spam score alongside.", format: "number", color: "var(--seo)" }}
     />
     {artifacts}
   </div>;

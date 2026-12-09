@@ -10,9 +10,9 @@ export const dynamic = "force-dynamic";
 
 const METRICS: MetricDefinition[] = [
   { key: "psi_cls", label: "Cumulative Layout Shift (CLS)", description: "Unitless layout shift score.", format: "number", color: "var(--seo)" },
-  { key: "psi_inp", label: "Interaction to Next Paint (INP)", description: "Recorded duration in milliseconds.", format: "number", unit: "ms", color: "var(--seo)" },
-  { key: "psi_lcp", label: "Largest Contentful Paint (LCP)", description: "Recorded duration in milliseconds.", format: "number", unit: "ms", color: "var(--seo)" },
-  { key: "psi_performance_score", label: "Performance score", description: "Recorded PageSpeed performance score on a 0–100 scale.", format: "score", color: "var(--seo)" },
+  { key: "psi_inp", label: "Interaction to Next Paint (INP)", description: "Duration in milliseconds.", format: "number", unit: "ms", color: "var(--seo)" },
+  { key: "psi_lcp", label: "Largest Contentful Paint (LCP)", description: "Duration in milliseconds.", format: "number", unit: "ms", color: "var(--seo)" },
+  { key: "psi_performance_score", label: "Performance score", description: "PageSpeed performance score on a 0–100 scale.", format: "score", color: "var(--seo)" },
 ];
 
 export default async function CoreWebVitalsPage() {
@@ -41,13 +41,13 @@ export default async function CoreWebVitalsPage() {
     <header className="analytics-heading">
       <div className="analytics-tenant">{tenant.name}</div>
       <h1>Technical SEO · Core Web Vitals</h1>
-      <p>Recorded PageSpeed observations, kept separate by device and their stored dimensions.</p>
+      <p>Google PageSpeed test results, shown separately for phones and desktop.</p>
     </header>
     <TechnicalNav current="cwv" />
-    <p className="analytics-scope">Up to 90 latest stored observations per metric and dimension. Dates use UTC. Missing days are not treated as zero; lines connect consecutive days only. Source and strategy labels below come from the recorded dimensions.</p>
+    <p className="analytics-scope">Up to 90 of the latest readings for each figure and device. Dates use UTC. Missing days are not treated as zero; lines connect consecutive days only.</p>
     {groups.map(({ metric, series }) => <section className="technical-metric-group" key={metric.key} aria-labelledby={`group-${metric.key}`}>
       <h2 id={`group-${metric.key}`}>{metric.label}</h2>
-      {series.length === 0 ? <div className="technical-empty"><p>No dimensions or observations recorded for this metric.</p></div> : (
+      {series.length === 0 ? <div className="technical-empty"><p>No readings for this figure yet.</p></div> : (
         <div className="technical-cwv-grid">
           {series.map(({ dimension, points }) => {
             const strategy = dimension.dimensions.strategy;
@@ -68,9 +68,9 @@ export default async function CoreWebVitalsPage() {
     </section>)}
     <section className="technical-recommendations">
       <h2>Page speed recommendations</h2>
-      <p>Review the paired task’s recorded artifacts, including their lint and approval status, in Content studio.</p>
+      <p>Recommendations prepared from these results are in Content studio, ready to read and approve.</p>
       <Link href="/studio?kind=page_speed_recommendations">View page speed recommendations →</Link>
-      <p className="analytics-note">Recommendations are task-level deliverables. This page does not attribute a draft to an individual metric observation or show a measured impact from implementing it.</p>
+      <p className="analytics-note">Recommendations cover the site as a whole, not a single reading.</p>
     </section>
   </div>;
 }

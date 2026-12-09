@@ -26,9 +26,9 @@ export async function AnswersDraftPage({ module: moduleId }: { module: AnswerDra
         tenantId={tenant.id}
         kind={module.kind}
         title={`${module.label} drafts`}
-        description="All review statuses are included. Open an artifact in Content studio to inspect its recorded content, lint output and review record. A draft does not establish that a change was implemented."
+        description="Open a draft to read it and approve it. Approving a draft does not change the site."
         emptyTitle={module.emptyLabel}
-        emptyDescription="No draft of this kind has been recorded for this brand. Audit findings are available through the links above."
+        emptyDescription="No draft of this kind has been prepared for this brand yet. The audit results are under the links above."
       />
     </div>
   </div>;

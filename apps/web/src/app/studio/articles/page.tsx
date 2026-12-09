@@ -75,7 +75,7 @@ export default async function ArticlesPage({ searchParams }: { searchParams?: Pr
             <td>{r.requestedBy ?? <span className="finding-muted">Unknown</span>}</td>
             <td>
               {r.artifactId ? <Link href={`/studio/${r.artifactId}`}>Review the draft &rarr;</Link>
-                : r.status === "failed" ? <span>{r.error ?? "No reason recorded."} <span className="finding-muted">This did not use one of your articles.</span></span>
+                : r.status === "failed" ? <span>{r.error ?? "No reason given."} <span className="finding-muted">This did not use one of your articles.</span></span>
                 : r.status === "cancelled" ? <span className="finding-muted">Cancelled</span>
                 : <span className="finding-muted">Not written yet</span>}
               {canRequest && r.status === "requested" ? <form action={cancelArticleAction} className="article-inline"><input type="hidden" name="requestId" value={r.id} /><button type="submit" className="findings-reset">Cancel</button></form> : null}

@@ -46,8 +46,8 @@ describe("AEO draft workspaces and existing Studio review", () => {
   });
 
   it.each([
-    [SchemaPage, "schema_json", "No schema generation drafts recorded", "/answers/schema-validation"],
-    [AltTextPage, "image_alt_text", "No alt-text generation drafts recorded", "/answers/image-alt-text"],
+    [SchemaPage, "schema_json", "No schema generation drafts yet", "/answers/schema-validation"],
+    [AltTextPage, "image_alt_text", "No alt-text generation drafts yet", "/answers/image-alt-text"],
   ] as const)("renders an honest kind-scoped empty workspace with its audit link", async (page, kind, empty, audit) => {
     const output = await html(page());
     expect(mocks.artifacts).toHaveBeenCalledWith({}, "pilot-tenant", { kind }, 50, 0);
@@ -88,7 +88,7 @@ describe("AEO draft workspaces and existing Studio review", () => {
     expect(output).toContain("Did not pass checks");
     expect(output).not.toContain("Attempt count");
     expect(output).not.toMatch(/Artifact ID|Run ID/);
-    expect(output).not.toContain("Recorded payload");
+    expect(output).not.toContain("Payload");
     expect(output).not.toContain("<script>");
   });
 

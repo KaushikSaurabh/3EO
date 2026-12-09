@@ -37,7 +37,7 @@ export default async function PeopleSettingsPage() {
           </tr>)}</tbody>
         </table>
       </div> : <section className="findings-empty">
-        <h2>{view.organization ? "No members recorded" : "No organization, so no members"}</h2>
+        <h2>{view.organization ? "No members yet" : "No organization, so no members"}</h2>
         <p>{view.organization ? `${view.organization.name} has no members yet.` : `${tenant.name} is not in an organization, so there is nobody to list.`}</p>
       </section>}
     </section>

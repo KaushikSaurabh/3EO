@@ -13,7 +13,7 @@ export default async function OnPageContentHealthPage() {
     <header className="findings-heading">
       <div className="finding-tenant">{tenant.name}</div>
       <h1>SEO · On-page content health</h1>
-      <p>Review recorded content health triage deliverables and their review status.</p>
+      <p>Pages whose content needs attention, with a draft of what to change.</p>
     </header>
     <ContentNav current="health" />
     <div className="drafting-shape">
@@ -22,9 +22,9 @@ export default async function OnPageContentHealthPage() {
         tenantId={tenant.id}
         kind="content_health_triage"
         title="Content health triage"
-        description="Open a recorded deliverable in Content studio to read its drafted text and lint output."
-        emptyTitle="No content health triage artifacts recorded"
-        emptyDescription="No content health triage deliverable has been recorded for this brand."
+        description="Open a draft to read it and approve it."
+        emptyTitle="No content health drafts yet"
+        emptyDescription="No content health draft has been prepared for this brand yet."
       />
     </div>
   </div>;

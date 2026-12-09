@@ -71,7 +71,7 @@ describe("GEO visibility and derived competitor discovery", () => {
   it("renders the six-type-aware real empty citation state", async () => {
     const output = await html(await CitationPage(props()));
     expect(mocks.findings).toHaveBeenCalledWith({}, "pilot-tenant", { status: "all", severity: undefined, taskId: "ai-citation-tracking" }, 50, 0);
-    expect(output).toContain("No AI citation observations recorded yet");
+    expect(output).toContain("No AI citation results yet");
     expect(output).toContain("0 findings");
     for (const type of types) expect(output).toContain(`value="${type}"`);
     expect(output).not.toContain("citation rate");
@@ -81,8 +81,8 @@ describe("GEO visibility and derived competitor discovery", () => {
   it("renders the honest empty discovery preset as a derived view of the same task", async () => {
     const output = await html(await CitationPage(props({ findingType: discovery })));
     expect(output).toContain("GEO · Competitor discovery");
-    expect(output).toContain("No competitor discovery observations recorded yet");
-    expect(output).toContain("Derived from AI citation tracking");
+    expect(output).toContain("No competitors found yet");
+    expect(output).toContain("taken from AI citation tracking");
     expect(mocks.findings).toHaveBeenCalledTimes(1);
     expect(mocks.findings.mock.calls[0][2].taskId).toBe("ai-citation-tracking");
     expect(output).toContain(`value="${discovery}" selected=""`);
@@ -148,7 +148,7 @@ describe("GEO visibility and derived competitor discovery", () => {
 
   it("renders the honest empty battlecards view and its filtered Studio destination", async () => {
     const output = await html(await BattlecardsPage());
-    expect(output).toContain("No competitor battlecard observations recorded yet");
+    expect(output).toContain("No competitor battlecards yet");
     expect(output).toContain("0 items");
     expect(output).toContain('href="/studio?kind=competitor_battlecard"');
     expect(mocks.artifacts).toHaveBeenCalledWith({}, "pilot-tenant", { kind: "competitor_battlecard" }, 50, 0);

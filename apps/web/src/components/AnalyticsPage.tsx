@@ -31,7 +31,7 @@ export function MetricTrend({ metric, series, health = false, idSuffix, headingL
       {!trend ? (
         <div className="analytics-empty-metric">
           <span className="analytics-value">—</span>
-          <p>{health ? "no health-score run yet" : "No observations recorded for this metric."}</p>
+          <p>{health ? "The first health score has not been worked out yet." : "No readings for this figure yet."}</p>
         </div>
       ) : (
         <>
@@ -39,7 +39,7 @@ export function MetricTrend({ metric, series, health = false, idSuffix, headingL
             <strong className="analytics-value">
               {latestPoints.length === 1 ? formatMetric(latestPoints[0].value, metric.format, false, metric.unit) : "—"}
             </strong>
-            <span>{latestPoints.length === 1 ? "Latest observation" : "Multiple observations; no combined value"}<br />
+            <span>{latestPoints.length === 1 ? "Latest reading" : "Several readings on this date"}<br />
               <time dateTime={latestDate}>{metricDate(latestDate!)}</time> · UTC
             </span>
           </div>
@@ -53,19 +53,19 @@ export function MetricTrend({ metric, series, health = false, idSuffix, headingL
             format={metric.format}
             unit={metric.unit}
             headingId={headingId}
-            description={`${trend.points.length} recorded observations. Only consecutive daily observations are connected. Missing days are not filled. Exact values are available in the observations table below.`}
+            description={`${trend.points.length} readings. Only consecutive days are joined by a line, and missing days are left empty. The exact values are in the table below.`}
           />
           {trend.ambiguousDates ? (
-            <p className="analytics-note">Multiple observations share a date within this chart. Points are shown separately without a joined trend or combined value.</p>
+            <p className="analytics-note">Several readings share a date in this chart. They are shown as separate points.</p>
           ) : trend.points.length === 1 ? (
-            <p className="analytics-note">One observation recorded. A trend needs more dates.</p>
+            <p className="analytics-note">One reading so far. A trend needs more dates.</p>
           ) : null}
           <details className="analytics-observations">
-            <summary>View {trend.points.length} recorded observations</summary>
+            <summary>View all {trend.points.length} readings</summary>
             <div className="analytics-table-wrap">
               <table>
-                <caption className="visually-hidden">{metric.label}: recorded dates and stored numeric values</caption>
-                <thead><tr><th scope="col">Period date (UTC)</th><th scope="col">Stored value{metric.format === "percent" ? " (fraction)" : metric.unit ? ` (${metric.unit})` : ""}</th></tr></thead>
+                <caption className="visually-hidden">{metric.label}: dates and values</caption>
+                <thead><tr><th scope="col">Date (UTC)</th><th scope="col">Value{metric.format === "percent" ? " (fraction)" : metric.unit ? ` (${metric.unit})` : ""}</th></tr></thead>
                 <tbody>{trend.points.map((point, index) => (
                   <tr key={index}><td><time dateTime={point.period_date}>{metricDate(point.period_date)}</time></td><td>{point.storedValue}</td></tr>
                 ))}</tbody>
@@ -102,12 +102,12 @@ export async function AnalyticsPage({ title, description, metrics, health = fals
       {navigation}
       {emptyHealth ? (
         <section className="analytics-empty" aria-label="Health score availability">
-          <h2>no health-score run yet</h2>
-          <p>No composite or pillar scores are recorded for this brand. These charts will show recorded scores when they become available.</p>
+          <h2>No health score yet</h2>
+          <p>No health scores have been worked out for this brand yet. The charts appear once they have.</p>
           <Link href="/">Return to Overview</Link>
         </section>
       ) : null}
-      <p className="analytics-scope">Up to 90 latest stored observations per metric. Dates use UTC. Missing days are not treated as zero; lines connect consecutive days only.</p>
+      <p className="analytics-scope">Up to 90 of the latest readings for each figure. Dates use UTC. Missing days are not treated as zero; lines connect consecutive days only.</p>
       <div className="analytics-metrics">
         {metrics.map((metric) => <MetricTrend key={metric.key} metric={metric} series={series[metric.key]} health={health} />)}
       </div>

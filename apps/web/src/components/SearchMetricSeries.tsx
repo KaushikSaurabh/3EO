@@ -19,19 +19,19 @@ function KeywordFacts({ points }: { points: MetricPointWithDimensions[] }) {
   // Use each dated observation's fields, not one arbitrarily discovered payload.
   const ordered = [...points].sort((a, b) => b.period_date.localeCompare(a.period_date, "en"));
   const latest = ordered[0];
-  if (!latest) return <p className="analytics-note">CPC and competition have no dated observations.</p>;
+  if (!latest) return <p className="analytics-note">Cost per click and competition have no dated readings.</p>;
   const ambiguous = ordered.filter(point => point.period_date === latest.period_date).length > 1;
   return <div className="search-series-details">
-    {ambiguous ? <p className="analytics-note">Multiple observations share the latest date; inspect each recorded value below.</p> : <dl className="search-keyword-facts">
-      <div><dt>Latest recorded CPC</dt><dd><CpcValue dimensions={latest.dimensions} /></dd></div>
+    {ambiguous ? <p className="analytics-note">Several readings share the latest date. Each one is listed below.</p> : <dl className="search-keyword-facts">
+      <div><dt>Latest cost per click</dt><dd><CpcValue dimensions={latest.dimensions} /></dd></div>
       <div><dt>Latest competition</dt><dd><RecordedValue value={latest.dimensions.competition} /></dd></div>
     </dl>}
-    <p className="analytics-note">Currency is not recorded in the supplied dimensions; CPC is shown as stored. Competition labels retain their recorded values.</p>
+    <p className="analytics-note">Cost per click is shown without a currency.</p>
     <details className="analytics-observations">
       <summary>View dated CPC and competition</summary>
       <div className="analytics-table-wrap">
         <table className="search-keyword-table">
-          <caption className="visually-hidden">Recorded keyword, CPC and competition per observation</caption>
+          <caption className="visually-hidden">Keyword, cost per click and competition for each reading</caption>
           <thead><tr><th scope="col">Period (UTC)</th><th scope="col">Keyword</th><th scope="col">CPC</th><th scope="col">Competition</th></tr></thead>
           <tbody>{ordered.map((point, index) => <tr key={index}>
             <td><time dateTime={point.period_date}>{metricDate(point.period_date)}</time></td>
@@ -56,8 +56,8 @@ export async function SearchMetricSeries({ tenantId, metric }: { tenantId: strin
   const keyword = metric.key === "keyword_search_volume";
   return <section className="search-metric-group" aria-labelledby={`search-group-${metric.key}`}>
     <h2 id={`search-group-${metric.key}`}>{metric.label}</h2>
-    {metric.key === "serp_rank_position" ? <p className="analytics-note">This metric key is shared by rank tracking and competitor benchmarking. The supplied metric query does not filter by source task; any available series below are labeled by recorded dimensions, without task attribution.</p> : null}
-    {series.length === 0 ? <div className="technical-empty"><h3>No observations recorded for {metric.key}</h3><p>No stored dimensions or metric observations are available for this brand.</p></div> : <div className="analytics-metrics">
+    {metric.key === "serp_rank_position" ? <p className="analytics-note">This figure is shared by rank tracking and the competitor benchmark, so the series below cover both.</p> : null}
+    {series.length === 0 ? <div className="technical-empty"><h3>No readings yet</h3><p>Nothing has been measured for this brand yet.</p></div> : <div className="analytics-metrics">
       {series.map(({ hash, points }) => {
         const latest = [...points].sort((a, b) => b.period_date.localeCompare(a.period_date, "en"))[0];
         const recorded = latest?.dimensions ?? dimensions.find(dimension => dimension.dimensions_hash === hash)!.dimensions;

@@ -17,7 +17,7 @@ export default async function BattlecardsPage() {
     <header className="findings-heading">
       <div className="finding-tenant">{tenant.name}</div>
       <h1>GEO · Competitor battlecards</h1>
-      <p>Review recorded competitor battlecard deliverables and their lint and approval status.</p>
+      <p>Battlecards compare the brand with each competitor. Open one to read it and approve it.</p>
     </header>
     <GeoNav current="battlecards" />
     <div className="drafting-shape">
@@ -25,10 +25,10 @@ export default async function BattlecardsPage() {
       <WorkspaceArtifacts
         tenantId={tenant.id}
         kind="competitor_battlecard"
-        title="Recorded battlecards"
-        description="Open a recorded battlecard in Content studio to inspect its content and review record. A battlecard is a task-level deliverable; it is not evidence of a citation gain or an implemented change."
-        emptyTitle="No competitor battlecard observations recorded yet"
-        emptyDescription="No competitor battlecard artifact has been recorded for this brand."
+        title="Battlecards"
+        description="Open a battlecard to read it and approve it. A battlecard is a briefing, so approving one changes nothing on the site."
+        emptyTitle="No competitor battlecards yet"
+        emptyDescription="No battlecard has been prepared for this brand yet."
       />
     </div>
   </div>;

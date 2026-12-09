@@ -164,7 +164,7 @@ describe("Reports entry point and shared JSON review", () => {
     expect(output).toContain('class="studio-nested" open=""');
     expect(output).toContain("472 items");
     expect(output).toContain("studio-payload-table");
-    expect(output).toContain("Recorded fields for 472 payload rows");
+    expect(output).toContain("472 rows");
     expect(output.match(/<tr>/g)).toHaveLength(473);
     expect(output).toMatch(/<td><span[^>]*>472<\/span><\/td>/);
     expect(output).toContain("end-of-record &lt;script&gt;unsafe()&lt;/script&gt;");

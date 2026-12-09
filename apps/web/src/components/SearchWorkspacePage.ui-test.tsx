@@ -71,7 +71,7 @@ describe("Search intelligence workspace", () => {
     expect(output).toContain("LOW");
     expect(output).toContain("HIGH");
     expect(output).toContain("1.25");
-    expect(output).toContain("Currency is not recorded");
+    expect(output).toContain("Cost per click is shown without a currency.");
     expect(output).not.toContain("$1.25");
     expect(output).toContain("lines connect consecutive days only");
   });
@@ -90,15 +90,17 @@ describe("Search intelligence workspace", () => {
   });
 
   it.each([
-    [RankPage, "rank-tracking", "No rank tracking findings recorded", ["serp_rank_position"]],
-    [CompetitorPage, "competitor-serp-benchmark", "No competitor benchmark findings recorded", ["serp_rank_position", "serp_share_of_voice"]],
+    [RankPage, "rank-tracking", "No rank tracking results yet", ["serp_rank_position"]],
+    [CompetitorPage, "competitor-serp-benchmark", "No competitor benchmark results yet", ["serp_rank_position", "serp_share_of_voice"]],
   ] as const)("shows the full honest empty findings and metric state", async (page, taskId, empty, keys) => {
     const output = await html(page(props()));
     expect(mocks.findings).toHaveBeenCalledWith({}, "pilot-tenant", { status: "all", severity: undefined, taskId }, 50, 0);
     expect(output).toContain(empty);
     for (const key of keys) {
       expect(mocks.dimensions).toHaveBeenCalledWith({}, "pilot-tenant", key);
-      expect(output).toContain(`No observations recorded for ${key}`);
+      // The figure is named by its label; its stored key appears only in element ids, never as text.
+      expect(output).toContain("No readings yet");
+      expect(output.replace(/<[^>]+>/g, " "), key).not.toContain(key);
     }
     expect(mocks.series).not.toHaveBeenCalled();
     expect(output).not.toContain("<svg");
@@ -122,7 +124,7 @@ describe("Search intelligence workspace", () => {
     const output = await html(RankPage(props()));
     expect(mocks.series).toHaveBeenCalledWith({}, "pilot-tenant", "serp_rank_position", 90, "real-recorded-hash");
     expect(output).toContain("competitor.test");
-    expect(output).toContain("does not filter by source task");
+    expect(output).toContain("shared by rank tracking and the competitor benchmark");
   });
 
   it("does not bypass scoping when discovery returns an empty hash", async () => {
@@ -135,8 +137,8 @@ describe("Search intelligence workspace", () => {
     mocks.dimensions.mockResolvedValue([{ dimensions_hash: "seo", dimensions: { keyword: "seo" } }]);
     mocks.series.mockResolvedValue([]);
     const output = await html(KeywordPage(props()));
-    expect(output).toContain("No observations recorded for this metric");
-    expect(output).toContain("CPC and competition have no dated observations");
+    expect(output).toContain("No readings for this figure yet.");
+    expect(output).toContain("Cost per click and competition have no dated readings.");
   });
 
   it("does not query findings or metrics without a tenant", async () => {

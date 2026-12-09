@@ -116,9 +116,9 @@ describe("AEO audit routes and real findings pagination", () => {
   });
 
   it.each([
-    [CrawlerPage, "ai-crawler-audit", "No AI crawler access findings recorded"],
-    [SchemaPage, "schema-validation", "No schema validation findings recorded"],
-    [AltTextPage, "image-alt-audit", "No image alt-text audit findings recorded"],
+    [CrawlerPage, "ai-crawler-audit", "No AI crawler access issues yet"],
+    [SchemaPage, "schema-validation", "No schema validation issues yet"],
+    [AltTextPage, "image-alt-audit", "No image alt-text audit issues yet"],
   ] as const)("renders an honest empty task-scoped audit", async (page, taskId, heading) => {
     const html = await renderPage(page);
     expect(mocks.findings).toHaveBeenLastCalledWith({}, "pilot-tenant", {

@@ -16,7 +16,7 @@ export default async function GSCTechnicalHealthPage({ searchParams }: { searchP
       searchParams={searchParams}
       route="/technical/gsc-health"
       title="Technical SEO · GSC technical health"
-      description="Recorded Google Search Console coverage and indexing findings."
+      description="Google Search Console coverage and indexing issues."
       taskId="gsc-technical-health"
       navigation={<TechnicalNav current="gsc" />}
     />

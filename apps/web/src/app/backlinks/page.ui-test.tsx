@@ -63,7 +63,7 @@ describe("Backlinks workspace", () => {
     for (const [label, value] of [["Rank", "51"], ["Referring Domains", "2,983"], ["Backlinks Spam Score", "15"]]) {
       expect(output).toMatch(new RegExp(`<dt[^>]*>${label}</dt><dd>${value}`));
     }
-    expect(output).toContain("View 2 recorded observations");
+    expect(output).toContain("View all 2 readings");
   });
 
   it("lists both pending-review artifacts and links to Studio's existing review and kind filter", async () => {
@@ -102,8 +102,9 @@ describe("Backlinks workspace", () => {
     mocks.dimensions.mockResolvedValue([]);
     mocks.artifacts.mockResolvedValue({ items: [], total: 0 });
     const output = await html(await BacklinksPage());
-    expect(output).toContain("No observations recorded for backlinks_summary");
-    expect(output).toContain("No backlink lists recorded");
+    expect(output).toContain("No readings yet");
+    expect(output.replace(/<[^>]+>/g, " ")).not.toContain("backlinks_summary");
+    expect(output).toContain("No backlink lists yet");
     expect(mocks.series).not.toHaveBeenCalled();
     expect(output).not.toContain("335,381");
   });

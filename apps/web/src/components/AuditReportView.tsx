@@ -13,7 +13,7 @@ function Issue({ issue }: { issue: AuditIssueView }) {
       {issue.fix ? <div><dt>What to do</dt><dd>{issue.fix}</dd></div> : null}
       {issue.note ? <div><dt>The check reported</dt><dd>{issue.note}</dd></div> : null}
     </dl> : null}
-    <p className="report-help">Found by {issue.taskLabel}. First seen {shortDate(issue.firstSeen)}, last seen {shortDate(issue.lastSeen)}{issue.occurrences > 1 ? `, recorded ${issue.occurrences} times` : ""}.{issue.newInPeriod ? " New this period." : ""}</p>
+    <p className="report-help">Found by {issue.taskLabel}. First seen {shortDate(issue.firstSeen)}, last seen {shortDate(issue.lastSeen)}{issue.occurrences > 1 ? `, seen ${issue.occurrences} times` : ""}.{issue.newInPeriod ? " New this period." : ""}</p>
   </article>;
 }
 

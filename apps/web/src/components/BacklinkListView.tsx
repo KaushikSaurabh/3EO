@@ -10,7 +10,7 @@ export function BacklinkListView({ list }: { list: Backlinks }) {
     <h2 id="report-heading">Links pointing to {host(list.target)}</h2>
     <p className="report-summary">{plural(list.items.length, "link")} from other sites{list.fetchedAt ? `, fetched ${shortDate(list.fetchedAt)}` : ""}.</p>
     {list.sample ? <p className="report-banner" role="note"><strong>Sample data.</strong> These links are placeholders. They are not real links to this site, so do not act on them.</p> : null}
-    {list.items.length === 0 ? <p className="finding-muted">No links were recorded.</p> : <div className="findings-table-wrap" role="region" aria-label="Backlinks" tabIndex={0}>
+    {list.items.length === 0 ? <p className="finding-muted">This list has no links.</p> : <div className="findings-table-wrap" role="region" aria-label="Backlinks" tabIndex={0}>
       <table className="findings-table report-table">
         <thead><tr><th scope="col">Linking page</th><th scope="col">Links to</th><th scope="col">Link text</th><th scope="col">Type</th><th scope="col" className="report-num">Source authority</th><th scope="col" className="report-num">Spam score</th><th scope="col">First seen</th></tr></thead>
         <tbody>{list.items.map((l, i) => {

@@ -21,10 +21,10 @@ export async function MonitorRail({ tenantId, taskId, status, relatedLinks }: {
 
   return (
     <aside className="monitor-rail">
-      <span className="monitor-rail-eyebrow">{status === "open" ? "Open findings" : "Recorded findings"}</span>
+      <span className="monitor-rail-eyebrow">{status === "open" ? "Open findings" : "What was found"}</span>
       <div className="monitor-rail-stat">{total}</div>
       <p className="monitor-rail-note">
-        {total === 0 ? "No findings recorded for this module." : `Across ${breakdown.length} severity ${breakdown.length === 1 ? "level" : "levels"}, independent of the table's current filters.`}
+        {total === 0 ? "Nothing found here yet." : `Across ${breakdown.length} severity ${breakdown.length === 1 ? "level" : "levels"}, independent of the table's current filters.`}
       </p>
       <h2>Severity breakdown</h2>
       {breakdown.length === 0 ? (

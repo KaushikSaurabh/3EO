@@ -51,7 +51,7 @@ export default async function BrandSettingsPage({ searchParams }: { searchParams
       <aside className="drafting-rail">
         <span className="drafting-rail-eyebrow">Settings in place</span>
         <div className="drafting-rail-stat">{configuredCount}/{brand.config.length}</div>
-        <p className="drafting-rail-note">{missing.size === 0 ? "Every required setting is stored." : `${missing.size} required ${missing.size === 1 ? "setting is" : "settings are"} missing.`} Stored is not the same as verified: no connection check has been recorded.</p>
+        <p className="drafting-rail-note">{missing.size === 0 ? "Every required setting is in place." : `${missing.size} required ${missing.size === 1 ? "setting is" : "settings are"} missing.`} Stored is not the same as verified: no connection check has been recorded.</p>
         <h2>Tasks that cannot run</h2>
         {blocked.length === 0 ? <p className="monitor-rail-empty">No task is waiting on a missing setting.</p> : <ul className="monitor-severity-list">
           {blocked.map(([task, labels]) => <li key={task}>

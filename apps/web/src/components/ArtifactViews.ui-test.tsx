@@ -70,7 +70,7 @@ describe("audit report reads as plain language", () => {
     expect(html).toContain("Crawlers use it to find pages.");
     expect(html).toContain("What to do");
     expect(html).toContain("HTTP 404 Not Found");
-    expect(html).toContain("recorded 92 times");
+    expect(html).toContain("seen 92 times");
     expect(html).toContain("New this period.");
   });
   it("links only real web addresses, and keeps resolved issues folded away", () => {
@@ -106,7 +106,7 @@ describe("older, inaccurate report formats are not shown as if they were fine", 
   it.each(["monthly_report", "audit_report"])("%s in the old shape shows a warning and folds the raw data away", (kind) => {
     const html = render(kind, { period: { start: "2026-11-01" }, metrics: [{ metricKey: "psi_lcp", currentValue: 213414 }] });
     expect(html).toContain("Older report format");
-    expect(html).toContain("Do not rely on the data below");
+    expect(html).toContain("The same period, with full figures, is on the Reports page.");
     expect(html).toContain("<details");
   });
 });

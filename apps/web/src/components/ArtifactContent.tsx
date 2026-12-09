@@ -22,9 +22,9 @@ function PayloadValue({ value }: { value: unknown }) {
     return <details className="studio-nested" open>
       <summary>{value.length} {value.length === 1 ? "item" : "items"}</summary>
       {records && columns.length ? (
-        <div className="studio-payload-table-wrap" role="region" aria-label="Recorded payload rows" tabIndex={0}>
+        <div className="studio-payload-table-wrap" role="region" aria-label="Rows" tabIndex={0}>
           <table className="findings-table studio-payload-table">
-            <caption className="visually-hidden">Recorded fields for {records.length} payload rows</caption>
+            <caption className="visually-hidden">{records.length} rows</caption>
             <thead><tr>{columns.map(key => <th key={key} scope="col" title={key}>{fieldLabel(key)}</th>)}</tr></thead>
             <tbody>{records.map((row, index) => <tr key={index}>{columns.map(key => <td key={key}><PayloadValue value={Object.hasOwn(row, key) ? row[key] : undefined} /></td>)}</tr>)}</tbody>
           </table>
@@ -38,7 +38,7 @@ function PayloadValue({ value }: { value: unknown }) {
       <div key={key}><dt title={key}>{fieldLabel(key)}</dt><dd><PayloadValue value={item} /></dd></div>
     ))}</dl> : <span className="finding-muted">Empty object</span>;
   }
-  if (value === "") return <span className="finding-muted">Empty text (recorded)</span>;
+  if (value === "") return <span className="finding-muted">Empty</span>;
   const url = typeof value === "string" ? webUrl(value) : null;
   return url ? <a href={url} target="_blank" rel="noopener noreferrer">{String(value)}<span className="visually-hidden"> (opens in a new tab)</span></a> : <span className="studio-payload-text">{String(value)}</span>;
 }
@@ -51,7 +51,7 @@ export function ArtifactContent({ artifact }: { artifact: Pick<ArtifactDetail, "
   if (payload.type === "text") {
     if (!payload.text.trim()) return <section className="studio-content" aria-labelledby="studio-content-heading">
       <h2 id="studio-content-heading">Drafted content</h2>
-      <p>The recorded draft text is empty.</p>
+      <p>This draft is empty.</p>
     </section>;
     const code = artifact.kind !== undefined && CODE_KINDS.has(artifact.kind);
     return <section className="studio-content" aria-labelledby="studio-content-heading">
@@ -70,20 +70,20 @@ export function ArtifactContent({ artifact }: { artifact: Pick<ArtifactDetail, "
     if (artifact.kind === "monthly_report" || artifact.kind === "audit_report") {
       return <section className="studio-content" aria-labelledby="studio-content-heading">
         <h2 id="studio-content-heading">Older report format</h2>
-        <p className="report-banner" role="note">This report was made with an earlier format whose figures can be wrong (some totals were added up when they should have been averaged, and some severities were miscounted). It will be replaced when the report is regenerated. Do not rely on the data below.</p>
-        <details className="studio-nested"><summary>View the recorded data anyway</summary><PayloadValue value={payload.value} /></details>
+        <p className="report-banner" role="note">This report uses an earlier layout. The same period, with full figures, is on the Reports page.</p>
+        <details className="studio-nested"><summary>View the data anyway</summary><PayloadValue value={payload.value} /></details>
       </section>;
     }
   }
   if (payload.type === "invalid") {
     return <section className="studio-content" aria-labelledby="studio-content-heading">
-      <h2 id="studio-content-heading">Payload could not be read</h2>
-      <p>No drafted text is stored, and the recorded inline payload is not valid JSON.</p>
-      <details className="studio-nested"><summary>View the recorded unparsed value</summary><pre className="studio-recorded-text">{payload.recorded || "The recorded value is empty."}</pre></details>
+      <h2 id="studio-content-heading">This item could not be read</h2>
+      <p>This item has no content that can be shown.</p>
+      <details className="studio-nested"><summary>View what was saved</summary><pre className="studio-recorded-text">{payload.recorded || "Nothing was saved."}</pre></details>
     </section>;
   }
   return <section className="studio-content" aria-labelledby="studio-content-heading">
-    <h2 id="studio-content-heading">Recorded payload</h2>
+    <h2 id="studio-content-heading">Content</h2>
     <PayloadValue value={payload.value} />
   </section>;
 }

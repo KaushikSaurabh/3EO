@@ -67,8 +67,8 @@ export function FindingDetail({ tenantName, finding, artifacts }: { tenantName: 
       </section> : null}
 
       <section className="activity-panel">
-        <h2>What was recorded</h2>
-        {entries.length === 0 ? <p className="finding-muted">Nothing further was recorded.</p> : null}
+        <h2>What the check found</h2>
+        {entries.length === 0 ? <p className="finding-muted">Nothing further to show.</p> : null}
         {/* A stored code word ("canonical_mismatch") is turned into words; a sentence is shown as written. */}
         {message ? <p className="finding-fix">{/^[a-z0-9_]+$/.test(String(message[1])) ? fieldLabel(String(message[1])) : String(message[1])}</p> : null}
         {rest.length ? <dl className="finding-details">{rest.map(([key, value]) => <div key={key}><dt>{fieldLabel(key)}</dt><dd><DetailValue value={value} /></dd></div>)}</dl> : null}

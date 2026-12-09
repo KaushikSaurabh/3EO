@@ -27,11 +27,11 @@ export default async function CitationTrackingPage({ searchParams }: { searchPar
     route: "/ai/citation-tracking",
     title: discovery ? "GEO · Competitor discovery" : "GEO · AI citation tracking",
     description: discovery
-      ? "Derived from AI citation tracking: only recorded discovered-competitor findings. This is a view of the same task, not a separate audit."
-      : "Inspect recorded content gaps, discovered competitors, persona variants, prompt highlights, query fan-out and web query insights. Select a finding type to focus the list.",
+      ? "Competitors that AI assistants name alongside the brand, taken from AI citation tracking."
+      : "Content gaps, competitors found, persona variants, prompt highlights, query fan-out and web query insights. Choose a type to narrow the list.",
     taskId: "ai-citation-tracking",
     defaultStatus: "all",
-    emptyLabel: discovery ? "No competitor discovery observations recorded yet" : selected ? `No ${selected.label.toLowerCase()} observations recorded yet` : "No AI citation observations recorded yet",
+    emptyLabel: discovery ? "No competitors found yet" : selected ? `No ${selected.label.toLowerCase()} yet` : "No AI citation results yet",
     findingTypes: GEO_FINDING_TYPES,
     navigation: <GeoNav current={discovery ? "discovery" : "citations"} />,
   });

@@ -16,7 +16,7 @@ export default async function SitemapMonitoringPage({ searchParams }: { searchPa
       searchParams={searchParams}
       route="/technical/sitemap"
       title="Technical SEO · Sitemap monitoring"
-      description="Recorded sitemap fetch, submission and validation findings."
+      description="Sitemap fetch, submission and validation issues."
       taskId="sitemap-review"
       navigation={<TechnicalNav current="sitemap" />}
     />

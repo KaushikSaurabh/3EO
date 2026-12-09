@@ -17,10 +17,10 @@ export default async function InternalLinksPage({ searchParams }: { searchParams
         searchParams={searchParams}
         route="/content/internal-links"
         title="SEO · Internal links"
-        description="Inspect recorded audit findings and review remediation drafts for this brand."
+        description="Internal linking issues found on the site, and drafts that fix them."
         taskId="internal-linking-audit"
         defaultStatus="all"
-        emptyLabel="No internal link audit findings recorded"
+        emptyLabel="No internal link issues yet"
         navigation={<ContentNav current="links" />}
       />
       <MonitorRail
@@ -36,8 +36,8 @@ export default async function InternalLinksPage({ searchParams }: { searchParams
         kind="internal_linking_remediation"
         title="Internal link remediation"
         description="Remediation drafts are listed by period. A draft does not establish that a link has been fixed."
-        emptyTitle="No internal link remediation drafts recorded"
-        emptyDescription="No internal link remediation draft has been recorded for this brand."
+        emptyTitle="No internal link remediation drafts yet"
+        emptyDescription="No draft has been prepared for this brand yet."
       />
     </div>
   </div>;

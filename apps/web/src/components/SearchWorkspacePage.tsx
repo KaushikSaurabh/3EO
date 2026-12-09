@@ -20,7 +20,7 @@ export async function SearchWorkspacePage({ module: moduleId, searchParams }: {
   ]);
   return <div className="analytics-page search-workspace">
     {findings}
-    <p className="analytics-scope">Metrics are independent of the findings filters. Up to 90 latest stored observations per metric and dimension. Dates use UTC. Missing days are not treated as zero; lines connect consecutive days only.</p>
+    <p className="analytics-scope">These figures are not affected by the filters below. Up to 90 of the latest readings for each figure. Dates use UTC. Missing days are not treated as zero; lines connect consecutive days only.</p>
     {metrics.map((series, index) => <Fragment key={module.metrics[index]!.key}>{series}</Fragment>)}
   </div>;
 }

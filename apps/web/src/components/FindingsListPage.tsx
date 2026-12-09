@@ -66,8 +66,8 @@ export async function FindingsListPage({ searchParams, route, title, description
         </div>
       ) : (
         <section className="findings-empty">
-          <h2>{total > 0 ? "No findings on this page" : severity ? "No findings match these filters" : status === "open" ? "No open findings" : status === "resolved" ? "No resolved findings" : emptyLabel ?? "No findings recorded"}</h2>
-          <p>{total > 0 ? "The requested page is beyond the available results." : "Change the filters to explore other recorded findings."}</p>
+          <h2>{total > 0 ? "No findings on this page" : severity ? "No findings match these filters" : status === "open" ? "No open findings" : status === "resolved" ? "No resolved findings" : emptyLabel ?? "Nothing found"}</h2>
+          <p>{total > 0 ? "The requested page is beyond the available results." : "Change the filters to see others."}</p>
           <Link href={total > 0 ? pageHref(1) : `${route}?status=all${findingType ? `&findingType=${encodeURIComponent(findingType)}` : ""}`}>{total > 0 ? "Return to the first page" : "View all findings"} →</Link>
         </section>
       )}
