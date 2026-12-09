@@ -1,0 +1,104 @@
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { startTestDb, type TestDb } from "../../../../packages/db/src/test-db.js";
+import { addMember, changeMember, removeMember } from "./people-admin";
+import { listAccessibleBrands, userExistsByEmail } from "./auth-data";
+
+// Real Postgres: the people tables have no row-level security, so these rules ARE the access boundary.
+describe("adding, changing and removing people against real Postgres", () => {
+  let t: TestDb;
+  const id: Record<string, string> = {};
+
+  beforeAll(async () => {
+    t = await startTestDb(25986);
+    const db = t.db;
+    const org = async (name: string) => (await db.insertInto("organizations").values({ name }).returning("id").executeTakeFirstOrThrow()).id;
+    const brand = async (name: string, organization_id: string) => (await db.insertInto("tenants").values({ name, organization_id }).returning("id").executeTakeFirstOrThrow()).id;
+    const user = async (email: string) => (await db.insertInto("users").values({ email, name: null }).returning("id").executeTakeFirstOrThrow()).id;
+    const member = async (organization_id: string, user_id: string, role: "owner" | "admin" | "editor" | "viewer") =>
+      (await db.insertInto("organization_members").values({ organization_id, user_id, role }).returning("id").executeTakeFirstOrThrow()).id;
+    id.orgA = await org("Org A"); id.orgB = await org("Org B");
+    id.brand1 = await brand("Brand One", id.orgA); id.brand2 = await brand("Brand Two", id.orgA); id.other = await brand("Other Org Brand", id.orgB);
+    id.owner = await user("owner@a.test"); id.admin = await user("admin@a.test"); id.editor = await user("editor@a.test"); id.stranger = await user("owner@b.test");
+    id.ownerM = await member(id.orgA, id.owner, "owner"); id.adminM = await member(id.orgA, id.admin, "admin");
+    id.editorM = await member(id.orgA, id.editor, "editor"); id.strangerM = await member(id.orgB, id.stranger, "owner");
+    await db.insertInto("member_brand_access").values({ organization_member_id: id.editorM, tenant_id: id.brand1 }).execute();
+  }, 120_000);
+  afterAll(async () => { await t?.teardown(); });
+
+  const as = (who: "owner" | "admin" | "editor") => ({ tenantId: id.brand1!, userId: id[who]!, role: who });
+  const roleOf = async (memberId: string) => (await t.db.selectFrom("organization_members").select("role").where("id", "=", memberId).executeTakeFirst())?.role ?? null;
+  const brandsOf = async (email: string) => {
+    const u = await t.db.selectFrom("users").select("id").where("email", "=", email).executeTakeFirstOrThrow();
+    return (await listAccessibleBrands(t.db, u.id)).map((b) => b.name).sort();
+  };
+
+  it("an editor cannot add, change or remove anyone", async () => {
+    expect(await addMember(t.db, { ...as("editor"), email: "x@a.test", name: "", newRole: "viewer", brandIds: [id.brand1!] })).toBe("forbidden");
+    expect(await changeMember(t.db, { ...as("editor"), memberId: id.adminM!, newRole: "viewer", brandIds: [id.brand1!] })).toBe("forbidden");
+    expect(await removeMember(t.db, { ...as("editor"), memberId: id.adminM! })).toBe("forbidden");
+    expect(await userExistsByEmail(t.db, "x@a.test")).toBe(false);
+    expect(await roleOf(id.adminM!)).toBe("admin");
+  });
+
+  it("adds a viewer who can then sign in and reach only the brands ticked", async () => {
+    expect(await addMember(t.db, { ...as("admin"), email: "  New.Person@A.test ", name: "New Person", newRole: "viewer", brandIds: [id.brand2!] })).toBe("added");
+    expect(await userExistsByEmail(t.db, "new.person@a.test")).toBe(true);
+    expect(await brandsOf("new.person@a.test")).toEqual(["Brand Two"]);
+    // Adding the same address again, in any letter case, does not create a second membership.
+    expect(await addMember(t.db, { ...as("admin"), email: "NEW.PERSON@a.test", name: "", newRole: "editor", brandIds: [id.brand1!] })).toBe("exists");
+    expect(await brandsOf("new.person@a.test")).toEqual(["Brand Two"]);
+  });
+
+  it("refuses a bad address, an unknown role, and an editor or viewer with no brand", async () => {
+    expect(await addMember(t.db, { ...as("owner"), email: "not-an-email", name: "", newRole: "viewer", brandIds: [id.brand1!] })).toBe("invalid_email");
+    expect(await addMember(t.db, { ...as("owner"), email: "y@a.test", name: "", newRole: "superuser", brandIds: [id.brand1!] })).toBe("invalid_role");
+    expect(await addMember(t.db, { ...as("owner"), email: "y@a.test", name: "", newRole: "editor", brandIds: [] })).toBe("no_brand");
+    expect(await userExistsByEmail(t.db, "y@a.test")).toBe(false);
+  });
+
+  it("never grants a brand from another organization, even when the form names it", async () => {
+    // The only brand named belongs to Org B, so nothing valid is left and the person is not added.
+    expect(await addMember(t.db, { ...as("owner"), email: "z@a.test", name: "", newRole: "viewer", brandIds: [id.other!] })).toBe("no_brand");
+    expect(await addMember(t.db, { ...as("owner"), email: "z@a.test", name: "", newRole: "viewer", brandIds: [id.other!, id.brand1!] })).toBe("added");
+    expect(await brandsOf("z@a.test")).toEqual(["Brand One"]);
+  });
+
+  it("only an owner can create or touch an owner", async () => {
+    expect(await addMember(t.db, { ...as("admin"), email: "boss@a.test", name: "", newRole: "owner", brandIds: [] })).toBe("owner_only");
+    expect(await changeMember(t.db, { ...as("admin"), memberId: id.editorM!, newRole: "owner", brandIds: [] })).toBe("owner_only");
+    expect(await changeMember(t.db, { ...as("admin"), memberId: id.ownerM!, newRole: "viewer", brandIds: [id.brand1!] })).toBe("owner_only");
+    expect(await removeMember(t.db, { ...as("admin"), memberId: id.ownerM! })).toBe("owner_only");
+    expect(await roleOf(id.ownerM!)).toBe("owner");
+    expect(await roleOf(id.editorM!)).toBe("editor");
+  });
+
+  it("nobody can change or remove themselves, so the last owner cannot be lost", async () => {
+    expect(await changeMember(t.db, { ...as("owner"), memberId: id.ownerM!, newRole: "viewer", brandIds: [id.brand1!] })).toBe("self");
+    expect(await removeMember(t.db, { ...as("owner"), memberId: id.ownerM! })).toBe("self");
+    expect(await removeMember(t.db, { ...as("admin"), memberId: id.adminM! })).toBe("self");
+    expect(await roleOf(id.ownerM!)).toBe("owner");
+  });
+
+  it("cannot reach a member of another organization", async () => {
+    expect(await changeMember(t.db, { ...as("owner"), memberId: id.strangerM!, newRole: "viewer", brandIds: [id.brand1!] })).toBe("not_found");
+    expect(await removeMember(t.db, { ...as("owner"), memberId: id.strangerM! })).toBe("not_found");
+    expect(await removeMember(t.db, { ...as("owner"), memberId: "'; drop table users; --" })).toBe("not_found");
+    expect(await roleOf(id.strangerM!)).toBe("owner");
+  });
+
+  it("changing a role replaces the brands, and promoting to admin opens every brand", async () => {
+    expect(await changeMember(t.db, { ...as("admin"), memberId: id.editorM!, newRole: "viewer", brandIds: [id.brand2!] })).toBe("updated");
+    expect(await brandsOf("editor@a.test")).toEqual(["Brand Two"]);
+    expect(await changeMember(t.db, { ...as("owner"), memberId: id.editorM!, newRole: "admin", brandIds: [] })).toBe("updated");
+    expect(await brandsOf("editor@a.test")).toEqual(["Brand One", "Brand Two"]);
+    const grants = await t.db.selectFrom("member_brand_access").select("id").where("organization_member_id", "=", id.editorM!).execute();
+    expect(grants).toHaveLength(0);
+  });
+
+  it("removing a person closes every brand to them and keeps their own record", async () => {
+    expect(await removeMember(t.db, { ...as("owner"), memberId: id.editorM! })).toBe("removed");
+    expect(await brandsOf("editor@a.test")).toEqual([]);
+    expect(await userExistsByEmail(t.db, "editor@a.test")).toBe(true);
+    expect(await removeMember(t.db, { ...as("owner"), memberId: id.editorM! })).toBe("not_found");
+  });
+});

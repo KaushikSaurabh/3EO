@@ -688,6 +688,18 @@ h3 { font: 650 15px/1.4 inherit; margin: 0; }
 .reports-export a { text-decoration: none; }
 .reports-page .studio-content.report { border-top: 0; padding-top: 0; }
 
+.people-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
+.people-form label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
+.people-form input[type="email"], .people-form input[type="text"], .people-form select { min-height: 36px; min-width: 200px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; }
+.people-brands { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; min-height: 36px; }
+.people-brands legend { font-size: 12px; color: var(--muted); padding: 0; margin-bottom: 6px; }
+.people-brands label { flex-direction: row; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); }
+.people-change > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--accent); width: fit-content; }
+.people-change[open] > summary { margin-bottom: 10px; }
+.people-notice { font-size: 13px; margin: 0 0 16px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); }
+.people-notice-ok { color: var(--green); }
+.people-notice-bad { color: var(--red); }
+
 /* Print and save as PDF: the report alone, on white, without the app around it. */
 @page { size: A4; margin: 14mm 12mm; }
 @media print {

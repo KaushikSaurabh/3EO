@@ -2,13 +2,27 @@ import { db } from "@/lib/db";
 import { fetchPilotTenant } from "@/lib/tenant-data";
 import { fetchOrganizationView, ROLE_ACCESS } from "@/lib/organization-data";
 import { timestamp } from "@/lib/finding-presentation";
-import { canManageOrganization } from "@/lib/auth-data";
+import { canManageOrganization, type OrgRole } from "@/lib/auth-data";
+import { getCurrentUser } from "@/lib/auth";
+import { PEOPLE_NOTICE, isPeopleResult } from "@/lib/people-admin";
+import { addMemberAction, changeMemberAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
 const roleLabel = (role: string) => role.charAt(0).toUpperCase() + role.slice(1);
 
-export default async function PeopleSettingsPage() {
+// Role and brand choices, shared by the add form and each person's change form.
+function Access({ roles, brands, role, brandIds }: { roles: OrgRole[]; brands: Array<{ id: string; name: string }>; role: OrgRole; brandIds: string[] }) {
+  return <>
+    <label>Role<select name="role" defaultValue={role}>{roles.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>)}</select></label>
+    <fieldset className="people-brands">
+      <legend>Brands, for editors and viewers</legend>
+      {brands.map((b) => <label key={b.id}><input type="checkbox" name="brand" value={b.id} defaultChecked={brandIds.includes(b.id) || brands.length === 1} /> {b.name}</label>)}
+    </fieldset>
+  </>;
+}
+
+export default async function PeopleSettingsPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> } = {}) {
   const tenant = await fetchPilotTenant(db);
   if (!tenant) return <div><h1>No brand available</h1><p className="finding-muted">Your account has not been given access to a brand yet.</p></div>;
   // Member and invitee emails are only for owners and admins. Checked before any org query runs.
@@ -17,6 +31,12 @@ export default async function PeopleSettingsPage() {
     <section className="findings-empty"><h2>Only owners and admins can see this</h2><p>Your role in this organization does not include viewing its members.</p></section>
   </div>;
   const view = await fetchOrganizationView(db, tenant.id);
+  const me = await getCurrentUser(db);
+  const result = ((await searchParams) ?? {}).people;
+  const notice = isPeopleResult(result) ? PEOPLE_NOTICE[result] : null;
+  // Only an owner can give the owner role, and only an owner can change an owner.
+  const roles: OrgRole[] = tenant.role === "owner" ? ["owner", "admin", "editor", "viewer"] : ["admin", "editor", "viewer"];
+  const canChange = (member: { userId: string; role: OrgRole }) => member.userId !== me?.id && (member.role !== "owner" || tenant.role === "owner");
 
   return <div className="findings-page activity-page">
     <header className="findings-heading">
@@ -32,15 +52,37 @@ export default async function PeopleSettingsPage() {
       <div className="activity-tile"><div className="activity-tile-label">Pending invitations</div><div className="activity-tile-value">{view.invites.filter((i) => !i.expired).length}</div><div className="activity-tile-meta">{view.invites.some((i) => i.expired) ? `${view.invites.filter((i) => i.expired).length} expired` : "Waiting to be accepted"}</div></div>
     </section>
 
+    {notice ? <p role={notice.ok ? "status" : "alert"} className={`people-notice ${notice.ok ? "people-notice-ok" : "people-notice-bad"}`}>{notice.text}</p> : null}
+
+    {view.organization ? <section className="activity-panel">
+      <h2>Add a person</h2>
+      <form action={addMemberAction} className="people-form">
+        <label>Email<input type="email" name="email" required maxLength={254} autoComplete="off" /></label>
+        <label>Name (optional)<input type="text" name="name" maxLength={120} autoComplete="off" /></label>
+        <Access roles={roles} brands={view.brands} role="viewer" brandIds={[]} />
+        <button type="submit" className="findings-button">Add person</button>
+      </form>
+      <p className="activity-note">They sign in from the sign-in page with this email address. Owners and admins reach every brand; editors and viewers reach only the brands ticked.</p>
+    </section> : null}
+
     <section className="finding-section">
       <h2>Members</h2>
       {view.members.length ? <div className="findings-table-wrap" tabIndex={0} role="region" aria-label="Members">
         <table className="findings-table">
-          <thead><tr><th scope="col">Person</th><th scope="col">Role</th><th scope="col">Brands</th></tr></thead>
+          <thead><tr><th scope="col">Person</th><th scope="col">Role</th><th scope="col">Brands</th><th scope="col">Manage</th></tr></thead>
           <tbody>{view.members.map(member => <tr key={member.id}>
             <td>{member.name ?? member.email}{member.name ? <><br /><span className="finding-muted">{member.email}</span></> : null}</td>
             <td>{roleLabel(member.role)}</td>
             <td>{member.brandNames === "all" ? "All brands" : member.brandNames.length ? member.brandNames.join(", ") : <span className="finding-muted">No brands assigned</span>}</td>
+            <td>{member.userId === me?.id ? <span className="finding-muted">You</span> : canChange(member) ? <details className="people-change">
+              <summary>Change<span className="visually-hidden"> {member.name ?? member.email}</span></summary>
+              <form action={changeMemberAction} className="people-form">
+                <input type="hidden" name="member" value={member.id} />
+                <Access roles={roles} brands={view.brands} role={member.role} brandIds={member.brandIds} />
+                <button type="submit" name="intent" value="save" className="findings-button">Save</button>
+                <button type="submit" name="intent" value="remove" className="findings-button overview-button-quiet">Remove from organization</button>
+              </form>
+            </details> : <span className="finding-muted">Owner only</span>}</td>
           </tr>)}</tbody>
         </table>
       </div> : <section className="findings-empty">

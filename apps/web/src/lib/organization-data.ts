@@ -6,7 +6,7 @@ export type OrgRole = "owner" | "admin" | "editor" | "viewer";
 export interface OrganizationView {
   organization: { id: string; name: string; createdAt: Date } | null;
   brands: Array<{ id: string; name: string }>;
-  members: Array<{ id: string; email: string; name: string | null; role: OrgRole; brandNames: string[] | "all" }>;
+  members: Array<{ id: string; userId: string; email: string; name: string | null; role: OrgRole; brandNames: string[] | "all"; brandIds: string[] }>;
   invites: Array<{ id: string; email: string; role: OrgRole; invitedBy: string; expiresAt: Date; expired: boolean }>;
 }
 
@@ -14,8 +14,7 @@ export interface OrganizationView {
 // The organization is resolved ONLY from that brand's organization_id, never from
 // a URL or client value, so one organization's people can't be reached through
 // another's page. These tables have no RLS (identity tables), so this server-side
-// resolution is the access boundary. There is no sign-in yet; once there is, the
-// caller must check the viewer's membership before calling this.
+// resolution is the access boundary. The caller checks the viewer's role before calling this.
 export async function fetchOrganizationView(db: Kysely<Database>, tenantId: string): Promise<OrganizationView> {
   const tenant = await db.selectFrom("tenants").select("organization_id").where("id", "=", tenantId).executeTakeFirst();
   if (!tenant?.organization_id) return { organization: null, brands: [], members: [], invites: [] };
@@ -27,7 +26,7 @@ export async function fetchOrganizationView(db: Kysely<Database>, tenantId: stri
   const members = await db
     .selectFrom("organization_members as m")
     .innerJoin("users as u", "u.id", "m.user_id")
-    .select(["m.id", "u.email", "u.name", "m.role"])
+    .select(["m.id", "m.user_id", "u.email", "u.name", "m.role"])
     .where("m.organization_id", "=", orgId)
     .orderBy("u.email")
     .execute();
@@ -37,7 +36,7 @@ export async function fetchOrganizationView(db: Kysely<Database>, tenantId: stri
     ? await db
         .selectFrom("member_brand_access as g")
         .innerJoin("tenants as t", "t.id", "g.tenant_id")
-        .select(["g.organization_member_id", "t.name"])
+        .select(["g.organization_member_id", "g.tenant_id", "t.name"])
         .where("g.organization_member_id", "in", members.map((m) => m.id))
         .execute()
     : [];
@@ -57,6 +56,8 @@ export async function fetchOrganizationView(db: Kysely<Database>, tenantId: stri
     brands,
     members: members.map((m) => ({
       id: m.id,
+      userId: m.user_id,
+      brandIds: grants.filter((g) => g.organization_member_id === m.id).map((g) => g.tenant_id),
       email: m.email,
       name: m.name,
       role: m.role,
