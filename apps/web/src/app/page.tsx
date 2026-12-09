@@ -1,13 +1,12 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { db } from "@/lib/db";
 import { fetchOverviewData, fetchOverviewExtras, type CoverageItem, type PeriodFigure, type TrendPoint } from "@/lib/overview-data";
 import { fetchArticleUsage } from "@/lib/article-requests";
-import { Sparkline } from "@/components/Sparkline";
 import { fetchPilotTenant } from "@/lib/tenant-data";
 import { canManageOrganization } from "@/lib/auth-data";
 import { buildActivity, fetchActivityRaw } from "@/lib/activity-data";
 import { monthYear, shortDate } from "@/lib/report-view";
-import { MetricTrend } from "@/components/AnalyticsPage";
 
 // Live figures, rendered per request, never pre-rendered or cached at build time.
 export const dynamic = "force-dynamic";
@@ -24,7 +23,7 @@ function Change({ figure, lowerIsBetter = false, digits = 0 }: { figure: PeriodF
   if (change === 0) return <div className="activity-tile-change overview-change-flat">Same as the previous 28 days</div>;
   const better = lowerIsBetter ? change < 0 : change > 0;
   return <div className={`activity-tile-change ${better ? "overview-change-good" : "overview-change-bad"}`}>
-    <span aria-hidden="true">{change > 0 ? "▲" : "▼"}</span> {Math.abs(change).toFixed(digits)} {lowerIsBetter ? `places ${better ? "higher" : "lower"}` : change > 0 ? "more" : "fewer"} than the previous 28 days
+    <span aria-hidden="true">{(lowerIsBetter ? better : change > 0) ? "▲" : "▼"}</span> {Math.abs(change).toFixed(digits)} {lowerIsBetter ? `places ${better ? "higher" : "lower"}` : change > 0 ? "more" : "fewer"} than the previous 28 days
   </div>;
 }
 
@@ -46,7 +45,8 @@ function coverageStatus(item: CoverageItem, today: string): { text: string; tone
 }
 
 // A small chart that is one link to the section holding the full figures. Hovering a point names its date and value.
-function TrendCard({ href, section, label, points, show, lowerIsBetter = false, empty, note }: { href: string; section: string; label: string; points: TrendPoint[]; show: (v: number) => string; lowerIsBetter?: boolean; empty: string; note?: string }) {
+// `value` replaces the latest reading with a period total; `change` is the line under it.
+function TrendCard({ href, section, label, points, show, lowerIsBetter = false, empty, note, value, change }: { href: string; section: string; label: string; points: TrendPoint[]; show: (v: number) => string; lowerIsBetter?: boolean; empty: string; note?: string; value?: ReactNode; change?: ReactNode }) {
   const first = points[0], last = points[points.length - 1];
   const width = 240, height = 56, pad = 3;
   const values = points.map((p) => p.value);
@@ -58,7 +58,8 @@ function TrendCard({ href, section, label, points, show, lowerIsBetter = false, 
   return <Link href={href} className="activity-panel overview-chart">
     <div className="activity-tile-label">{label}</div>
     {first && last && points.length >= 2 ? <>
-      <div className="overview-chart-value">{show(last.value)}<span>{shortDate(last.date)}</span></div>
+      <div className="overview-chart-value">{value ?? <>{show(last.value)}<span>{shortDate(last.date)}</span></>}</div>
+      {change}
       <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img" aria-label={`${label}, ${shortDate(first.date)} to ${shortDate(last.date)}. ${lowerIsBetter ? "Best" : "Lowest"} ${show(min)}, ${lowerIsBetter ? "worst" : "highest"} ${show(max)}.`}>
         <path d={`M0,${height} L${coords.join(" L")} L${width},${height} Z`} className="overview-chart-area" />
         <path d={`M${coords.join(" L")}`} className="overview-chart-line" vectorEffect="non-scaling-stroke" />
@@ -96,7 +97,7 @@ export default async function OverviewPage() {
   const [data, extras, activityRaw, articles] = await Promise.all([
     fetchOverviewData(db, brand), fetchOverviewExtras(db, brand.id), fetchActivityRaw(db, brand.id, now), fetchArticleUsage(db, brand.id, now),
   ]);
-  const impressionsTrend = [...data.impressionsSeries].sort((a, b) => a.period_date.localeCompare(b.period_date)).slice(-28).map((p) => Number(p.value));
+  const impressions = [...data.impressionsSeries].sort((a, b) => a.period_date.localeCompare(b.period_date)).map((p) => ({ date: p.period_date, value: Number(p.value) }));
   const scoreOf = (pillar: string) => health.pillars.find((p) => p.pillar === pillar)?.score ?? null;
   const activity = activityRaw ? buildActivity(activityRaw, { now, manager: canManageOrganization(brand.role) }) : null;
   const { health, search } = data;
@@ -146,42 +147,26 @@ export default async function OverviewPage() {
         <p className="activity-note overview-formula">How each score is worked out: 50% open issues, 30% recent trends, 20% how current the data is. Each part is out of 100. The overall score is the average of the three areas.</p>
       </section>
 
-      <section className="activity-tiles" aria-label="Search and site speed">
-        <Link href="/search-analytics" className="activity-tile overview-tile-link">
-          <div className="activity-tile-label">Times shown in Google</div>
-          <div className="activity-tile-value overview-with-spark">{search ? whole.format(search.impressions.current) : "No data"}<Sparkline values={impressionsTrend} color="var(--accent)" /></div>
-          {search ? <Change figure={search.impressions} /> : null}
-          <div className="activity-tile-meta">{searchSource}</div>
-        </Link>
-        <Link href="/search-analytics" className="activity-tile overview-tile-link">
-          <div className="activity-tile-label">Clicks from Google</div>
-          <div className="activity-tile-value overview-with-spark">{search ? whole.format(search.clicks.current) : "No data"}<Sparkline values={extras.clicksTrend} color="var(--accent)" /></div>
-          {search ? <Change figure={search.clicks} /> : null}
-          <div className="activity-tile-meta">{searchSource}</div>
-        </Link>
-        <Link href="/search-analytics" className="activity-tile overview-tile-link">
-          <div className="activity-tile-label">Average position in Google (1 is the top)</div>
-          <div className="activity-tile-value overview-with-spark">{search ? search.position.current.toFixed(1) : "No data"}<Sparkline values={extras.positionTrend.map((v) => -v)} color="var(--accent)" /></div>
-          {search ? <Change figure={search.position} lowerIsBetter digits={1} /> : null}
-          <div className="activity-tile-meta">{searchSource}</div>
-        </Link>
-        <Link href="/technical/core-web-vitals" className="activity-tile overview-tile-link">
-          <div className="activity-tile-label">Page speed on phones</div>
-          <div className="activity-tile-value">{data.pageSpeed === null ? "No data" : <>{Math.round(data.pageSpeed)}<span className="overview-of">/100</span></>}</div>
-          <div className="activity-tile-change overview-change-flat">{data.pageSpeed === null ? "" : data.pageSpeed >= 90 ? "Fast" : data.pageSpeed >= 50 ? "Needs work" : "Slow"}</div>
-          <div className="activity-tile-meta">{data.pageSpeedAsOf ? `Google PageSpeed test, ${shortDate(data.pageSpeedAsOf)}` : "Google PageSpeed test"}</div>
-        </Link>
+      <section aria-label="Trends">
+        <h2 className="overview-section-title">Trends</h2>
+        <div className="overview-charts">
+          <TrendCard href="/search-analytics" section="Search analytics" label="Times shown in Google" points={impressions} show={(v) => whole.format(v)} empty="The line appears after the second day of data."
+            value={search ? <>{whole.format(search.impressions.current)}<span>last 28 days</span></> : undefined} change={search ? <Change figure={search.impressions} /> : undefined} note={searchSource} />
+          <TrendCard href="/search-analytics" section="Search analytics" label="Clicks from Google" points={extras.charts.clicks} show={(v) => whole.format(v)} empty="The line appears after the second day of data."
+            value={search ? <>{whole.format(search.clicks.current)}<span>last 28 days</span></> : undefined} change={search ? <Change figure={search.clicks} /> : undefined} note={searchSource} />
+          <TrendCard href="/search-analytics" section="Search analytics" label="Average position in Google" points={extras.charts.position} show={(v) => v.toFixed(1)} lowerIsBetter empty="The line appears after the second day of data."
+            value={search ? <>{search.position.current.toFixed(1)}<span>last 28 days</span></> : undefined} change={search ? <Change figure={search.position} lowerIsBetter digits={1} /> : undefined} note="1 is the top result, so a rising line is an improvement." />
+          <TrendCard href="/search-analytics" section="Search analytics" label="Share of views that became clicks" points={extras.charts.clickRate} show={(v) => `${(v * 100).toFixed(1)}%`} empty="The line appears after the second day of data." />
+          <TrendCard href="/ga4-analytics" section="GA4 analytics" label="Visits to the site" points={extras.charts.visits} show={(v) => whole.format(v)} empty="The line appears after the second reading." />
+          <TrendCard href="/technical/core-web-vitals" section="Core Web Vitals" label="Page speed on phones, out of 100" points={extras.charts.phoneSpeed} show={(v) => whole.format(v)} empty="The line appears after the second test."
+            change={data.pageSpeed === null ? undefined : <div className="activity-tile-change overview-change-flat">{data.pageSpeed >= 90 ? "Fast" : data.pageSpeed >= 50 ? "Needs work" : "Slow"}</div>} note={data.pageSpeedAsOf ? `Google PageSpeed test, ${shortDate(data.pageSpeedAsOf)}` : "Google PageSpeed test"} />
+          <TrendCard href="/activity" section="Activity" label="Checks completed, by day" points={(activity?.days ?? []).map((d) => ({ date: d.key, value: d.completed }))} show={(v) => whole.format(v)} empty="No checks have run yet." />
+          <TrendCard href="/composite-health" section="Composite health" label="Health score, out of 100" points={extras.charts.health} show={(v) => whole.format(v)} empty="The line appears after the second score." />
+        </div>
       </section>
 
       <div className="activity-split">
         <div>
-        <section className="activity-panel overview-trend">
-          <MetricTrend
-            metric={{ key: "gsc_impressions", label: "Times shown in Google, by day", description: `How often the site appeared in Google results${search ? `, up to ${shortDate(search.through)}` : ""}.`, format: "number", color: "var(--accent)" }}
-            series={data.impressionsSeries}
-          />
-          <p className="activity-note"><Link href="/search-analytics">Open Search analytics →</Link></p>
-        </section>
         <section className="activity-panel">
           <h2>What to fix first</h2>
           {data.topIssues.length ? <>
@@ -196,6 +181,17 @@ export default async function OverviewPage() {
             </ul>
             <p className="activity-note">Most urgent first. <Link href="/opportunities">Open the work queue for all {count(data.openIssues, "open issue")}</Link></p>
           </> : <p className="finding-muted">No open issues on the site.</p>}
+        </section>
+        <section className="activity-panel">
+          <h2>Work done for you</h2>
+          {activity && activity.hasAnyRun ? <>
+            <dl className="overview-work">
+              <div><dt>Checks completed</dt><dd>{whole.format(activity.totals.completed)}</dd></div>
+              <div><dt>Drafts and reports prepared</dt><dd>{whole.format(activity.totals.prepared)}</dd></div>
+              <div><dt>Issues resolved</dt><dd>{whole.format(activity.totals.resolvedIssues)}</dd></div>
+            </dl>
+            <p className="activity-note">Last 30 days.{activity.summary.nextCheck ? ` Next check: ${activity.summary.nextCheck}.` : ""} <Link href="/activity">See all activity</Link></p>
+          </> : <p className="finding-muted">No checks have run yet.{activity?.summary.nextCheck ? ` The first checks are scheduled for ${activity.summary.nextCheck}.` : ""}</p>}
         </section>
         </div>
 
@@ -239,31 +235,8 @@ export default async function OverviewPage() {
           <p className="activity-note"><Link href="/technical/core-web-vitals">Core Web Vitals</Link></p>
         </section>
 
-        <section className="activity-panel">
-          <h2>Work done for you</h2>
-          {activity && activity.hasAnyRun ? <>
-            <dl className="overview-work">
-              <div><dt>Checks completed</dt><dd>{whole.format(activity.totals.completed)}</dd></div>
-              <div><dt>Drafts and reports prepared</dt><dd>{whole.format(activity.totals.prepared)}</dd></div>
-              <div><dt>Issues resolved</dt><dd>{whole.format(activity.totals.resolvedIssues)}</dd></div>
-            </dl>
-            <p className="activity-note">Last 30 days.{activity.summary.nextCheck ? ` Next check: ${activity.summary.nextCheck}.` : ""} <Link href="/activity">See all activity</Link></p>
-          </> : <p className="finding-muted">No checks have run yet.{activity?.summary.nextCheck ? ` The first checks are scheduled for ${activity.summary.nextCheck}.` : ""}</p>}
-        </section>
         </div>
       </div>
-
-      <section aria-label="Trends">
-        <h2 className="overview-section-title">Trends</h2>
-        <div className="overview-charts">
-          <TrendCard href="/search-analytics" section="Search analytics" label="Average position in Google" points={extras.charts.position} show={(v) => v.toFixed(1)} lowerIsBetter empty="The line appears after the second day of data." note="1 is the top result, so a rising line is an improvement." />
-          <TrendCard href="/search-analytics" section="Search analytics" label="Share of views that became clicks" points={extras.charts.clickRate} show={(v) => `${(v * 100).toFixed(1)}%`} empty="The line appears after the second day of data." />
-          <TrendCard href="/ga4-analytics" section="GA4 analytics" label="Visits to the site" points={extras.charts.visits} show={(v) => whole.format(v)} empty="The line appears after the second reading." />
-          <TrendCard href="/technical/core-web-vitals" section="Core Web Vitals" label="Page speed on phones, out of 100" points={extras.charts.phoneSpeed} show={(v) => whole.format(v)} empty="The line appears after the second test." />
-          <TrendCard href="/activity" section="Activity" label="Checks completed, by day" points={(activity?.days ?? []).map((d) => ({ date: d.key, value: d.completed }))} show={(v) => whole.format(v)} empty="No checks have run yet." />
-          <TrendCard href="/composite-health" section="Composite health" label="Health score, out of 100" points={extras.charts.health} show={(v) => whole.format(v)} empty="The line appears after the second score." />
-        </div>
-      </section>
 
       <section className="activity-panel">
         <h2>Everything being watched</h2>

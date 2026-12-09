@@ -42,8 +42,8 @@ const EXTRAS = {
     { pillar: "GEO", items: [{ label: "AI citation tracking", href: "/ai/citation-tracking", issues: 0, urgent: false, drafts: 0, checked: false, sample: false, firstCheck: "2999-01-05" }] },
   ],
   vitals: { lcp: 4200, inp: 30, cls: 0.3 },
-  clicksTrend: [0, 1, 0, 2], positionTrend: [14, 12, 11, 10],
   charts: {
+    clicks: [{ date: "2026-12-04", value: 1 }, { date: "2026-12-05", value: 2 }],
     position: [{ date: "2026-12-04", value: 14.2 }, { date: "2026-12-05", value: 9.5 }],
     clickRate: [{ date: "2026-12-04", value: 0.02 }, { date: "2026-12-05", value: 0.071 }],
     visits: [], phoneSpeed: [{ date: "2026-12-05", value: 68 }, { date: "2026-12-06", value: 71 }],
@@ -119,7 +119,8 @@ describe("Overview: the whole project at a glance", () => {
     const html = await render();
     const page = text(html);
     for (const href of ["/search-analytics", "/ga4-analytics", "/technical/core-web-vitals", "/activity", "/composite-health"]) expect(html, href).toMatch(new RegExp(`<a class="[^"]*overview-chart[^"]*" href="${href}"|<a href="${href}" class="[^"]*overview-chart`));
-    expect(html).toMatch(/<a[^>]*overview-tile-link[^>]*>[\s\S]*?Times shown in Google/);
+    expect(html).not.toContain("overview-tile-link");
+    expect(html.match(/activity-tile-label">Times shown in Google/g)).toHaveLength(1);
     expect(page).toContain("5 Dec 2026: 7.1%");
     expect(page).toContain("Best 9.5, worst 14.2");
     expect(page).toContain("80 on 30 Nov 2026. The line appears after the second score.");
@@ -144,7 +145,7 @@ describe("Overview: the whole project at a glance", () => {
   it("a new brand with no score, no search data and no checks still reads as a page", async () => {
     mocks.overview.mockResolvedValue({ ...DATA, health: { overall: null, asOf: null, pillars: DATA.health.pillars.map((p) => ({ ...p, score: null, heldBackBy: null, limited: false })) }, search: null, impressionsSeries: [], pageSpeed: null, openIssues: 0, topIssues: [], latestReport: null });
     mocks.activity.mockResolvedValue({ ...ACTIVITY, hasAnyRun: false, runs: [], pendingDrafts: 0, pendingReports: 0, openIssues: 0 });
-    mocks.extras.mockResolvedValue({ coverage: EXTRAS.coverage.map((c) => ({ ...c, items: [] })), vitals: { lcp: null, inp: null, cls: null }, clicksTrend: [], positionTrend: [], charts: { position: [], clickRate: [], visits: [], phoneSpeed: [], health: [] } });
+    mocks.extras.mockResolvedValue({ coverage: EXTRAS.coverage.map((c) => ({ ...c, items: [] })), vitals: { lcp: null, inp: null, cls: null }, charts: { clicks: [], position: [], clickRate: [], visits: [], phoneSpeed: [], health: [] } });
     const page = text(await render());
     expect(page).toContain("No open issues on the site.");
     expect(page).toContain("The first health score is worked out after the first month of checks.");

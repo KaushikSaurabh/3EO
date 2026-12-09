@@ -164,10 +164,8 @@ export interface OverviewExtras {
   // Phone page-speed readings, latest. LCP and INP in milliseconds, CLS unitless.
   vitals: { lcp: number | null; inp: number | null; cls: number | null };
   // Last 28 daily values, oldest first, for the small trend lines.
-  clicksTrend: number[];
-  positionTrend: number[];
   // Up to 90 dated values each, oldest first, for the charts that open their own section.
-  charts: { position: TrendPoint[]; clickRate: TrendPoint[]; visits: TrendPoint[]; phoneSpeed: TrendPoint[]; health: TrendPoint[] };
+  charts: { clicks: TrendPoint[]; position: TrendPoint[]; clickRate: TrendPoint[]; visits: TrendPoint[]; phoneSpeed: TrendPoint[]; health: TrendPoint[] };
 }
 export interface TrendPoint { date: string; value: number }
 
@@ -188,9 +186,6 @@ export async function fetchOverviewExtras(db: Kysely<Database>, tenantId: string
       const row = await trx.selectFrom("metrics").select("value").where("tenant_id", "=", tenantId).where("metric_key", "=", key).where("dimensions_hash", "=", "mobile_lab").orderBy("period_date", "desc").limit(1).executeTakeFirst();
       return row && Number.isFinite(Number(row.value)) ? Number(row.value) : null;
     };
-    const trend = async (key: string) => (await trx.selectFrom("metrics").select(["period_date", "value"]).where("tenant_id", "=", tenantId).where("metric_key", "=", key).orderBy("period_date", "desc").limit(PERIOD_DAYS).execute())
-      .map((p) => Number(p.value)).filter(Number.isFinite).reverse();
-
     const history = async (key: string, hash?: string): Promise<TrendPoint[]> => {
       let query = trx.selectFrom("metrics").select(["period_date", "value"]).where("tenant_id", "=", tenantId).where("metric_key", "=", key);
       if (hash) query = query.where("dimensions_hash", "=", hash);
@@ -221,11 +216,9 @@ export async function fetchOverviewExtras(db: Kysely<Database>, tenantId: string
     return {
       coverage,
       vitals: { lcp: await latest("psi_lcp"), inp: await latest("psi_inp"), cls: await latest("psi_cls") },
-      clicksTrend: await trend("gsc_clicks"),
-      positionTrend: await trend("gsc_position"),
       charts: {
         // Position 0 means the site was not shown that day: there is no position to plot.
-        position: (await history("gsc_position")).filter((p) => p.value > 0), clickRate: await history("gsc_ctr"), visits: await history("ga4_sessions"),
+        clicks: await history("gsc_clicks"), position: (await history("gsc_position")).filter((p) => p.value > 0), clickRate: await history("gsc_ctr"), visits: await history("ga4_sessions"),
         phoneSpeed: await history("psi_performance_score", "mobile_lab"), health: await history("health_score_overall"),
       },
     };
