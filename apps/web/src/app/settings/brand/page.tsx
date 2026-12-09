@@ -7,6 +7,7 @@ import { SETUP_ERROR, buildSetupDraft, fetchSavedSetup, fetchSuggestion, isSetup
 import { BrandSetupForm } from "@/components/BrandSetupForm";
 import { SourceSuggestions } from "@/components/SourceSuggestions";
 import { SOURCE_NOTICE, fetchSourceSuggestions, isDecisionResult } from "@/lib/source-suggestions";
+import { checkFor } from "@/lib/activity-data";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export default async function BrandSettingsPage({ searchParams }: { searchParams
   const sourceSuggestions = canManageOrganization(tenant.role) ? await fetchSourceSuggestions(db, tenant.id) : [];
   const query = (await searchParams) ?? {};
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-  const outcome = one(query.setup) === "saved" ? { ok: true, text: "Setup saved. Tasks that were waiting on these settings can run at their next scheduled tick." }
+  const outcome = one(query.setup) === "saved" ? { ok: true, text: "Setup saved. Checks that were waiting on these settings run at their next scheduled time." }
     : one(query.setup) === "forbidden" ? { ok: false, text: "Your role cannot change the brand setup." }
     : one(query.setup) === "invalid" ? { ok: false, text: isSetupErrorCode(one(query.code)) ? SETUP_ERROR[one(query.code) as SetupErrorCode] : "That setup is not valid." }
     : null;
@@ -33,13 +34,18 @@ export default async function BrandSettingsPage({ searchParams }: { searchParams
   const missing = new Set(config.filter(item => !item.optional && !item.soft && absent(item)).map(item => `${item.provider}/${item.type}`));
   const group = (pick: (item: ConfigRow) => boolean) => {
     const map = new Map<string, string[]>();
-    for (const item of config) if (pick(item) && absent(item)) for (const task of item.usedBy) map.set(task, [...(map.get(task) ?? []), item.label]);
+    // Keyed by the check's own name, so two internal jobs behind one page show as one line.
+    for (const item of config) if (pick(item) && absent(item)) for (const task of item.usedBy) {
+      const name = checkFor(task).label;
+      map.set(name, Array.from(new Set([...(map.get(name) ?? []), item.label])));
+    }
     return Array.from(map).sort(([a], [b]) => a.localeCompare(b));
   };
   const blocked = group(item => !item.optional && !item.soft);
   const reduced = group(item => !!item.soft);
   const configuredCount = brand.config.filter(item => item.value).length;
-  const writingSpend = brand.spendThisMonth.filter((row) => row.source === "llm").reduce((sum, row) => sum + Number(row.usd), 0);
+  const checksUsing = (item: ConfigRow) => new Set(item.usedBy.map((task) => checkFor(task).label)).size;
+  const cadence = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 
   return <div className="findings-page content-workspace">
     <header className="findings-heading">
@@ -51,18 +57,18 @@ export default async function BrandSettingsPage({ searchParams }: { searchParams
       <aside className="drafting-rail">
         <span className="drafting-rail-eyebrow">Settings in place</span>
         <div className="drafting-rail-stat">{configuredCount}/{brand.config.length}</div>
-        <p className="drafting-rail-note">{missing.size === 0 ? "Every required setting is in place." : `${missing.size} required ${missing.size === 1 ? "setting is" : "settings are"} missing.`} Stored is not the same as verified: no connection check has been recorded.</p>
-        <h2>Tasks that cannot run</h2>
-        {blocked.length === 0 ? <p className="monitor-rail-empty">No task is waiting on a missing setting.</p> : <ul className="monitor-severity-list">
+        <p className="drafting-rail-note">{missing.size === 0 ? "Every required setting is in place." : `${missing.size} required ${missing.size === 1 ? "setting is" : "settings are"} missing.`}</p>
+        <h2>Checks that cannot run</h2>
+        {blocked.length === 0 ? <p className="monitor-rail-empty">No check is waiting on a missing setting.</p> : <ul className="monitor-severity-list">
           {blocked.map(([task, labels]) => <li key={task}>
-            <span><code>{task}</code><br /><span className="finding-muted">needs {labels.join(", ").toLowerCase()}</span></span>
+            <span>{task}<br /><span className="finding-muted">needs {labels.join(", ").toLowerCase()}</span></span>
           </li>)}
         </ul>}
         {reduced.length ? <>
           <h2>Running with reduced scope</h2>
           <ul className="monitor-severity-list">
             {reduced.map(([task, labels]) => <li key={task}>
-              <span><code>{task}</code><br /><span className="finding-muted">no {labels.join(", ").toLowerCase()}</span></span>
+              <span>{task}<br /><span className="finding-muted">no {labels.join(", ").toLowerCase()}</span></span>
             </li>)}
           </ul>
         </> : null}
@@ -81,12 +87,12 @@ export default async function BrandSettingsPage({ searchParams }: { searchParams
           <h2>Sources and settings</h2>
           <div className="findings-table-wrap" tabIndex={0} role="region" aria-label="Sources and settings">
             <table className="findings-table">
-              <thead><tr><th scope="col">Setting</th><th scope="col">Stored value</th><th scope="col">Status</th><th scope="col">Needed by</th></tr></thead>
+              <thead><tr><th scope="col">Setting</th><th scope="col">Value</th><th scope="col">Status</th><th scope="col">Needed by</th></tr></thead>
               <tbody>{brand.config.map(item => <tr key={`${item.provider}/${item.type}`}>
-                <td>{item.label}{item.optional ? <span className="finding-muted"> (optional)</span> : null}<br /><code>{item.provider}/{item.type}</code></td>
+                <td>{item.label}{item.optional ? <span className="finding-muted"> (optional)</span> : null}</td>
                 <td style={{ maxWidth: 320, overflowWrap: "anywhere" }}>{item.value ?? <span className="finding-muted">Not set</span>}</td>
-                <td>{item.value ? (item.verifiedAt ? `Verified ${timestamp(item.verifiedAt)}` : "Stored, not verified") : item.optional ? "Not set" : item.soft ? "Not set, reduced scope" : "Missing"}</td>
-                <td title={item.usedBy.join(", ")}>{item.usedBy.length} {item.usedBy.length === 1 ? "task" : "tasks"}</td>
+                <td>{item.value ? (item.verifiedAt ? `Verified ${timestamp(item.verifiedAt)}` : "Saved") : item.optional ? "Not set" : item.soft ? "Not set, reduced scope" : "Missing"}</td>
+                <td>{checksUsing(item)} {checksUsing(item) === 1 ? "check" : "checks"}</td>
               </tr>)}</tbody>
             </table>
           </div>
@@ -102,16 +108,15 @@ export default async function BrandSettingsPage({ searchParams }: { searchParams
         <section className="finding-section">
           <h2>Automation and limits</h2>
           <dl className="finding-details">
-            <div><dt>Scheduled checks</dt><dd>{brand.scheduledTasks.length} tasks on a schedule</dd></div>
+            <div><dt>Scheduled checks</dt><dd>{brand.scheduledTasks.length} checks on a schedule</dd></div>
             <div><dt>Drafted content</dt><dd>Always held for human approval. Nothing is published automatically.</dd></div>
-            <div><dt>Paid research</dt><dd>{brand.tierCEnabled ? "Enabled" : "Off"}. {brand.tierCRunsThisMonth} of {brand.tierCMonthlyTaskRuns} paid task runs used this month. Paid tasks do not start when this is off or the allowance is used up, and resume next month. A task that is blocked shows as a finding.</dd></div>
-            <div><dt>AI writing</dt><dd>Spent this month ${writingSpend.toFixed(2)}. No budget is set for writing.</dd></div>
+            <div><dt>Paid research</dt><dd>{brand.tierCEnabled ? "Enabled" : "Off"}. {brand.tierCRunsThisMonth} of {brand.tierCMonthlyTaskRuns} runs used this month. When this is off or the allowance is used up, these checks pause and resume next month.</dd></div>
           </dl>
-          {brand.scheduledTasks.length ? <details className="finding-nested" style={{ marginTop: 16 }}><summary>Show all {brand.scheduledTasks.length} task schedules</summary><div className="findings-table-wrap" tabIndex={0} role="region" aria-label="Task schedules" style={{ marginTop: 12 }}>
+          {brand.scheduledTasks.length ? <details className="finding-nested" style={{ marginTop: 16 }}><summary>Show all {brand.scheduledTasks.length} schedules</summary><div className="findings-table-wrap" tabIndex={0} role="region" aria-label="Schedules" style={{ marginTop: 12 }}>
             <table className="findings-table">
-              <thead><tr><th scope="col">Task</th><th scope="col">Cadence</th><th scope="col">Last run</th><th scope="col">Next run</th></tr></thead>
+              <thead><tr><th scope="col">Check</th><th scope="col">How often</th><th scope="col">Last run</th><th scope="col">Next run</th></tr></thead>
               <tbody>{brand.scheduledTasks.map(row => <tr key={row.task_id}>
-                <td><code>{row.task_id}</code></td><td>{row.cadence}</td>
+                <td>{checkFor(row.task_id).label}</td><td>{cadence(row.cadence)}</td>
                 <td className="finding-date">{timestamp(row.last_run_at)}</td><td className="finding-date">{timestamp(row.next_run_at)}</td>
               </tr>)}</tbody>
             </table>

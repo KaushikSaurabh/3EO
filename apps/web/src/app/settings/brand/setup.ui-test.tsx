@@ -85,15 +85,16 @@ describe("brand setup review form", () => {
 });
 
 describe("paid research budget line", () => {
-  it("states the paid-run allowance and what is used, and shows AI writing spend separately", async () => {
+  it("states the paid-run allowance and what is used, in runs and never in money", async () => {
     mocks.settings.mockResolvedValue({
       ...settings, tierCEnabled: true, tierCMonthlyTaskRuns: 20, tierCRunsThisMonth: 3,
       spendThisMonth: [{ source: "dataforseo", usd: "1.25" }, { source: "elmo", usd: "0.50" }, { source: "llm", usd: "3.40" }],
     });
     const html = await render("owner");
-    expect(html).toContain("3 of 20 paid task runs used this month.");
-    expect(html).toContain("Paid tasks do not start when this is off or the allowance is used up");
-    expect(html).toContain("Spent this month $3.40. No budget is set for writing.");
+    expect(html).toContain("3 of 20 runs used this month.");
+    expect(html).toContain("these checks pause and resume next month");
+    // Work is counted, not money: no amount and no supplier name reaches a page a client can open.
+    expect(html).not.toMatch(/\$\d|3\.40|dataforseo|elmo/i);
     expect(html).not.toContain("not yet enforced");
   });
 });
