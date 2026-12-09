@@ -122,7 +122,9 @@ describe("Overview: the whole project at a glance", () => {
     expect(html.match(/activity-tile-label">Times shown in Google/g)).toHaveLength(1);
     expect(page).toContain("5 Dec 2026: 7.1%");
     expect(page).toContain("Best 9.5, worst 14.2");
-    expect(page).toContain("80 on 30 Nov 2026. The line appears after the second score.");
+    // The health panel at the top is the only place the score appears, and checks are counted in "Work done for you".
+    expect(html.match(/overview-chart"/g)).toHaveLength(6);
+    expect(page).not.toMatch(/Health score, out of 100|Checks completed, by day/);
     expect(page).toContain("Visits to the site The line appears after the second reading.");
   });
 
