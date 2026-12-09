@@ -167,7 +167,8 @@ export interface OverviewExtras {
   // Up to 90 dated values each, oldest first, for the charts that open their own section.
   charts: { clicks: TrendPoint[]; position: TrendPoint[]; clickRate: TrendPoint[]; visits: TrendPoint[]; phoneSpeed: TrendPoint[] };
 }
-export interface TrendPoint { date: string; value: number }
+import type { TrendPoint } from "@/components/TrendCard";
+export type { TrendPoint };
 
 export async function fetchOverviewExtras(db: Kysely<Database>, tenantId: string): Promise<OverviewExtras> {
   return withTenant(db, tenantId, async (trx) => {

@@ -7,12 +7,14 @@ import { ArtifactStatus } from "@/components/ArtifactStatus";
 import { MonthlyReportView } from "@/components/MonthlyReportView";
 import { AuditReportView } from "@/components/AuditReportView";
 import { PrintButton } from "@/components/PrintButton";
+import { TrendCard } from "@/components/TrendCard";
 import { TIER_TEXT, describeChange, formatValue, periodLabel, plural, type ReportMetric, type Tier } from "@/lib/report-view";
 
 export const dynamic = "force-dynamic";
 
 const TIERS: Tier[] = ["attention", "worth", "info"];
 const MONTHS_OFFERED = 4;
+const whole = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 const hrefFor = (p: Period) => `/reports?from=${p.start}&to=${p.end}`;
 
 function Movers({ title, metrics, tone, none }: { title: string; metrics: ReportMetric[]; tone: "good" | "bad"; none: string }) {
@@ -57,6 +59,12 @@ export default async function ReportsPage({ searchParams }: { searchParams?: Pro
   ];
   const chosen = (p: Period) => p.start === period.start && p.end === period.end;
 
+  // The period's own figure for a chart's heading, so the card and the table below never disagree.
+  const total = (key: string, dimension?: string) => {
+    const m = figures.sections.flatMap((s) => s.metrics).find((x) => x.key === key && (!dimension || x.dimension?.toLowerCase() === dimension));
+    return m && m.current !== null ? <>{formatValue(m.unit, m.current)}<span>in this period</span></> : undefined;
+  };
+
   // Biggest change first. Figures from sample data are never compared, so they are never a mover.
   const moved = (direction: "better" | "worse") => figures.sections.flatMap((s) => s.metrics)
     .filter((m) => m.direction === direction && !m.sample)
@@ -85,7 +93,7 @@ export default async function ReportsPage({ searchParams }: { searchParams?: Pro
       {choices.map((c) => <Link key={c.label} href={hrefFor(c.period)} aria-current={chosen(c.period) ? "page" : undefined}>{c.label}</Link>)}
     </nav>
     <div className="reports-controls print-hide">
-      <form action="/reports" method="get" className="findings-filters">
+      <form action="/reports" method="get" className="reports-dates">
         <label>From<input type="date" name="from" defaultValue={period.start} max={todayIso} required /></label>
         <label>To<input type="date" name="to" defaultValue={period.end} max={todayIso} required /></label>
         <button type="submit" className="findings-button">Show these dates</button>
@@ -101,6 +109,18 @@ export default async function ReportsPage({ searchParams }: { searchParams?: Pro
       <div className="activity-tile"><div className="activity-tile-label">Figures that declined</div><div className="activity-tile-value">{h.declinedMetricsCount}</div><div className="activity-tile-meta">{h.unchangedMetricsCount} did not change</div></div>
       <div className="activity-tile"><div className="activity-tile-label">Open issues at the end</div><div className="activity-tile-value">{open}</div><div className="activity-tile-meta">{work.newIssues} found, {work.resolved} resolved in the period</div></div>
       <div className="activity-tile"><div className="activity-tile-label">Checks completed</div><div className="activity-tile-value">{work.checks}</div><div className="activity-tile-meta">{plural(work.prepared, "draft or report", "drafts and reports")} prepared</div></div>
+    </section>
+
+    <section aria-label="Day by day">
+      <h2 className="overview-section-title">Day by day</h2>
+      <div className="overview-charts">
+        <TrendCard href="/search-analytics" section="Search analytics" label="Times shown in Google" points={report.charts.impressions} show={(v) => whole.format(v)} empty="Fewer than two days of data in this period." value={total("gsc_impressions")} />
+        <TrendCard href="/search-analytics" section="Search analytics" label="Clicks from Google" points={report.charts.clicks} show={(v) => whole.format(v)} empty="Fewer than two days of data in this period." value={total("gsc_clicks")} />
+        <TrendCard href="/search-analytics" section="Search analytics" label="Average position in Google" points={report.charts.position} show={(v) => v.toFixed(1)} lowerIsBetter empty="Fewer than two days of data in this period." value={total("gsc_position")} note="1 is the top result, so a rising line is an improvement." />
+        <TrendCard href="/search-analytics" section="Search analytics" label="Share of views that became clicks" points={report.charts.clickRate} show={(v) => `${(v * 100).toFixed(1)}%`} empty="Fewer than two days of data in this period." value={total("gsc_ctr")} />
+        <TrendCard href="/ga4-analytics" section="GA4 analytics" label="Visits to the site" points={report.charts.visits} show={(v) => whole.format(v)} empty="Fewer than two readings in this period." value={total("ga4_sessions")} />
+        <TrendCard href="/technical/core-web-vitals" section="Core Web Vitals" label="Page speed on phones, out of 100" points={report.charts.phoneSpeed} show={(v) => whole.format(v)} empty="Fewer than two tests in this period." value={total("psi_performance_score", "mobile")} />
+      </div>
     </section>
 
     <div className="activity-split">

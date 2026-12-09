@@ -57,6 +57,7 @@ const LIVE = {
   audit: { version: 2, period: { start: "2026-09-01", end: "2026-09-30" }, issues: [ISSUE],
     summary: { openIssues: 8, resolvedIssues: 3, newInPeriod: 2, openByTier: { attention: 1, worth: 5, info: 2 }, openByTask: [{ taskId: "sitemap-review", label: "Sitemap", open: 8 }] } },
   work: { checks: 40, prepared: 6, newIssues: 2, resolved: 3 },
+  charts: { impressions: [{ date: "2026-09-01", value: 10 }, { date: "2026-09-02", value: 14 }], clicks: [], position: [], clickRate: [], visits: [], phoneSpeed: [] },
   functions: [{ label: "Sitemap", href: "/technical/sitemap", area: "SEO", checks: 30, newIssues: 2, prepared: 0 }, { label: "Articles", href: "/studio/articles", area: "All areas", checks: 10, newIssues: 0, prepared: 6 }],
 };
 
@@ -93,6 +94,10 @@ describe("Reports entry point and shared JSON review", () => {
     expect(page).toContain("1 figure uses sample data and is not compared.");
     expect(page).toContain("Needs attention 1 Worth fixing 5 For your information 2");
     expect(page).toContain("Function Area Checks completed New issues found Drafts and reports prepared Sitemap SEO 30 2 0 Articles All areas 10 0 6");
+    // A chart per figure for the days in the period; a figure with too few days says so and draws no line.
+    expect(output.match(/overview-chart"/g)).toHaveLength(6);
+    expect(page).toContain("2 Sept 2026: 14");
+    expect(page).toContain("Clicks from Google Fewer than two days of data in this period.");
     // The period in the address is the period in both exports.
     expect(output).toContain('href="/reports/export?from=2026-09-01&amp;to=2026-09-30"');
     expect(output).toContain("Print or save as PDF");

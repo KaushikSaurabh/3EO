@@ -6,6 +6,7 @@ import { AUDIT_TASK_SLUGS, composeAuditReport } from "@3eo/tasks/src/audit-repor
 import { NOT_ISSUES, PAID_DATA_LIVE, checkFor } from "./activity-data";
 import { FIGURE_KINDS } from "./artifact-kinds";
 import type { AuditReportView, MonthlyReportView } from "./report-view";
+import type { TrendPoint } from "@/components/TrendCard";
 
 // A report for any dates, worked out when it is asked for from the same figures and the same rules the
 // monthly reports use. Nothing is stored: the saved monthly reports stay as the approved record.
@@ -46,6 +47,8 @@ export interface LiveReport {
   monthly: MonthlyReportView;
   audit: AuditReportView;
   work: { checks: number; prepared: number; newIssues: number; resolved: number };
+  /** Day-by-day readings inside the period, oldest first. */
+  charts: { impressions: TrendPoint[]; clicks: TrendPoint[]; position: TrendPoint[]; clickRate: TrendPoint[]; visits: TrendPoint[]; phoneSpeed: TrendPoint[] };
   /** One row per function of the app that did anything in the period, busiest first. */
   functions: FunctionRow[];
 }
@@ -55,7 +58,7 @@ export async function fetchLiveReport(db: Kysely<Database>, tenantId: string, pe
   const from = new Date(`${period.start}T00:00:00Z`), until = new Date(Date.parse(`${period.end}T00:00:00Z`) + DAY);
 
   return withTenant(db, tenantId, async (trx) => {
-    const metrics = (a: string, b: string) => trx.selectFrom("metrics").select(["metric_key", "value", "period_date", "dimensions"])
+    const metrics = (a: string, b: string) => trx.selectFrom("metrics").select(["metric_key", "value", "period_date", "dimensions", "dimensions_hash"])
       .where("tenant_id", "=", tenantId).where("period_date", ">=", a).where("period_date", "<=", b).execute();
     const [current, earlier] = await Promise.all([metrics(period.start, period.end), metrics(previous.start, previous.end)]);
 
@@ -73,6 +76,12 @@ export async function fetchLiveReport(db: Kysely<Database>, tenantId: string, pe
       .where("tenant_id", "=", tenantId).where("resolved_at", ">=", from).where("resolved_at", "<", until).where("finding_type", "not in", NOT_ISSUES).executeTakeFirstOrThrow();
     const prepared = await trx.selectFrom("artifacts").select(["run_id", "kind", "status"])
       .where("tenant_id", "=", tenantId).where("generated_at", ">=", from).where("generated_at", "<", until).execute();
+
+    const series = (key: string, hash?: string): TrendPoint[] => current
+      .filter((m) => m.metric_key === key && (!hash || m.dimensions_hash === hash))
+      .map((m) => ({ date: typeof m.period_date === "string" ? m.period_date.slice(0, 10) : iso(m.period_date as Date), value: Number(m.value) }))
+      .filter((point) => Number.isFinite(point.value))
+      .sort((x, y) => x.date.localeCompare(y.date));
 
     const rows = new Map<string, FunctionRow>();
     const rowFor = (taskId: string | null, pillar?: string | null) => {
@@ -95,6 +104,12 @@ export async function fetchLiveReport(db: Kysely<Database>, tenantId: string, pe
       monthly: composeMonthlyReport(current, earlier, period.start, period.end, { dataforseoLive: PAID_DATA_LIVE }),
       audit: composeAuditReport(asOfPeriod(auditRows, period), period.start, period.end),
       work: { checks: done.length, prepared: kept.length, newIssues: found.length, resolved: Number(resolved.n) },
+      charts: {
+        impressions: series("gsc_impressions"), clicks: series("gsc_clicks"),
+        // Position 0 means the site was not shown that day: there is no position to plot.
+        position: series("gsc_position").filter((point) => point.value > 0), clickRate: series("gsc_ctr"),
+        visits: series("ga4_sessions"), phoneSpeed: series("psi_performance_score", "mobile_lab"),
+      },
       functions: [...rows.values()].sort((a, b) => b.checks - a.checks || a.label.localeCompare(b.label)),
     };
   });
