@@ -108,3 +108,34 @@ describe("People: who can manage whom", () => {
     expect(ignored).not.toContain("alert(1)");
   });
 });
+
+describe("Organization: deleting a brand", () => {
+  const TWO = { ...VIEW, brands: [{ id: "t1", name: "Brand One" }, { id: "t2", name: "Brand Two" }] };
+  const row = (html: string, name: string) => html.slice(html.indexOf(`<td>${name}</td>`)).split("</tr>")[0]!;
+
+  it("an owner can delete another brand, never the one being viewed", async () => {
+    as("owner");
+    mocks.view.mockResolvedValue(TWO);
+    const html = renderToStaticMarkup(await OrganizationPage({}));
+    expect(row(html, "Brand Two")).toContain('name="brand" value="t2"');
+    expect(row(html, "Brand Two")).toContain("Delete Brand Two");
+    expect(row(html, "Brand Two")).toContain("Only a brand that has never run a check can be deleted.");
+    expect(row(html, "Brand One")).toContain("Open another brand to delete this one");
+    expect(row(html, "Brand One")).not.toContain('name="brand"');
+  });
+
+  it("an admin sees no delete control at all", async () => {
+    as("admin");
+    mocks.view.mockResolvedValue(TWO);
+    const html = renderToStaticMarkup(await OrganizationPage({}));
+    expect(html).not.toMatch(/Delete Brand|name="brand"|>Manage</);
+  });
+
+  it("explains a refusal from the fixed list", async () => {
+    as("owner");
+    mocks.view.mockResolvedValue(TWO);
+    const html = renderToStaticMarkup(await OrganizationPage({ searchParams: Promise.resolve({ brand: "has_history" }) }));
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("Pause it instead.");
+  });
+});

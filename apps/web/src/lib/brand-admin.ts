@@ -1,4 +1,4 @@
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 import type { Database } from "@3eo/db/src/types.js";
 import { withTenant } from "@3eo/db/src/client.js";
 import { DEFAULT_TASKS } from "@3eo/db/src/default-tasks.js";
@@ -14,6 +14,11 @@ export const BRAND_NOTICE = {
   invalid_name: { ok: false, text: "Give the brand a name of 2 to 80 characters." },
   invalid_site: { ok: false, text: "Enter the website address, for example https://example.com." },
   exists: { ok: false, text: "This organization already has a brand with that name." },
+  deleted: { ok: true, text: "Brand deleted." },
+  owner_only: { ok: false, text: "Only an owner can delete a brand." },
+  not_found: { ok: false, text: "That brand is not in this organization." },
+  current: { ok: false, text: "Switch to another brand first. The brand you are viewing cannot be deleted." },
+  has_history: { ok: false, text: "This brand has run checks or holds results, so it cannot be deleted. Pause it instead." },
 } as const;
 export type BrandResult = keyof typeof BRAND_NOTICE;
 export const isBrandResult = (v: unknown): v is BrandResult => typeof v === "string" && Object.prototype.hasOwnProperty.call(BRAND_NOTICE, v);
@@ -133,4 +138,37 @@ export async function setPaused(db: Kysely<Database>, input: { tenantId: string;
   if (!canManageOrganization(input.role)) return "forbidden";
   await db.updateTable("tenants").set({ suspend_at: input.paused ? new Date() : null }).where("id", "=", input.tenantId).execute();
   return input.paused ? "paused" : "resumed";
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// What a brand accumulates once it has run. Any row in any of these means it has history worth keeping.
+const HISTORY_TABLES = ["runs", "job_run_steps", "metrics", "findings", "artifacts"] as const;
+
+/**
+ * Removes a brand created by mistake: only by an owner, only a brand in the caller's organization, never the
+ * brand being viewed, and only one that has never run a check and holds no results. A brand with history is
+ * paused, not deleted.
+ */
+export async function deleteBrand(db: Kysely<Database>, input: { tenantId: string; role: OrgRole; brandId: string }): Promise<BrandResult> {
+  if (input.role !== "owner") return "owner_only";
+  if (!UUID.test(input.brandId)) return "not_found";
+  if (input.brandId === input.tenantId) return "current";
+  const current = await db.selectFrom("tenants").select("organization_id").where("id", "=", input.tenantId).executeTakeFirst();
+  if (!current?.organization_id) return "no_organization";
+  const brand = await db.selectFrom("tenants").select("id").where("id", "=", input.brandId).where("organization_id", "=", current.organization_id).executeTakeFirst();
+  if (!brand) return "not_found";
+
+  return db.transaction().execute(async (trx): Promise<BrandResult> => {
+    // The brand's own rows sit behind row-level security, so they are read and removed inside its scope.
+    await sql`select set_config('app.current_tenant_id', ${brand.id}, true)`.execute(trx);
+    for (const table of HISTORY_TABLES) {
+      const held = await trx.selectFrom(table).select((eb) => eb.fn.countAll<string>().as("n")).where("tenant_id", "=", brand.id).executeTakeFirstOrThrow();
+      if (Number(held.n) > 0) return "has_history";
+    }
+    await trx.deleteFrom("member_brand_access").where("tenant_id", "=", brand.id).execute();
+    await trx.deleteFrom("tenant_task_schedules").where("tenant_id", "=", brand.id).execute();
+    await trx.deleteFrom("tenant_properties").where("tenant_id", "=", brand.id).execute();
+    await trx.deleteFrom("tenants").where("id", "=", brand.id).where("organization_id", "=", current.organization_id).execute();
+    return "deleted";
+  });
 }

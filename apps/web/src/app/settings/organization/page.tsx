@@ -4,7 +4,7 @@ import { fetchOrganizationView } from "@/lib/organization-data";
 import { timestamp } from "@/lib/finding-presentation";
 import { canManageOrganization } from "@/lib/auth-data";
 import { BRAND_NOTICE, isBrandResult } from "@/lib/brand-admin";
-import { createBrandAction } from "./actions";
+import { createBrandAction, deleteBrandAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -48,8 +48,18 @@ export default async function OrganizationSettingsPage({ searchParams }: { searc
         <h2>Brands in this organization</h2>
         <div className="findings-table-wrap" tabIndex={0} role="region" aria-label="Brands in this organization">
           <table className="findings-table">
-            <thead><tr><th scope="col">Brand</th><th scope="col">Viewing</th></tr></thead>
-            <tbody>{view.brands.map(brand => <tr key={brand.id}><td>{brand.name}</td><td>{brand.id === tenant.id ? "This brand" : ""}</td></tr>)}</tbody>
+            <thead><tr><th scope="col">Brand</th><th scope="col">Viewing</th>{tenant.role === "owner" ? <th scope="col">Manage</th> : null}</tr></thead>
+            <tbody>{view.brands.map(brand => <tr key={brand.id}>
+              <td>{brand.name}</td><td>{brand.id === tenant.id ? "This brand" : ""}</td>
+              {tenant.role === "owner" ? <td>{brand.id === tenant.id ? <span className="finding-muted">Open another brand to delete this one</span> : <details className="people-change">
+                <summary>Delete<span className="visually-hidden"> {brand.name}</span></summary>
+                <form action={deleteBrandAction} className="people-form">
+                  <input type="hidden" name="brand" value={brand.id} />
+                  <p className="activity-note">Only a brand that has never run a check can be deleted. This cannot be undone.</p>
+                  <button type="submit" className="findings-button">Delete {brand.name}</button>
+                </form>
+              </details>}</td> : null}
+            </tr>)}</tbody>
           </table>
         </div>
       </section>

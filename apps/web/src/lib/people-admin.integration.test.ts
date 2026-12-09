@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { startTestDb, type TestDb } from "../../../../packages/db/src/test-db.js";
 import { addMember, changeMember, removeMember } from "./people-admin";
 import { listAccessibleBrands, userExistsByEmail } from "./auth-data";
-import { createBrand, saveConnections, setPaused, startChecks } from "./brand-admin";
+import { createBrand, deleteBrand, saveConnections, setPaused, startChecks } from "./brand-admin";
 import { DEFAULT_TASKS } from "../../../../packages/db/src/default-tasks.js";
 import { withTenant } from "../../../../packages/db/src/client.js";
 
@@ -168,5 +168,38 @@ describe("adding, changing and removing people against real Postgres", () => {
     const bare = (await t.db.insertInto("tenants").values({ name: "Bare Brand", organization_id: id.orgA! }).returning("id").executeTakeFirstOrThrow()).id;
     expect(await startChecks(t.db, { tenantId: bare, role: "owner" })).toBe("no_site");
     expect(await t.db.selectFrom("tenant_task_schedules").select("id").where("tenant_id", "=", bare).execute()).toHaveLength(0);
+  });
+
+  it("only an owner deletes a brand, only in their organization, never the one being viewed, never one with history", async () => {
+    const exists = async (brandId: string) => !!(await t.db.selectFrom("tenants").select("id").where("id", "=", brandId).executeTakeFirst());
+    const made = await createBrand(t.db, { tenantId: id.brand1!, role: "owner", name: "Mistake Brand", site: "mistake.example" });
+    const mistake = made.id!;
+    await startChecks(t.db, { tenantId: mistake, role: "owner" });
+    await setPaused(t.db, { tenantId: mistake, role: "owner", paused: true });
+
+    expect(await deleteBrand(t.db, { tenantId: id.brand1!, role: "admin", brandId: mistake })).toBe("owner_only");
+    expect(await deleteBrand(t.db, { tenantId: id.brand1!, role: "owner", brandId: id.brand1! })).toBe("current");
+    // A brand of another organization cannot be named, and neither can something that is not an id.
+    expect(await deleteBrand(t.db, { tenantId: id.brand1!, role: "owner", brandId: id.other! })).toBe("not_found");
+    expect(await deleteBrand(t.db, { tenantId: id.brand1!, role: "owner", brandId: "'; drop table tenants; --" })).toBe("not_found");
+    expect(await exists(mistake)).toBe(true);
+    expect(await exists(id.other!)).toBe(true);
+
+    // One run is enough history to refuse, and nothing of the brand is removed.
+    const ran = (await createBrand(t.db, { tenantId: id.brand1!, role: "owner", name: "Ran Once", site: "ran.example" })).id!;
+    await withTenant(t.db, ran, (trx) => trx.insertInto("runs").values({ tenant_id: ran, cadence: "daily", trigger_source: "cron", status: "succeeded", finished_at: new Date() }).execute());
+    expect(await deleteBrand(t.db, { tenantId: id.brand1!, role: "owner", brandId: ran })).toBe("has_history");
+    expect(await exists(ran)).toBe(true);
+    expect(await withTenant(t.db, ran, (trx) => trx.selectFrom("tenant_properties").select("id").where("tenant_id", "=", ran).execute())).toHaveLength(1);
+
+    // The mistaken brand goes, with its schedules and settings, and nothing else does.
+    const brandsBefore = (await t.db.selectFrom("tenants").select("id").execute()).length;
+    expect(await deleteBrand(t.db, { tenantId: id.brand1!, role: "owner", brandId: mistake })).toBe("deleted");
+    expect(await exists(mistake)).toBe(false);
+    expect((await t.db.selectFrom("tenants").select("id").execute()).length).toBe(brandsBefore - 1);
+    expect(await t.db.selectFrom("tenant_task_schedules").select("id").where("tenant_id", "=", mistake).execute()).toHaveLength(0);
+    expect(await withTenant(t.db, mistake, (trx) => trx.selectFrom("tenant_properties").select("id").where("tenant_id", "=", mistake).execute())).toHaveLength(0);
+    expect((await listAccessibleBrands(t.db, id.owner!)).map((b) => b.name)).not.toContain("Mistake Brand");
+    expect(await deleteBrand(t.db, { tenantId: id.brand1!, role: "owner", brandId: mistake })).toBe("not_found");
   });
 });
