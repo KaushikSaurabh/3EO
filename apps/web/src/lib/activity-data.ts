@@ -17,7 +17,7 @@ const STUCK_MS = 30 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const BLOCKED_FINDING = "tier_c_spend_blocked";
 const REPORT_KINDS = new Set(["monthly_report", "audit_report"]);
-const FIGURE_KINDS = new Set(["backlink_list"]);
+import { FIGURE_KINDS } from "./artifact-kinds";
 // Stored as findings but not issues: the pause record and the monthly score's own breakdown.
 export const NOT_ISSUES = [BLOCKED_FINDING, "health_score_factors"];
 // A check whose result is a new figure worth a row of its own even though it finds no issues. Empty now

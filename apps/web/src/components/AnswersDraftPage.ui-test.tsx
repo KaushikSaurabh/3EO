@@ -86,8 +86,8 @@ describe("AEO draft workspaces and existing Studio review", () => {
     expect(mocks.detail).toHaveBeenCalledWith({}, "pilot-tenant", id);
     expect(output).toContain('class="studio-draft">## Answer draft\n\nA recorded answer. &lt;script&gt;');
     expect(output).toContain("Did not pass checks");
-    expect(output).toContain("Attempt count</dt><dd>3</dd>");
-    expect(output).toContain("Content editing, regeneration and version comparisons are not available here.");
+    expect(output).not.toContain("Attempt count");
+    expect(output).not.toMatch(/Artifact ID|Run ID/);
     expect(output).not.toContain("Recorded payload");
     expect(output).not.toContain("<script>");
   });

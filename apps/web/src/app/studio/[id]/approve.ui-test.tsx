@@ -36,7 +36,7 @@ describe("studio approve button", () => {
   it("a lint-failed draft offers no button for anyone", async () => {
     const html = await render("owner", { status: "lint_failed" });
     expect(html).not.toContain(">Approve</button>");
-    expect(html).toContain("failed the lint check");
+    expect(html).toContain("did not pass the writing check");
   });
 
   it("an approved artifact shows who approved it and no button", async () => {
@@ -47,7 +47,7 @@ describe("studio approve button", () => {
 
   it("older approvals with no recorded approver say so instead of inventing one", async () => {
     const html = await render("owner", { status: "approved", approved_at: new Date("2026-10-02T00:00:00Z"), approved_by_email: null });
-    expect(html).toContain("approved before sign-in existed");
+    expect(html).toContain("Approved by</dt><dd>Not recorded</dd>");
   });
 
   it("shows the outcome of an approval attempt, and ignores unknown values", async () => {

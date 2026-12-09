@@ -36,6 +36,6 @@ export async function approveArtifact(
 export const APPROVAL_NOTICE: Record<ApprovalResult, { ok: boolean; text: string }> = {
   approved: { ok: true, text: "Approved. The approval is recorded under your name." },
   forbidden: { ok: false, text: "Your role cannot approve content." },
-  not_pending: { ok: false, text: "This artifact can no longer be approved. It is already approved, or it failed the lint check." },
+  not_pending: { ok: false, text: "This can no longer be approved. It is already approved, or it did not pass the writing check." },
   not_found: { ok: false, text: "That artifact was not found." },
 };

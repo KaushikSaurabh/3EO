@@ -12,9 +12,11 @@ export interface ArtifactListItem {
   approved_at: Date | null;
 }
 
+import { FIGURE_KINDS, isReference } from "./artifact-kinds";
+
 export interface ArtifactListFilters {
   kind?: string;
-  status?: "pending_review" | "lint_failed" | "approved";
+  status?: "pending_review" | "lint_failed" | "approved" | "reference";
 }
 
 // Studio list - B/artifacts (no dedicated SCREEN_MAP.md row yet; parallels
@@ -31,7 +33,9 @@ export async function fetchArtifactsList(
     let query = trx.selectFrom("artifacts").where("tenant_id", "=", tenantId);
 
     if (filters.kind) query = query.where("kind", "=", filters.kind);
-    if (filters.status) query = query.where("status", "=", filters.status);
+    if (filters.status === "reference") query = query.where("status", "=", "pending_review").where("kind", "in", [...FIGURE_KINDS]);
+    else if (filters.status === "pending_review") query = query.where("status", "=", "pending_review").where("kind", "not in", [...FIGURE_KINDS]);
+    else if (filters.status) query = query.where("status", "=", filters.status);
 
     const countRow = await query.select((eb) => eb.fn.countAll<number>().as("n")).executeTakeFirst();
     const total = Number(countRow?.n ?? 0);
@@ -48,7 +52,7 @@ export async function fetchArtifactsList(
 }
 
 export interface ArtifactStatusCount {
-  status: "pending_review" | "lint_failed" | "approved";
+  status: "pending_review" | "lint_failed" | "approved" | "reference";
   count: number;
 }
 
@@ -66,12 +70,16 @@ export async function fetchArtifactsStatusBreakdown(
     if (filters.kind) query = query.where("kind", "=", filters.kind);
 
     const rows = await query
-      .select("status")
+      .select(["status", "kind"])
       .select((eb) => eb.fn.countAll<number>().as("n"))
-      .groupBy("status")
-      .orderBy("n", "desc")
+      .groupBy(["status", "kind"])
       .execute();
-    return rows.map((row) => ({ status: row.status, count: Number(row.n) }));
+    const counts = new Map<ArtifactStatusCount["status"], number>();
+    for (const row of rows) {
+      const status = isReference(row.kind, row.status) ? "reference" : row.status;
+      counts.set(status, (counts.get(status) ?? 0) + Number(row.n));
+    }
+    return [...counts].map(([status, count]) => ({ status, count })).sort((a, b) => b.count - a.count);
   });
 }
 

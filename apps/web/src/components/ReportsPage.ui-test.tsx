@@ -90,14 +90,14 @@ describe("Reports entry point and shared JSON review", () => {
     expect(output).toContain("Older report format");
     expect(output).toContain("Test compiled report");
     expect(output).toContain("Ready for your review");
-    expect(output).toContain("No approval timestamp recorded");
+    expect(output).toContain("Approved</dt><dd>Not yet</dd>");
     expect(output).toContain("end-of-record &lt;script&gt;unsafe()&lt;/script&gt;");
     expect(output).not.toContain("Drafted content");
     expect(output).not.toContain("<script>");
     // Round 015: Review record moved into the drafting-shape's 280px aside,
     // the actual content into the main column - both still present, just
     // restructured, not a content regression.
-    expect(output).toMatch(/<div class="drafting-shape">[\s\S]*<aside class="drafting-rail studio-review"[^>]*>[\s\S]*Review record/);
+    expect(output).toMatch(/<div class="drafting-shape">[\s\S]*<aside class="drafting-rail studio-review"[^>]*>[\s\S]*>Review<\/h2>/);
     expect(output).toContain("Older report format");
   });
 
@@ -113,7 +113,7 @@ describe("Reports entry point and shared JSON review", () => {
     expect(output.match(/<tr>/g)).toHaveLength(473);
     expect(output).toMatch(/<td><span[^>]*>472<\/span><\/td>/);
     expect(output).toContain("end-of-record &lt;script&gt;unsafe()&lt;/script&gt;");
-    expect(output).toContain("Content editing, regeneration and version comparisons are not available here.");
+    expect(output).not.toMatch(/Artifact ID|Run ID/);
     expect(output).not.toContain("studio-recorded-text");
   });
 

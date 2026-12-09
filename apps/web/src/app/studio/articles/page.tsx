@@ -27,7 +27,7 @@ export default async function ArticlesPage({ searchParams }: { searchParams?: Pr
       <p>Choose a topic and the app writes a draft for you to review. Nothing is published, and every draft waits for your approval.</p>
     </header>
     <nav className="studio-views" aria-label="Studio views">
-      <Link href="/studio">All artifacts</Link>
+      <Link href="/studio">Content studio</Link>
       <Link href="/studio?kind=blog_post_draft">Blog post drafts</Link>
       <Link href="/studio/articles" aria-current="page">Write an article</Link>
     </nav>

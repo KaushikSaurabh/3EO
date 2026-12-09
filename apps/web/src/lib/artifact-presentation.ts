@@ -5,11 +5,11 @@ export const ARTIFACT_STATUS = {
   pending_review: { label: "Ready for your review", color: "var(--orange)" },
   lint_failed: { label: "Did not pass checks", color: "var(--red)" },
   approved: { label: "Approved", color: "var(--green)" },
+  reference: { label: "For reference", color: "#6b7280" },
 };
 
 // Lists are read-only; approval happens on an artifact's own page (see artifact-approval.ts).
 export const STUDIO_REVIEW_NOTICE = "Open an item to read it and approve it. Nothing is approved or published without you.";
-export const STUDIO_DETAIL_NOTICE = "Content editing, regeneration and version comparisons are not available here.";
 
 type ArtifactPayload =
   | { type: "text"; text: string }
@@ -41,7 +41,7 @@ export function studioQuery(query: StudioSearchParams) {
   const first = (value: string | string[] | undefined) => Array.isArray(value) ? value[0] : value;
   const kind = first(query.kind)?.trim().slice(0, 200) || undefined;
   const requestedStatus = first(query.status);
-  const status: ArtifactListFilters["status"] = requestedStatus === "pending_review" || requestedStatus === "lint_failed" || requestedStatus === "approved" ? requestedStatus : undefined;
+  const status: ArtifactListFilters["status"] = requestedStatus === "pending_review" || requestedStatus === "lint_failed" || requestedStatus === "approved" || requestedStatus === "reference" ? requestedStatus : undefined;
   const requestedPage = Number(first(query.page));
   const page = Number.isSafeInteger(requestedPage) && requestedPage >= 1 && requestedPage <= 100000 ? requestedPage : 1;
   return { kind, status, page };
