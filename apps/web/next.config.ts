@@ -14,8 +14,8 @@ const nextConfig: NextConfig = {
   // endpoint (an unauthenticated attack surface with past memory-safety advisories).
   images: { unoptimized: true },
   // Don't advertise the framework, and send the standard browser hardening headers on every response.
-  // No script CSP on purpose: Next's inline scripts need per-request nonces, and a wrong CSP breaks the app.
-  // frame-ancestors alone is safe: it only stops other sites from framing these pages (clickjacking).
+  // The script policy (which scripts may run) is set per request in src/proxy.ts, because it carries a one-time
+  // code. The frame-ancestors line here also covers static files, which never pass through the proxy.
   poweredByHeader: false,
   async headers() {
     return [
