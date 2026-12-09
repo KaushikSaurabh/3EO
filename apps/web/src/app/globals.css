@@ -689,10 +689,30 @@ h3 { font: 650 15px/1.4 inherit; margin: 0; }
 .reports-page .studio-content.report { border-top: 0; padding-top: 0; }
 
 /* Print and save as PDF: the report alone, on white, without the app around it. */
+@page { size: A4; margin: 14mm 12mm; }
 @media print {
   .sidebar, .topbar, .drafting-rail, .finding-next, .finding-breadcrumb, .print-hide { display: none !important; }
   body, .app-shell, .app-content, .app-main { background: #fff !important; display: block !important; margin: 0 !important; padding: 0 !important; }
+  .app-main { padding: 0 2px !important; }
+  .findings-page { max-width: none; }
   .drafting-shape { display: block; }
-  .report-issue, .report-tiles > div, tr { break-inside: avoid; }
+  /* A scrollable box cannot be split across pages: the browser moves it whole or slices it. Tables must flow. */
+  .findings-table-wrap, .studio-payload-table-wrap, .analytics-table-wrap { overflow: visible !important; box-shadow: none; }
+  /* The frame around a table would print as an empty box where the table continues on the next page. */
+  .findings-table-wrap { border: 0; border-radius: 0; background: none; }
+  .findings-table { border-bottom: 1px solid var(--line); }
+  /* Paper is narrower than the screen: give the names the room the number columns do not need. */
+  .report-table-fixed .report-num { width: 104px; }
+  .report-table-fixed th { white-space: normal; }
+  .report-table-fixed .report-change-col { width: 180px; }
+  thead { display: table-header-group; }
+  /* Small blocks stay in one piece; long tables break between rows only. */
+  tr, .report-issue, .report-tiles > div, .activity-tile, .activity-panel, .overview-chart, .report-banner, .report-notes, .report-summary { break-inside: avoid; }
+  /* A heading never sits alone at the foot of a page. */
+  h1, h2, h3, h4, .reports-movers-title { break-after: avoid; }
+  .report-section > h3 + *, .overview-section-title + * { break-before: avoid; }
+  .activity-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .overview-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .activity-tile, .activity-panel, .overview-chart, .report-issue { box-shadow: none; }
   a { color: inherit; text-decoration: none; }
 }
