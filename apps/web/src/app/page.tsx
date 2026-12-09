@@ -160,8 +160,6 @@ export default async function OverviewPage() {
           <TrendCard href="/ga4-analytics" section="GA4 analytics" label="Visits to the site" points={extras.charts.visits} show={(v) => whole.format(v)} empty="The line appears after the second reading." />
           <TrendCard href="/technical/core-web-vitals" section="Core Web Vitals" label="Page speed on phones, out of 100" points={extras.charts.phoneSpeed} show={(v) => whole.format(v)} empty="The line appears after the second test."
             change={data.pageSpeed === null ? undefined : <div className="activity-tile-change overview-change-flat">{data.pageSpeed >= 90 ? "Fast" : data.pageSpeed >= 50 ? "Needs work" : "Slow"}</div>} note={data.pageSpeedAsOf ? `Google PageSpeed test, ${shortDate(data.pageSpeedAsOf)}` : "Google PageSpeed test"} />
-          <TrendCard href="/activity" section="Activity" label="Checks completed, by day" points={(activity?.days ?? []).map((d) => ({ date: d.key, value: d.completed }))} show={(v) => whole.format(v)} empty="No checks have run yet." />
-          <TrendCard href="/composite-health" section="Composite health" label="Health score, out of 100" points={extras.charts.health} show={(v) => whole.format(v)} empty="The line appears after the second score." />
         </div>
       </section>
 

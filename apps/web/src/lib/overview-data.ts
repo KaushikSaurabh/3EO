@@ -165,7 +165,7 @@ export interface OverviewExtras {
   vitals: { lcp: number | null; inp: number | null; cls: number | null };
   // Last 28 daily values, oldest first, for the small trend lines.
   // Up to 90 dated values each, oldest first, for the charts that open their own section.
-  charts: { clicks: TrendPoint[]; position: TrendPoint[]; clickRate: TrendPoint[]; visits: TrendPoint[]; phoneSpeed: TrendPoint[]; health: TrendPoint[] };
+  charts: { clicks: TrendPoint[]; position: TrendPoint[]; clickRate: TrendPoint[]; visits: TrendPoint[]; phoneSpeed: TrendPoint[] };
 }
 export interface TrendPoint { date: string; value: number }
 
@@ -219,7 +219,7 @@ export async function fetchOverviewExtras(db: Kysely<Database>, tenantId: string
       charts: {
         // Position 0 means the site was not shown that day: there is no position to plot.
         clicks: await history("gsc_clicks"), position: (await history("gsc_position")).filter((p) => p.value > 0), clickRate: await history("gsc_ctr"), visits: await history("ga4_sessions"),
-        phoneSpeed: await history("psi_performance_score", "mobile_lab"), health: await history("health_score_overall"),
+        phoneSpeed: await history("psi_performance_score", "mobile_lab"),
       },
     };
   });
