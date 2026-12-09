@@ -42,15 +42,15 @@ export async function FindingsListPage({ searchParams, route, title, description
 
   const list = <>
       <form action={route} method="get" className="findings-filters">
-        <label>Status<select name="status" defaultValue={status}><option value="open">Open</option><option value="resolved">Resolved</option><option value="all">All findings</option></select></label>
+        <label>Status<select name="status" defaultValue={status}><option value="open">Open</option><option value="resolved">Resolved</option><option value="all">All {noun}s</option></select></label>
         <label>Severity<select name="severity" defaultValue={severity ?? ""}><option value="">All severities</option>{severityOptions.map(value => <option key={value} value={value}>{value.charAt(0).toUpperCase() + value.slice(1)}</option>)}</select></label>
-        {findingTypes ? <label>Finding type<select name="findingType" defaultValue={findingType ?? ""}><option value="">All finding types</option>{findingTypes.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}</select></label> : null}
+        {findingTypes ? <label>Type<select name="findingType" defaultValue={findingType ?? ""}><option value="">All types</option>{findingTypes.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}</select></label> : null}
         <button type="submit" className="findings-button">Apply filters</button>
         <Link href={route} className="findings-reset">Reset filters</Link>
       </form>
       <div className="findings-count" aria-live="polite">{total} {total === 1 ? noun : `${noun}s`} · most recently seen first</div>
       {items.length ? (
-        <div className="findings-table-wrap" tabIndex={0} role="region" aria-label="Findings table">
+        <div className="findings-table-wrap" tabIndex={0} role="region" aria-label="Results">
           <table className="findings-table">
             <thead><tr><th scope="col">Check</th><th scope="col">What was found</th><th scope="col">Severity</th><th scope="col">Page</th><th scope="col">Last seen</th></tr></thead>
             <tbody>{items.map(finding => (
@@ -66,12 +66,12 @@ export async function FindingsListPage({ searchParams, route, title, description
         </div>
       ) : (
         <section className="findings-empty">
-          <h2>{total > 0 ? "No findings on this page" : severity ? "No findings match these filters" : status === "open" ? "No open findings" : status === "resolved" ? "No resolved findings" : emptyLabel ?? "Nothing found"}</h2>
+          <h2>{total > 0 ? `No ${noun}s on this page` : severity ? `No ${noun}s match these filters` : status === "open" ? `No open ${noun}s` : status === "resolved" ? `No resolved ${noun}s` : emptyLabel ?? "Nothing found"}</h2>
           <p>{total > 0 ? "The requested page is beyond the available results." : "Change the filters to see others."}</p>
-          <Link href={total > 0 ? pageHref(1) : `${route}?status=all${findingType ? `&findingType=${encodeURIComponent(findingType)}` : ""}`}>{total > 0 ? "Return to the first page" : "View all findings"} →</Link>
+          <Link href={total > 0 ? pageHref(1) : `${route}?status=all${findingType ? `&findingType=${encodeURIComponent(findingType)}` : ""}`}>{total > 0 ? "Return to the first page" : `View all ${noun}s`} →</Link>
         </section>
       )}
-      {total > PAGE_SIZE ? <nav className="findings-pagination" aria-label="Findings pages"><span>{page <= pages ? `Page ${page} of ${pages}` : `${pages} pages available`}</span><div>{page > 1 ? <Link href={pageHref(Math.min(page - 1, pages))}>← Previous</Link> : null}{page < pages ? <Link href={pageHref(page + 1)}>Next →</Link> : null}</div></nav> : null}
+      {total > PAGE_SIZE ? <nav className="findings-pagination" aria-label="Pages"><span>{page <= pages ? `Page ${page} of ${pages}` : `${pages} pages available`}</span><div>{page > 1 ? <Link href={pageHref(Math.min(page - 1, pages))}>← Previous</Link> : null}{page < pages ? <Link href={pageHref(page + 1)}>Next →</Link> : null}</div></nav> : null}
   </>;
   const arrivedWithFilter = Boolean(query.status || query.severity || query.findingType || query.page);
 

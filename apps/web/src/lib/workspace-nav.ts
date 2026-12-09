@@ -28,7 +28,7 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "technical", label: "Technical SEO", href: "/technical/gsc-health",
     destination: "Health · Sitemaps · Core Web Vitals", prefixes: ["/technical"],
     subItems: [
-      { href: "/technical/gsc-health", label: "GSC technical health" },
+      { href: "/technical/gsc-health", label: "Google indexing health" },
       { href: "/technical/sitemap", label: "Sitemap monitoring" },
       { href: "/technical/core-web-vitals", label: "Core Web Vitals" },
     ],

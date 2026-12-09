@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { ISSUE_CATALOG } from "@3eo/tasks/src/audit-report/issue-catalog.js";
 import { FindingsListPage, type FindingsSearchParams } from "@/components/FindingsListPage";
 import { db } from "@/lib/db";
 import { fetchPilotTenant } from "@/lib/tenant-data";
 import { fetchWorkQueueSummary, type WorkQueueGroup } from "@/lib/findings-data";
-import { issueTitle, webUrl } from "@/lib/finding-presentation";
+import { issueTitle } from "@/lib/finding-presentation";
+import { IssueGroups } from "@/components/IssueGroups";
 import { NOT_ISSUES, checkFor } from "@/lib/activity-data";
 
 export const dynamic = "force-dynamic";
@@ -12,15 +12,6 @@ export const dynamic = "force-dynamic";
 const AREA_NAME: Record<string, string> = { SEO: "Search (SEO)", AEO: "Answers (AEO)", GEO: "AI presence (GEO)" };
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const listHref = (type: string) => `/opportunities?findingType=${encodeURIComponent(type)}#all`;
-
-function Pages({ group }: { group: WorkQueueGroup }) {
-  if (!group.pages.length) return null;
-  const more = group.count - group.pages.length;
-  return <ul className="queue-pages">
-    {group.pages.map((page) => <li key={page}>{webUrl(page) ? <a href={webUrl(page)!} target="_blank" rel="noopener noreferrer">{page}<span className="visually-hidden"> (opens in a new tab)</span></a> : page}</li>)}
-    {more > 0 ? <li className="finding-muted">and {more} more</li> : null}
-  </ul>;
-}
 
 export default async function OpportunitiesPage({ searchParams }: { searchParams: Promise<FindingsSearchParams> }) {
   const tenant = await fetchPilotTenant(db);
@@ -49,21 +40,7 @@ export default async function OpportunitiesPage({ searchParams }: { searchParams
     <div className="activity-split">
       <section className="activity-panel">
         <h2>What to fix, most urgent first</h2>
-        {issues.length ? <ul className="overview-issues queue-groups">
-          {issues.map((group) => {
-            const info = ISSUE_CATALOG[group.type];
-            const check = checkFor(group.taskId);
-            return <li key={`${group.type}-${group.taskId}`}>
-              <span className={`activity-result ${group.urgent ? "activity-result-bad" : "activity-result-warn"}`}><span className="visually-hidden">{group.urgent ? "Urgent: " : ""}</span>{issueTitle(group.type)}</span>
-              <span className="overview-issue-count">{count(group.count, "place")}{group.area ? ` · ${group.area === "Cross" ? "All areas" : group.area}` : ""}{group.newThisWeek ? ` · ${group.newThisWeek} new this week` : ""}{group.sample ? <span className="report-chip report-chip-sample">Sample data</span> : null}</span>
-              <Link href={listHref(group.type)}>See {group.count === 1 ? "it" : `all ${group.count}`}<span className="visually-hidden">: {issueTitle(group.type)}</span></Link>
-              {info ? <p>{info.why}</p> : null}
-              <Pages group={group} />
-              {info ? <details className="overview-issue-fix"><summary>How to fix it</summary><p>{info.fix}</p></details> : null}
-              {check.href && check.href !== "/opportunities" ? <p><Link href={check.href}>Open {check.label}</Link></p> : null}
-            </li>;
-          })}
-        </ul> : <p className="finding-muted">No open issues on the site.</p>}
+        {issues.length ? <IssueGroups groups={issues} listHref={listHref} /> : <p className="finding-muted">No open issues on the site.</p>}
       </section>
 
       <div>

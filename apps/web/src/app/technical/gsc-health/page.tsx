@@ -1,25 +1,17 @@
-import { db } from "@/lib/db";
-import { fetchPilotTenant } from "@/lib/tenant-data";
-import { FindingsListPage, type FindingsSearchParams } from "@/components/FindingsListPage";
-import { MonitorRail } from "@/components/MonitorRail";
+import { IssueCheckPage } from "@/components/CheckPage";
 import { TechnicalNav } from "@/components/TechnicalNav";
+import type { FindingsSearchParams } from "@/lib/finding-list-query";
 
 export const dynamic = "force-dynamic";
 
-export default async function GSCTechnicalHealthPage({ searchParams }: { searchParams: Promise<FindingsSearchParams> }) {
-  const tenant = await fetchPilotTenant(db);
-  if (!tenant) return <div><h1>No brand available</h1><p className="finding-muted">Your account has not been given access to a brand yet.</p></div>;
-
-  return <div className="monitor-shape">
-    <FindingsListPage
-      tenant={tenant}
-      searchParams={searchParams}
-      route="/technical/gsc-health"
-      title="Technical SEO · GSC technical health"
-      description="Google Search Console coverage and indexing issues."
-      taskId="gsc-technical-health"
-      navigation={<TechnicalNav current="gsc" />}
-    />
-    <MonitorRail tenantId={tenant.id} taskId="gsc-technical-health" status="open" />
-  </div>;
+export default function GSCTechnicalHealthPage({ searchParams }: { searchParams: Promise<FindingsSearchParams> }) {
+  return <IssueCheckPage
+    title="Google indexing health"
+    description="What Google reports about indexing and coverage of the site. A page Google cannot index cannot appear in search."
+    navigation={<TechnicalNav current="gsc" />}
+    route="/technical/gsc-health"
+    searchParams={searchParams}
+    taskId="gsc-technical-health"
+    links={[{ href: "/search-analytics", label: "Search analytics" }, { href: "/technical/sitemap", label: "Sitemap monitoring" }]}
+  />;
 }

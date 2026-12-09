@@ -45,9 +45,12 @@ export interface WorkQueueGroup {
 export interface WorkQueueSummary { groups: WorkQueueGroup[]; resolvedLast30Days: number }
 
 // What is open, one row per kind, for the Work queue's summary. Select-only.
-export async function fetchWorkQueueSummary(db: Kysely<Database>, tenantId: string, excludeTypes: readonly string[]): Promise<WorkQueueSummary> {
+// `taskIds` narrows it to the results of particular checks (a check's own page); omitted, it covers every check.
+export async function fetchWorkQueueSummary(db: Kysely<Database>, tenantId: string, excludeTypes: readonly string[], taskIds?: readonly string[]): Promise<WorkQueueSummary> {
+  if (taskIds && taskIds.length === 0) return { groups: [], resolvedLast30Days: 0 };
   return withTenant(db, tenantId, async (trx) => {
     const rows = await trx.selectFrom("findings as f").leftJoin("tasks as t", "t.task_id", "f.task_id")
+      .$if(!!taskIds, (q) => q.where("f.task_id", "in", [...taskIds!]))
       .select(["f.finding_type", "f.task_id", "t.pillar", "t.tier"])
       .select([
         sql<string>`count(*)`.as("n"),
@@ -60,6 +63,7 @@ export async function fetchWorkQueueSummary(db: Kysely<Database>, tenantId: stri
       .where("f.tenant_id", "=", tenantId).where("f.resolved_at", "is", null).where("f.finding_type", "not in", [...excludeTypes])
       .groupBy(["f.finding_type", "f.task_id", "t.pillar", "t.tier"]).execute();
     const resolved = await trx.selectFrom("findings").select(sql<string>`count(*)`.as("n"))
+      .$if(!!taskIds, (q) => q.where("task_id", "in", [...taskIds!]))
       .where("tenant_id", "=", tenantId).where("finding_type", "not in", [...excludeTypes]).where(sql<boolean>`resolved_at > now() - interval '30 days'`).executeTakeFirst();
     return {
       groups: rows.map((row) => ({ type: row.finding_type, taskId: row.task_id, area: row.pillar ?? "", count: Number(row.n), urgent: row.urgent === true, urgentCount: Number(row.urgent_n), idea: row.idea === true, newThisWeek: Number(row.new_week), sample: row.tier === "C" && !PAID_DATA_LIVE, pages: row.pages ?? [] }))

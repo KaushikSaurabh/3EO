@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 const TECHNICAL_PAGES = [
-  { id: "gsc", href: "/technical/gsc-health", label: "GSC technical health" },
+  { id: "gsc", href: "/technical/gsc-health", label: "Google indexing health" },
   { id: "sitemap", href: "/technical/sitemap", label: "Sitemap monitoring" },
   { id: "cwv", href: "/technical/core-web-vitals", label: "Core Web Vitals" },
 ] as const;

@@ -1,43 +1,27 @@
-import { db } from "@/lib/db";
-import { fetchPilotTenant } from "@/lib/tenant-data";
-import { FindingsListPage, type FindingsSearchParams } from "@/components/FindingsListPage";
-import { MonitorRail } from "@/components/MonitorRail";
+import { IssueCheckPage } from "@/components/CheckPage";
 import { GeoNav } from "@/components/GeoNav";
 import { GEO_DISCOVERY_TYPE, GEO_FINDING_TYPES } from "@/lib/geo-navigation";
+import type { FindingsSearchParams } from "@/lib/finding-list-query";
 
 export const dynamic = "force-dynamic";
 
-// Round 014: ai-citation-tracking is findings-only, no correlated metric
-// (confirmed round 009) - it fits the "monitor" shape round 012 already
-// built (findings table + real severity-breakdown rail), not a forced
-// research-shape variant. Deliberately reuses MonitorRail rather than
-// inventing a near-identical narrower rail just to match Signal's
-// fixture-label grouping ("competitive") over the real data shape.
+// One check, two views: everything it found, or only the competitors AI assistants named.
 export default async function CitationTrackingPage({ searchParams }: { searchParams: Promise<FindingsSearchParams> }) {
   const query = await searchParams;
-  const requestedType = Array.isArray(query.findingType) ? query.findingType[0] : query.findingType;
-  const selected = GEO_FINDING_TYPES.find(type => type.value === requestedType);
-  const discovery = selected?.value === GEO_DISCOVERY_TYPE;
-  const tenant = await fetchPilotTenant(db);
-  if (!tenant) return <div><h1>No brand available</h1><p className="finding-muted">Your account has not been given access to a brand yet.</p></div>;
-
-  const findings = await FindingsListPage({
-    tenant,
-    searchParams: Promise.resolve(query),
-    route: "/ai/citation-tracking",
-    title: discovery ? "GEO · Competitor discovery" : "GEO · AI citation tracking",
-    description: discovery
-      ? "Competitors that AI assistants name alongside the brand, taken from AI citation tracking."
-      : "Content gaps, competitors found, persona variants, prompt highlights, query fan-out and web query insights. Choose a type to narrow the list.",
-    taskId: "ai-citation-tracking",
-    defaultStatus: "all",
-    emptyLabel: discovery ? "No competitors found yet" : selected ? `No ${selected.label.toLowerCase()} yet` : "No AI citation results yet",
-    findingTypes: GEO_FINDING_TYPES,
-    navigation: <GeoNav current={discovery ? "discovery" : "citations"} />,
-  });
-
-  return <div className="monitor-shape">
-    {findings}
-    <MonitorRail tenantId={tenant.id} taskId="ai-citation-tracking" status="all" relatedLinks={[{ href: "/ai/battlecards", label: "Review competitor battlecards" }]} />
-  </div>;
+  const requested = Array.isArray(query.findingType) ? query.findingType[0] : query.findingType;
+  const discovery = requested === GEO_DISCOVERY_TYPE;
+  return <IssueCheckPage
+    title={discovery ? "Competitor discovery" : "AI citation tracking"}
+    description={discovery
+      ? "Competitors that AI assistants name alongside the brand when asked the tracked questions."
+      : "What AI assistants say when asked the tracked questions: content gaps, competitors named, and how the questions branch."}
+    navigation={<GeoNav current={discovery ? "discovery" : "citations"} />}
+    route="/ai/citation-tracking"
+    searchParams={Promise.resolve(query)}
+    taskId="ai-citation-tracking"
+    findingTypes={GEO_FINDING_TYPES}
+    onlyType={discovery ? GEO_DISCOVERY_TYPE : undefined}
+    results
+    links={[{ href: "/ai/battlecards", label: "Competitor battlecards" }, { href: "/settings/brand", label: "Tracked questions in Brand settings" }]}
+  />;
 }
