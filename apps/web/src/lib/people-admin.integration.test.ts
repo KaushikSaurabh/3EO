@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { startTestDb, type TestDb } from "../../../../packages/db/src/test-db.js";
 import { addMember, changeMember, removeMember } from "./people-admin";
 import { listAccessibleBrands, userExistsByEmail } from "./auth-data";
+import { createBrand } from "./brand-admin";
 
 // Real Postgres: the people tables have no row-level security, so these rules ARE the access boundary.
 describe("adding, changing and removing people against real Postgres", () => {
@@ -100,5 +101,21 @@ describe("adding, changing and removing people against real Postgres", () => {
     expect(await brandsOf("editor@a.test")).toEqual([]);
     expect(await userExistsByEmail(t.db, "editor@a.test")).toBe(true);
     expect(await removeMember(t.db, { ...as("owner"), memberId: id.editorM! })).toBe("not_found");
+  });
+
+  it("an owner or admin creates a brand in their own organization, with nothing scheduled", async () => {
+    expect((await createBrand(t.db, { tenantId: id.brand1!, role: "editor", name: "Sneaky", site: "example.com" })).result).toBe("forbidden");
+    expect((await createBrand(t.db, { tenantId: id.brand1!, role: "admin", name: " ", site: "example.com" })).result).toBe("invalid_name");
+    expect((await createBrand(t.db, { tenantId: id.brand1!, role: "admin", name: "Fresh", site: "localhost" })).result).toBe("invalid_site");
+    expect((await createBrand(t.db, { tenantId: id.brand1!, role: "admin", name: "brand one", site: "example.com" })).result).toBe("exists");
+    const made = await createBrand(t.db, { tenantId: id.brand1!, role: "admin", name: "  Fresh   Brand ", site: "Example.com/path" });
+    expect(made.result).toBe("created");
+    const row = await t.db.selectFrom("tenants").select(["name", "organization_id"]).where("id", "=", made.id!).executeTakeFirstOrThrow();
+    expect(row).toEqual({ name: "Fresh Brand", organization_id: id.orgA });
+    // The owner of the organization can open it; the owner of another organization cannot.
+    expect((await listAccessibleBrands(t.db, id.owner!)).map((b) => b.name)).toContain("Fresh Brand");
+    expect((await listAccessibleBrands(t.db, id.stranger!)).map((b) => b.name)).not.toContain("Fresh Brand");
+    // Nothing runs for a new brand until its checks are started.
+    expect(await t.db.selectFrom("tenant_task_schedules").select("id").where("tenant_id", "=", made.id!).execute()).toHaveLength(0);
   });
 });
