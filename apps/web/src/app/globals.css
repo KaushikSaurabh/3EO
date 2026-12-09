@@ -679,6 +679,12 @@ h3 { font: 650 15px/1.4 inherit; margin: 0; }
 .reports-history td a { font-weight: 600; margin-right: 12px; }
 .reports-history tbody th { text-align: left; font-weight: 600; background: none; color: var(--ink); }
 
+.reports-controls { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.reports-controls .findings-filters { margin: 0; }
+.reports-export { display: flex; flex-wrap: wrap; gap: 8px; }
+.reports-export a { text-decoration: none; }
+.reports-page .studio-content.report { border-top: 0; padding-top: 0; }
+
 /* Print and save as PDF: the report alone, on white, without the app around it. */
 @media print {
   .sidebar, .topbar, .drafting-rail, .finding-next, .finding-breadcrumb, .print-hide { display: none !important; }

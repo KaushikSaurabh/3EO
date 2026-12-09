@@ -49,18 +49,18 @@ function IssueList({ issues }: { issues: AuditIssueView[] }) {
 
 // Distinct problems in plain language, most serious first. The report task already grouped duplicates;
 // this component only words and lays them out.
-export function AuditReportView({ report }: { report: Report }) {
+export function AuditReportView({ report, embedded = false }: { report: Report; embedded?: boolean }) {
   const s = report.summary;
   const open = report.issues.filter((i) => i.status === "open");
   const resolved = report.issues.filter((i) => i.status === "resolved");
-  return <section className="studio-content report" aria-labelledby="report-heading">
-    <h2 id="report-heading">Site audit for {periodLabel(report.period)}</h2>
-    <dl className="report-tiles">
+  return <section className="studio-content report" aria-labelledby={embedded ? "audit-heading" : "report-heading"}>
+    <h2 id={embedded ? "audit-heading" : "report-heading"} className={embedded ? "visually-hidden" : undefined}>Site audit for {periodLabel(report.period)}</h2>
+    {embedded ? null : <dl className="report-tiles">
       <div><dt>Open issues</dt><dd>{s.openIssues}</dd></div>
       <div><dt>Need attention</dt><dd>{s.openByTier.attention}</dd></div>
       <div><dt>First seen this period</dt><dd>{s.newInPeriod}</dd></div>
       <div><dt>Resolved</dt><dd>{s.resolvedIssues}</dd></div>
-    </dl>
+    </dl>}
     {s.openIssues === 0
       ? <p className="report-summary">No open issues. Everything the checks looked at is passing.</p>
       : <p className="report-summary">{plural(s.openIssues, "open issue")}: {s.openByTier.attention} {s.openByTier.attention === 1 ? "needs" : "need"} attention, {s.openByTier.worth} worth fixing and {s.openByTier.info} for information. {s.resolvedIssues} resolved{s.newInPeriod ? `, ${s.newInPeriod} first seen this period` : ""}.</p>}

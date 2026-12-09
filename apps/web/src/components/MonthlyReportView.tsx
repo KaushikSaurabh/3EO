@@ -12,14 +12,15 @@ function Measurement({ m, sectionId, showSample }: { m: ReportMetric; sectionId:
 
 // A plain-language summary first, then one table per area. Every number is exactly what the report task
 // computed; this component only words and formats it.
-export function MonthlyReportView({ report }: { report: Report }) {
+// `embedded` is for a page that already shows the heading and the headline figures.
+export function MonthlyReportView({ report, embedded = false }: { report: Report; embedded?: boolean }) {
   const h = report.headline;
   const compared = h.improvedMetricsCount + h.declinedMetricsCount + h.unchangedMetricsCount;
   // The first month of data has nothing to compare with: say so once instead of "not comparable" on every row.
   const hasPrevious = report.sections.some((s) => s.metrics.some((m) => !m.sample && m.previous !== null));
   return <section className="studio-content report" aria-labelledby="report-heading">
-    <h2 id="report-heading">{periodLabel(report.period)} at a glance</h2>
-    {hasPrevious && compared > 0 ? <dl className="report-tiles">
+    <h2 id="report-heading" className={embedded ? "visually-hidden" : undefined}>{periodLabel(report.period)} at a glance</h2>
+    {!embedded && hasPrevious && compared > 0 ? <dl className="report-tiles">
       <div><dt>Got better</dt><dd>{h.improvedMetricsCount}</dd></div>
       <div><dt>Got worse</dt><dd>{h.declinedMetricsCount}</dd></div>
       <div><dt>Stayed the same</dt><dd>{h.unchangedMetricsCount}</dd></div>

@@ -5,8 +5,9 @@ import ReportsPage, { dynamic } from "@/app/reports/page";
 import StudioArtifactPage from "@/app/studio/[id]/page";
 import { Sidebar } from "@/components/Sidebar";
 
-const mocks = vi.hoisted(() => ({ tenant: vi.fn(), list: vi.fn(), detail: vi.fn(), statusBreakdown: vi.fn() }));
+const mocks = vi.hoisted(() => ({ tenant: vi.fn(), list: vi.fn(), detail: vi.fn(), statusBreakdown: vi.fn(), live: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db: {} }));
+vi.mock("@/lib/live-report", async (original) => ({ ...(await original<object>()), fetchLiveReport: mocks.live }));
 vi.mock("@/lib/tenant-data", () => ({ fetchPilotTenant: mocks.tenant }));
 vi.mock("@/lib/artifacts-data", () => ({ fetchArtifactsList: mocks.list, fetchArtifactDetail: mocks.detail, fetchArtifactsStatusBreakdown: mocks.statusBreakdown }));
 
@@ -42,7 +43,22 @@ beforeEach(() => {
   // Mirrors mocks.list's own default (2 pending_review items per kind) so
   // the combined rail reflects the same fixture, not an unrelated number.
   mocks.statusBreakdown.mockResolvedValue([{ status: "pending_review", count: 2 }]);
+  mocks.live.mockResolvedValue(LIVE);
 });
+
+const flat = (markup: string) => markup.replace(/<[^>]+>/g, " ").replace(/ +/g, " ");
+const metric = (label: string, direction: string, percentDelta: number, sample = false) => ({ key: label, label, dimension: null, unit: "count", current: 120, previous: 100, delta: 20, percentDelta, direction, sample, lowVolume: false, help: "" });
+const ISSUE = { taskId: "sitemap-review", taskLabel: "Sitemap", findingType: "sitemap_error", title: "The sitemap cannot be fetched", why: "Why", fix: "Fix", entityUrl: "https://example.test/sitemap.xml", severity: "warning", tier: "worth", status: "open", firstSeen: "2026-09-02", lastSeen: "2026-09-29", newInPeriod: true, occurrences: 1, note: null };
+const LIVE = {
+  period: { start: "2026-09-01", end: "2026-09-30" },
+  monthly: { version: 2, period: { start: "2026-09-01", end: "2026-09-30" }, previousPeriod: { start: "2026-08-01", end: "2026-08-31" }, notes: [],
+    headline: { improvedMetricsCount: 5, declinedMetricsCount: 2, unchangedMetricsCount: 1, sampleMetricsCount: 1, totalMetricsTracked: 9 },
+    sections: [{ id: "search", title: "Search", metrics: [metric("Clicks from Google", "better", 20), metric("Times shown in Google", "better", 45), metric("Visits", "worse", -12), metric("Backlinks", "better", 900, true)] }] },
+  audit: { version: 2, period: { start: "2026-09-01", end: "2026-09-30" }, issues: [ISSUE],
+    summary: { openIssues: 8, resolvedIssues: 3, newInPeriod: 2, openByTier: { attention: 1, worth: 5, info: 2 }, openByTask: [{ taskId: "sitemap-review", label: "Sitemap", open: 8 }] } },
+  work: { checks: 40, prepared: 6, newIssues: 2, resolved: 3 },
+  functions: [{ label: "Sitemap", href: "/technical/sitemap", area: "SEO", checks: 30, newIssues: 2, prepared: 0 }, { label: "Articles", href: "/studio/articles", area: "All areas", checks: 10, newIssues: 0, prepared: 6 }],
+};
 
 // Synthetic JSON payloads exercise the confirmed size range, not production content.
 function payload(length: number, large = false) {
@@ -61,60 +77,58 @@ function detail(storage_ref: string, kind = "audit_report") {
 }
 
 describe("Reports entry point and shared JSON review", () => {
-  it("leads with what the latest reports say, then gives the report history by period", async () => {
+  it("is a live report for the chosen period: figures, movers, work by function, issues, exports and the saved reports", async () => {
     expect(dynamic).toBe("force-dynamic");
-    const metric = (label: string, direction: string, percentDelta: number, sample = false) => ({ key: label, label, dimension: null, unit: "count", current: 120, previous: 100, delta: 20, percentDelta, direction, sample, lowVolume: false, help: "" });
-    const monthly = { version: 2, period: { start: "2026-09-01", end: "2026-09-30" }, previousPeriod: { start: "2026-08-01", end: "2026-08-31" }, notes: [],
-      headline: { improvedMetricsCount: 5, declinedMetricsCount: 2, unchangedMetricsCount: 1, sampleMetricsCount: 1, totalMetricsTracked: 9 },
-      sections: [{ id: "search", title: "Search", metrics: [metric("Clicks from Google", "better", 20), metric("Times shown in Google", "better", 45), metric("Visits", "worse", -12), metric("Backlinks", "better", 900, true)] }] };
-    const auditReport = { version: 2, period: { start: "2026-09-01", end: "2026-09-30" }, issues: [],
-      summary: { openIssues: 8, resolvedIssues: 3, newInPeriod: 2, openByTier: { attention: 1, worth: 5, info: 2 }, openByTask: [] } };
-    mocks.detail.mockImplementation(async (_db, _tenant, wanted) => detail(JSON.stringify(wanted === identifier(1) ? monthly : auditReport), wanted === identifier(1) ? "monthly_report" : "audit_report"));
-    const output = await html(await ReportsPage());
-    for (const kind of ["monthly_report", "audit_report"]) expect(mocks.list).toHaveBeenCalledWith({}, "pilot-tenant", { kind }, 50, 0);
-    // Only the newest report of each kind is opened for its figures.
-    expect(mocks.detail).toHaveBeenCalledTimes(2);
-    const page = output.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-    expect(page).toContain("4 reports are ready to read. The figures below cover September 2026.");
-    expect(page).toContain("Figures that improved 5 Of 9 tracked, September 2026");
+    const output = await html(await ReportsPage({ searchParams: Promise.resolve({ from: "2026-09-01", to: "2026-09-30" }) }));
+    expect(mocks.live).toHaveBeenCalledWith({}, "pilot-tenant", { start: "2026-09-01", end: "2026-09-30" });
+    const page = flat(output);
+    expect(page).toContain("Report for September 2026");
+    expect(page).toContain("compared with August 2026.");
+    expect(page).toContain("Figures that improved 5 Of 9 tracked");
     expect(page).toContain("Figures that declined 2 1 did not change");
-    expect(page).toContain("Open issues in the audit 8 2 new, 3 resolved, September 2026");
-    expect(page).toContain("Ready to read 4 0 reports approved so far");
+    expect(page).toContain("Open issues at the end 8 2 found, 3 resolved in the period");
+    expect(page).toContain("Checks completed 40 6 drafts and reports prepared");
     // Biggest change first, and a figure from sample data is never called an improvement.
-    expect(page).toMatch(/What improved most Times shown in Google 120 Better, \+45% Clicks from Google 120 Better, \+20% What declined most Visits/);
-    expect(page).not.toContain("Backlinks");
+    expect(page).toContain("Improved Times shown in Google 120 Better, +45% Clicks from Google 120 Better, +20% Declined Visits");
     expect(page).toContain("1 figure uses sample data and is not compared.");
     expect(page).toContain("Needs attention 1 Worth fixing 5 For your information 2");
-    expect(output).toMatch(new RegExp(`<a class="findings-button" href="/studio/${identifier(1)}">Read the full report`));
-    expect(output).toMatch(new RegExp(`<a class="findings-button" href="/studio/${identifier(3)}">Read the full audit`));
-    // History: one row per period, each report linked with its status.
-    const history = output.slice(output.indexOf("Report history")).replace(/<[^>]+>/g, " ").replace(/ +/g, " ");
-    expect(history).toMatch(/Period Monthly report Site audit September 2026 Read it : monthly report, September 2026 Ready for your review Read it : site audit, September 2026 Ready for your review August 2026/);
+    expect(page).toContain("Function Area Checks completed New issues found Drafts and reports prepared Sitemap SEO 30 2 0 Articles All areas 10 0 6");
+    // The period in the address is the period in both exports.
+    expect(output).toContain('href="/reports/export?from=2026-09-01&amp;to=2026-09-30"');
+    expect(output).toContain("Print or save as PDF");
+    expect(output).toContain('<a aria-current="page" href="/reports?from=2026-09-01&amp;to=2026-09-30">September 2026</a>');
+    // The saved monthly reports: one row per period, each linked with its status.
+    const history = flat(output.slice(output.indexOf("Monthly reports on record")));
+    expect(history).toContain("Period Monthly report Site audit September 2026 Read it : monthly report, September 2026 Ready for your review Read it : site audit, September 2026 Ready for your review August 2026");
     for (let index = 1; index <= 4; index++) expect(output).toContain(`href="/studio/${identifier(index)}"`);
-    expect(output).not.toMatch(/monthly_report|audit_report|Compiled deliverables|Recorded payload/);
+    // Saved reports are listed, never opened, to build this page.
+    expect(mocks.detail).not.toHaveBeenCalled();
+    expect(output).not.toMatch(/monthly_report|audit_report|DataForSEO|Recorded payload/);
   });
 
-  it("takes its figures from the most recent report that has them, and still links a newer one that does not", async () => {
-    const readableReport = { version: 2, period: { start: "2026-08-01", end: "2026-08-31" }, previousPeriod: { start: "2026-07-01", end: "2026-07-31" }, notes: [], sections: [],
-      headline: { improvedMetricsCount: 3, declinedMetricsCount: 0, unchangedMetricsCount: 0, sampleMetricsCount: 0, totalMetricsTracked: 3 } };
-    mocks.detail.mockImplementation(async (_db, _tenant, wanted) => detail(JSON.stringify(wanted === identifier(2) ? readableReport : { summary: "old" }), "monthly_report"));
-    const output = await html(await ReportsPage());
-    const page = output.replace(/<[^>]+>/g, " ").replace(/ +/g, " ");
-    expect(page).toContain("Figures that improved 3 Of 3 tracked, August 2026");
-    expect(output).toMatch(new RegExp(`<a class="findings-button" href="/studio/${identifier(2)}">Read the full report`));
-    expect(page).toContain("The report for September 2026 is also available. Read it");
+  it("shows last month when no dates are given or the dates make no sense", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-09T06:00:00Z"), toFake: ["Date"] });
+    try {
+      await ReportsPage();
+      expect(mocks.live).toHaveBeenLastCalledWith({}, "pilot-tenant", { start: "2026-11-01", end: "2026-11-30" });
+      for (const query of [{ from: "2026-11-30", to: "2026-11-01" }, { from: "2026-12-01", to: "2027-01-01" }, { from: "yesterday", to: "2026-12-01" }, { from: "2024-01-01", to: "2026-12-01" }]) {
+        await ReportsPage({ searchParams: Promise.resolve(query) });
+        expect(mocks.live, JSON.stringify(query)).toHaveBeenLastCalledWith({}, "pilot-tenant", { start: "2026-11-01", end: "2026-11-30" });
+      }
+      await ReportsPage({ searchParams: Promise.resolve({ from: "2026-11-10", to: "2026-12-09" }) });
+      expect(mocks.live).toHaveBeenLastCalledWith({}, "pilot-tenant", { start: "2026-11-10", end: "2026-12-09" });
+    } finally { vi.useRealTimers(); }
   });
 
-  it("a report with no figures the page can read still gets its link", async () => {
-    mocks.detail.mockResolvedValue(detail(JSON.stringify({ summary: "old" })));
-    // An August report prepared after the September one is still not the latest report.
-    mocks.list.mockImplementation(async (_db, _tenant, filters) => ({ items: [report(2, filters.kind, "08"), report(1, filters.kind, "09")], total: 2 }));
-    const page = (await html(await ReportsPage())).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-    expect(page).toContain("Figures that improved No data");
-    expect(page).toContain("Read the full report");
-    expect(page).not.toContain("What improved most");
-    // The newest period is looked at first, whatever order the reports were prepared in.
-    expect(mocks.detail.mock.calls[0][2]).toBe(identifier(1));
+  it("counts an issue as it stood at the end of the period, and makes a spreadsheet that cannot run formulas", async () => {
+    const { asOfPeriod, reportCsv } = await vi.importActual<typeof import("@/lib/live-report")>("@/lib/live-report");
+    const row = (name: string, first: string, resolved: string | null) => ({ name, first_seen_at: `${first}T10:00:00Z`, resolved_at: resolved ? `${resolved}T10:00:00Z` : null });
+    const kept = asOfPeriod([row("fixed before", "2026-08-01", "2026-08-20"), row("fixed during", "2026-08-01", "2026-09-10"), row("fixed after", "2026-09-05", "2026-10-02"), row("still open", "2026-09-30", null), row("found later", "2026-10-01", null)], { start: "2026-09-01", end: "2026-09-30" });
+    expect(kept.map((r) => `${r.name}:${r.resolved_at ? "resolved" : "open"}`)).toEqual(["fixed during:resolved", "fixed after:open", "still open:open"]);
+    const csv = reportCsv({ ...LIVE, audit: { ...LIVE.audit, issues: [{ ...ISSUE, title: '=HYPERLINK("x")', entityUrl: "https://example.test/a,b" }] } } as never);
+    expect(csv).toContain(`"'=HYPERLINK(""x"")","https://example.test/a,b",Worth fixing,open`);
+    expect(csv).toContain("Search,Clicks from Google,,120,100,20,20,better,no");
+    expect(csv).toContain("Sitemap,SEO,30,2,0");
   });
 
   it.each([["monthly_report", 211], ["audit_report", 335], ["monthly_report", 1802]] as const)("reuses Studio's structured rendering for a %s payload of %i characters", async (kind, size) => {
@@ -153,15 +167,13 @@ describe("Reports entry point and shared JSON review", () => {
     expect(output).not.toContain("studio-recorded-text");
   });
 
-  it("keeps the two report-kind empty states independent", async () => {
+  it("says so when nothing ran and no report is saved", async () => {
     mocks.list.mockResolvedValue({ items: [], total: 0 });
-    mocks.statusBreakdown.mockResolvedValue([]);
+    mocks.live.mockResolvedValue({ ...LIVE, functions: [] });
     const output = await html(await ReportsPage());
-    expect(output).toContain("No monthly report has been prepared yet.");
-    expect(output).toContain("No audit report has been prepared yet.");
+    expect(output).toContain("No checks ran in this period.");
+    expect(output).toContain("No monthly report has been saved yet.");
     expect(output).not.toContain("Ready for your review");
-    expect(output).toContain("The first report is prepared after the first month of checks.");
-    expect(mocks.detail).not.toHaveBeenCalled();
   });
 
   it("does not query reports without a tenant", async () => {
