@@ -88,7 +88,7 @@ describe("buildSetupDraft", () => {
     competitors: [{ name: "Inside Higher Ed", domains: ["insidehighered.com"] }, { name: "Broken", domains: ["not a domain"] }, { name: "NoDomains", domains: [] }],
     prompts: ["suggested prompt one", "Suggested Prompt Two"],
   };
-  const empty = { brandNames: [], competitors: [], prompts: [], platforms: [] };
+  const empty = { brandNames: [], competitors: [], prompts: [], platforms: [], trustedSources: [] };
 
   it("first time: the app's suggestions start ticked, all platforms ticked, junk dropped", () => {
     const d = buildSetupDraft(empty, suggestion);
@@ -101,7 +101,7 @@ describe("buildSetupDraft", () => {
   });
 
   it("once saved: saved values are ticked, new suggestions are offered unticked, nothing is duplicated", () => {
-    const saved = { brandNames: ["EduNews Today"], competitors: [{ name: "Inside Higher Ed", domain: "insidehighered.com" }], prompts: ["suggested prompt one"], platforms: ["claude"] };
+    const saved = { brandNames: ["EduNews Today"], competitors: [{ name: "Inside Higher Ed", domain: "insidehighered.com" }], prompts: ["suggested prompt one"], platforms: ["claude"], trustedSources: [] };
     const d = buildSetupDraft(saved, { ...suggestion, competitors: [...suggestion.competitors, { name: "EdSurge", domains: ["edsurge.com"] }] });
     expect(d.brandNames).toBe("EduNews Today");
     expect(d.competitors.map((c) => [c.domain, c.checked])).toEqual([["insidehighered.com", true], ["edsurge.com", false]]);

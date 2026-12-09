@@ -32,7 +32,7 @@ function Movers({ title, metrics, tone, none }: { title: string; metrics: Report
   </>;
 }
 
-export default async function ReportsPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> } = {}) {
+export default async function ReportsPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   const tenant = await fetchPilotTenant(db);
   if (!tenant) return <div><h1>No brand available</h1><p className="finding-muted">Your account has not been given access to a brand yet.</p></div>;
 

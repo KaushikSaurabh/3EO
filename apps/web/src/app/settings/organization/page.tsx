@@ -8,7 +8,7 @@ import { createBrandAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
-export default async function OrganizationSettingsPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> } = {}) {
+export default async function OrganizationSettingsPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   const tenant = await fetchPilotTenant(db);
   if (!tenant) return <div><h1>No brand available</h1><p className="finding-muted">Your account has not been given access to a brand yet.</p></div>;
   if (!canManageOrganization(tenant.role)) return <div className="findings-page content-workspace">

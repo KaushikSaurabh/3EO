@@ -17,9 +17,31 @@ Everything under `src/app` is the real app. It requires sign-in (Supabase Auth m
 1. `apps/web/.env.local` (gitignored) needs `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_SITE_URL` (the origin you open the app on). With any missing, the app fails closed: every page redirects to `/login`.
 2. Supabase dashboard > Authentication > URL Configuration: set Site URL to the same origin and add `<origin>/auth/callback` to Redirect URLs. Without it the link will not land on the app.
 3. Run it against the real database: `npm run web:dev` from the repo root (reads `SUPABASE_DATABASE_URL` from the root `.env`, serves http://localhost:3100).
-4. The first owner is created with `npm run db:bootstrap-owner -- --email <e> --org "<org>" --brand "<brand>"` (idempotent). Everyone else needs an invite, which is not built yet.
+4. The first owner is created with `npm run db:bootstrap-owner -- --email <e> --org "<org>" --brand "<brand>"` (idempotent). Everyone else is added by an owner or admin on Settings > People and access, then signs in with that email address.
 
 Authorization lives in `src/lib/tenant-data.ts` (`fetchPilotTenant`): every page resolves its brand through it, and `src/lib/auth-guard.test.ts` fails if a page skips it. Do not deploy anywhere reachable without HTTPS and the production site URL set. Default Supabase email is rate-limited (a few per hour), so configure custom SMTP before real users.
+
+## Hosting on Railway
+
+`railway.json` at the repo root holds the build and start commands, so a Railway service pointed at this repository needs no command settings. Checked locally on 2026-12-09: `npm run build --workspace=@3eo/web` passes and the built app starts with `npm run start --workspace=@3eo/web` (it listens on `PORT`).
+
+1. New Railway project > Deploy from GitHub repo > this repository, branch `master`. Leave the root directory as the repository root (the app is an npm workspace and needs the other packages).
+2. Service > Variables. All five are needed. The three `NEXT_PUBLIC_` ones are read during the build, so set them before the first deploy:
+
+   | Variable | Value |
+   | --- | --- |
+   | `DATABASE_URL` | The Supabase pooler connection string (the value of `SUPABASE_DATABASE_URL` in the root `.env`). |
+   | `NEXT_PUBLIC_SUPABASE_URL` | Same as in `apps/web/.env.local`. |
+   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Same as in `apps/web/.env.local`. |
+   | `NEXT_PUBLIC_SITE_URL` | The public address of the app, for example `https://app.example.com`, with no trailing slash. |
+   | `GOOGLE_SERVICE_ACCOUNT_EMAIL` | The `client_email` from the Google service account key. Brand settings shows it so clients can give it read access. The key itself is not needed by the web app. |
+
+3. Service > Settings > Networking: generate a Railway domain or attach your own. Put that address in `NEXT_PUBLIC_SITE_URL` and redeploy (it is read at build time).
+4. Supabase dashboard > Authentication > URL Configuration: set Site URL to the public address and add `<address>/auth/callback` to Redirect URLs. Sign-in links land nowhere without this.
+5. Supabase dashboard > Authentication > SMTP: add a custom sender. The built-in one sends only a few emails an hour.
+6. Open `<address>/login`, sign in, and check the Overview loads.
+
+The scheduled checks do not run on Railway: they still run from GitLab CI. Do not set the Google key file or any provider keys on the web service.
 
 ## Directions
 

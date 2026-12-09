@@ -114,7 +114,7 @@ describe("Reports entry point and shared JSON review", () => {
   it("shows last month when no dates are given or the dates make no sense", async () => {
     vi.useFakeTimers({ now: new Date("2026-12-09T06:00:00Z"), toFake: ["Date"] });
     try {
-      await ReportsPage();
+      await ReportsPage({});
       expect(mocks.live).toHaveBeenLastCalledWith({}, "pilot-tenant", { start: "2026-11-01", end: "2026-11-30" });
       for (const query of [{ from: "2026-11-30", to: "2026-11-01" }, { from: "2026-12-01", to: "2027-01-01" }, { from: "yesterday", to: "2026-12-01" }, { from: "2024-01-01", to: "2026-12-01" }]) {
         await ReportsPage({ searchParams: Promise.resolve(query) });
@@ -175,7 +175,7 @@ describe("Reports entry point and shared JSON review", () => {
   it("says so when nothing ran and no report is saved", async () => {
     mocks.list.mockResolvedValue({ items: [], total: 0 });
     mocks.live.mockResolvedValue({ ...LIVE, functions: [] });
-    const output = await html(await ReportsPage());
+    const output = await html(await ReportsPage({}));
     expect(output).toContain("No checks ran in this period.");
     expect(output).toContain("No monthly report has been saved yet.");
     expect(output).not.toContain("Ready for your review");
@@ -183,13 +183,13 @@ describe("Reports entry point and shared JSON review", () => {
 
   it("does not query reports without a tenant", async () => {
     mocks.tenant.mockResolvedValue(null);
-    expect(await html(await ReportsPage())).toContain("No brand available");
+    expect(await html(await ReportsPage({}))).toContain("No brand available");
     expect(mocks.list).not.toHaveBeenCalled();
   });
 
   it("propagates a failed report-list query instead of showing an empty result", async () => {
     mocks.list.mockRejectedValueOnce(new Error("report query failed"));
-    await expect(ReportsPage()).rejects.toThrow("report query failed");
+    await expect(ReportsPage({})).rejects.toThrow("report query failed");
   });
 
   it("activates the existing Reports sidebar entry", () => {

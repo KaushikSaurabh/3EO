@@ -28,7 +28,7 @@ describe("members and organization are for owners and admins only", () => {
     for (const role of ["editor", "viewer"]) {
       it(`${name}: ${role} sees a refusal, no query runs, no email is printed`, async () => {
         as(role);
-        const html = renderToStaticMarkup(await Page());
+        const html = renderToStaticMarkup(await Page({}));
         expect(html).toContain("Only owners and admins can see this");
         expect(mocks.view).not.toHaveBeenCalled();
         expect(html).not.toContain("secret.");
@@ -39,7 +39,7 @@ describe("members and organization are for owners and admins only", () => {
   for (const role of ["owner", "admin"]) {
     it(`People: ${role} sees members and invites`, async () => {
       as(role);
-      const html = renderToStaticMarkup(await PeoplePage());
+      const html = renderToStaticMarkup(await PeoplePage({}));
       expect(mocks.view).toHaveBeenCalledTimes(1);
       expect(html).toContain("secret.member@a.test");
       expect(html).toContain("secret.invitee@a.test");
@@ -48,14 +48,14 @@ describe("members and organization are for owners and admins only", () => {
 
   it("Organization: an admin sees the organization", async () => {
     as("admin");
-    const html = renderToStaticMarkup(await OrganizationPage());
+    const html = renderToStaticMarkup(await OrganizationPage({}));
     expect(html).toContain("Org A");
     expect(html).toContain("Brand One");
   });
 
   it("no accessible brand renders the empty state without querying", async () => {
     mocks.tenant.mockResolvedValue(null);
-    expect(renderToStaticMarkup(await PeoplePage())).toContain("No brand available");
+    expect(renderToStaticMarkup(await PeoplePage({}))).toContain("No brand available");
     expect(mocks.view).not.toHaveBeenCalled();
   });
 });
@@ -71,7 +71,7 @@ describe("People: who can manage whom", () => {
   it("an admin can add people and change an editor, but not an owner, and not themselves", async () => {
     as("admin");
     mocks.view.mockResolvedValue(PEOPLE);
-    const html = renderToStaticMarkup(await PeoplePage());
+    const html = renderToStaticMarkup(await PeoplePage({}));
     expect(html).toContain("Add a person");
     // The owner role is not offered to an admin anywhere on the page.
     expect(html).not.toContain('<option value="owner"');
@@ -92,7 +92,7 @@ describe("People: who can manage whom", () => {
   it("an owner is offered the owner role and can change another owner", async () => {
     as("owner");
     mocks.view.mockResolvedValue(PEOPLE);
-    const html = renderToStaticMarkup(await PeoplePage());
+    const html = renderToStaticMarkup(await PeoplePage({}));
     expect(html).toContain('<option value="owner"');
     expect(row(html, "owner@a.test")).toContain('name="member" value="m-owner"');
   });
