@@ -32,7 +32,8 @@ describe("monthly report reads as plain language", () => {
   const html = render("monthly_report", monthly);
   it("opens with a sentence, not a table", () => {
     expect(html).toContain("November 2026 at a glance");
-    expect(html).toContain("Compared with October 2026, 2 measurements got better, 1 got worse and 0 stayed about the same.");
+    expect(html).not.toContain("DataForSEO");
+    expect(html).toContain("Compared with 2 Oct 2026 to 31 Oct 2026, 2 measurements got better, 1 got worse and 0 stayed about the same.");
     expect(html).toContain("1 figure below is sample data and not counted.");
   });
   it("shows labels, explanations, units and the verdict in words", () => {

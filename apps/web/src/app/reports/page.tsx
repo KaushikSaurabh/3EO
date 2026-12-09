@@ -3,13 +3,13 @@ import { db } from "@/lib/db";
 import { fetchPilotTenant } from "@/lib/tenant-data";
 import { fetchArtifactDetail, fetchArtifactsList, type ArtifactListItem } from "@/lib/artifacts-data";
 import { artifactPayload } from "@/lib/artifact-presentation";
-import { ArtifactTable } from "@/components/ArtifactTable";
-import { TIER_TEXT, describeChange, formatValue, parseAuditReport, parseMonthlyReport, plural, shortDate, type ReportMetric, type Tier } from "@/lib/report-view";
+import { ArtifactStatus } from "@/components/ArtifactStatus";
+import { TIER_TEXT, describeChange, formatValue, parseAuditReport, parseMonthlyReport, periodLabel, plural, shortDate, type ReportMetric, type Tier } from "@/lib/report-view";
 
 export const dynamic = "force-dynamic";
 
 const TIERS: Tier[] = ["attention", "worth", "info"];
-const period = (p: { start: string; end: string }) => `${shortDate(p.start)} to ${shortDate(p.end)}`;
+const period = periodLabel;
 
 // The stored report, read the same way its own page reads it. An older format gives null and the page says less.
 async function stored<T>(tenantId: string, item: ArtifactListItem | undefined, parse: (value: unknown) => T | null): Promise<T | null> {
@@ -61,6 +61,16 @@ export default async function ReportsPage() {
   const latestMonthly = monthlyFigures?.item ?? newestMonthly, latestAudit = auditFigures?.item ?? newestAudit;
   const covers = (item: ArtifactListItem) => period({ start: item.period_start, end: item.period_end });
   const all = [...monthly.items, ...audit.items];
+  // One row per period, newest period first. Each list arrives newest-prepared first, so the first report
+  // found for a period is the current one.
+  const periods = new Map<string, { key: string; start: string; end: string; monthly?: ArtifactListItem; audit?: ArtifactListItem }>();
+  for (const item of all) {
+    const key = `${item.period_start}|${item.period_end}`;
+    const row = periods.get(key) ?? { key, start: item.period_start, end: item.period_end };
+    if (item.kind === "monthly_report") row.monthly ??= item; else row.audit ??= item;
+    periods.set(key, row);
+  }
+  const history = [...periods.values()].sort((x, y) => y.end.localeCompare(x.end));
   const ready = all.filter((item) => item.status === "pending_review").length;
   const approved = all.filter((item) => item.status === "approved").length;
 
@@ -122,17 +132,17 @@ export default async function ReportsPage() {
       </div>
     </div>
 
-    <h2 id="all" className="overview-section-title">All reports</h2>
-    <details className="queue-list">
-      <summary>Show the full list</summary>
-      <section className="content-artifacts" aria-labelledby="reports-monthly">
-        <h3 id="reports-monthly">Monthly reports</h3>
-        {monthly.items.length ? <ArtifactTable items={monthly.items} /> : <p className="finding-muted">No monthly report has been prepared yet.</p>}
-      </section>
-      <section className="content-artifacts" aria-labelledby="reports-audit">
-        <h3 id="reports-audit">Audit reports</h3>
-        {audit.items.length ? <ArtifactTable items={audit.items} /> : <p className="finding-muted">No audit report has been prepared yet.</p>}
-      </section>
-    </details>
+    <h2 id="all" className="overview-section-title">Report history</h2>
+    {history.length ? <div className="findings-table-wrap" tabIndex={0} role="region" aria-label="Report history">
+      <table className="findings-table reports-history">
+        <thead><tr><th scope="col">Period</th><th scope="col">Monthly report</th><th scope="col">Site audit</th></tr></thead>
+        <tbody>{history.map((row) => <tr key={row.key}>
+          <th scope="row">{periodLabel(row)}</th>
+          {[row.monthly, row.audit].map((item, index) => <td key={index}>{item
+            ? <><Link href={`/studio/${item.id}`}>Read it<span className="visually-hidden">: {index ? "site audit" : "monthly report"}, {periodLabel(row)}</span></Link> <ArtifactStatus status={item.status} kind={item.kind} /></>
+            : <span className="finding-muted">Not prepared</span>}</td>)}
+        </tr>)}</tbody>
+      </table>
+    </div> : <p className="finding-muted">No report has been prepared yet.</p>}
   </div>;
 }

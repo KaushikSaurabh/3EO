@@ -98,6 +98,19 @@ export function monthYear(date: string): string {
   return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 }
 
+/** "October 2026" for a whole calendar month, the two dates for any other span, so a label never names the wrong month. */
+export function periodLabel(p: { start: string; end: string }): string {
+  const end = new Date(`${p.end}T00:00:00Z`);
+  const lastDay = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)).getUTCDate();
+  const wholeMonth = p.start.slice(0, 7) === p.end.slice(0, 7) && p.start.endsWith("-01") && end.getUTCDate() === lastDay;
+  return wholeMonth ? monthYear(p.start) : `${shortDate(p.start)} to ${shortDate(p.end)}`;
+}
+
+/** Reports stored before the wording changed name the data supplier in a note. The reader is told what matters: it is sample data. */
+export function clientNote(note: string): string {
+  return /dataforseo/i.test(note) ? "Backlink and keyword figures are sample data, not real measurements, and are left out of the better and worse counts. Do not act on them." : note;
+}
+
 export function shortDate(date: string | null): string {
   return date ? new Date(`${date.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "unknown";
 }

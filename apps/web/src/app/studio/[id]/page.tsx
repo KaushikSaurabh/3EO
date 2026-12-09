@@ -10,6 +10,8 @@ import { artifactPayload, artifactPeriod, countCheckMarkers, isArtifactId, split
 import { fieldLabel, timestamp } from "@/lib/finding-presentation";
 import { ArtifactStatus } from "@/components/ArtifactStatus";
 import { ArtifactContent } from "@/components/ArtifactContent";
+import { PrintButton } from "@/components/PrintButton";
+import { periodLabel } from "@/lib/report-view";
 
 export const dynamic = "force-dynamic";
 
@@ -27,13 +29,16 @@ export default async function StudioArtifactPage({ params, searchParams }: { par
   const checks = payload.type === "text" ? countCheckMarkers(payload.text) : 0;
   const lint = artifact.lint_output !== null ? splitStructureNotes(artifact.lint_output) : null;
   const reference = isReference(artifact.kind, artifact.status);
+  // A report is reached from Reports and is named by the period it covers.
+  const isReport = artifact.kind === "monthly_report" || artifact.kind === "audit_report";
+  const title = isReport ? `${artifact.kind === "audit_report" ? "Site audit" : "Monthly report"}, ${periodLabel({ start: artifact.period_start, end: artifact.period_end })}` : fieldLabel(artifact.kind);
 
   return <div className="findings-page studio-page">
-    <nav className="finding-breadcrumb" aria-label="Breadcrumb"><Link href="/studio">Content studio</Link><span aria-hidden="true">/</span><span>{fieldLabel(artifact.kind)}</span></nav>
+    <nav className="finding-breadcrumb" aria-label="Breadcrumb">{isReport ? <Link href="/reports">Reports</Link> : <Link href="/studio">Content studio</Link>}<span aria-hidden="true">/</span><span>{title}</span></nav>
     <header className="findings-heading">
       <div className="finding-tenant">{tenant.name}</div>
-      <h1>{fieldLabel(artifact.kind)}</h1>
-      <div className="studio-heading-status"><ArtifactStatus status={artifact.status} kind={artifact.kind} /><span>Prepared {timestamp(artifact.generated_at)}</span></div>
+      <h1>{title}</h1>
+      <div className="studio-heading-status"><ArtifactStatus status={artifact.status} kind={artifact.kind} /><span>Prepared {timestamp(artifact.generated_at)}</span>{isReport ? <PrintButton /> : null}</div>
     </header>
     <div className="drafting-shape">
       {/* Round 015: real facts in the 280px aside (Signal's assignment-sheet/
@@ -69,6 +74,6 @@ export default async function StudioArtifactPage({ params, searchParams }: { par
       </aside>
       <ArtifactContent artifact={artifact} />
     </div>
-    <nav className="finding-next" aria-label="Return to the Content studio"><Link href="/studio">← Content studio</Link><Link href={studioPageHref({ kind: artifact.kind }, 1)}>More like this →</Link></nav>
+    <nav className="finding-next" aria-label="Return to the Content studio">{isReport ? <Link href="/reports">← Reports</Link> : <Link href="/studio">← Content studio</Link>}<Link href={isReport ? "/reports#all" : studioPageHref({ kind: artifact.kind }, 1)}>{isReport ? "Report history" : "More like this"} →</Link></nav>
   </div>;
 }

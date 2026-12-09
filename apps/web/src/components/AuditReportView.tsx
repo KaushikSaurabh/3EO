@@ -1,5 +1,5 @@
 import { webUrl } from "@/lib/finding-presentation";
-import { TIER_TEXT, monthYear, plural, shortDate, type AuditIssueView, type AuditReportView as Report, type Tier } from "@/lib/report-view";
+import { TIER_TEXT, periodLabel, plural, shortDate, type AuditIssueView, type AuditReportView as Report, type Tier } from "@/lib/report-view";
 
 const TIERS: Tier[] = ["attention", "worth", "info"];
 
@@ -54,13 +54,23 @@ export function AuditReportView({ report }: { report: Report }) {
   const open = report.issues.filter((i) => i.status === "open");
   const resolved = report.issues.filter((i) => i.status === "resolved");
   return <section className="studio-content report" aria-labelledby="report-heading">
-    <h2 id="report-heading">Site audit for {monthYear(report.period.start)}</h2>
+    <h2 id="report-heading">Site audit for {periodLabel(report.period)}</h2>
+    <dl className="report-tiles">
+      <div><dt>Open issues</dt><dd>{s.openIssues}</dd></div>
+      <div><dt>Need attention</dt><dd>{s.openByTier.attention}</dd></div>
+      <div><dt>First seen this period</dt><dd>{s.newInPeriod}</dd></div>
+      <div><dt>Resolved</dt><dd>{s.resolvedIssues}</dd></div>
+    </dl>
     {s.openIssues === 0
       ? <p className="report-summary">No open issues. Everything the checks looked at is passing.</p>
       : <p className="report-summary">{plural(s.openIssues, "open issue")}: {s.openByTier.attention} {s.openByTier.attention === 1 ? "needs" : "need"} attention, {s.openByTier.worth} worth fixing and {s.openByTier.info} for information. {s.resolvedIssues} resolved{s.newInPeriod ? `, ${s.newInPeriod} first seen this period` : ""}.</p>}
     {s.openByTask.length ? <>
       <h3>By area</h3>
-      <ul className="report-areas">{s.openByTask.map((t) => <li key={t.taskId}><span>{t.label}</span><span className="report-num">{plural(t.open, "open issue")}</span></li>)}</ul>
+      <ul className="activity-areas report-area-bars">{s.openByTask.map((t) => <li key={t.taskId}>
+        <span>{t.label}</span>
+        <span className="activity-area-bar"><span style={{ width: `${s.openIssues ? (t.open / s.openIssues) * 100 : 0}%` }} /></span>
+        <strong>{t.open}<span className="visually-hidden"> open {t.open === 1 ? "issue" : "issues"}</span></strong>
+      </li>)}</ul>
     </> : null}
     {TIERS.map((tier) => {
       const list = open.filter((i) => i.tier === tier);

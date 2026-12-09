@@ -225,7 +225,7 @@ export function composeMonthlyReport(
   const judged = all.filter((m) => !m.sample);
   const notes: string[] = [];
   if (all.some((m) => m.sample)) {
-    notes.push("Backlink and keyword figures come from DataForSEO's test mode. They are sample data, not real measurements, and are left out of the better/worse counts. Do not act on them.");
+    notes.push("Backlink and keyword figures are sample data, not real measurements, and are left out of the better and worse counts. Do not act on them.");
   }
   const lastSearchDay = currentRows.filter((r) => r.metric_key === "gsc_impressions").map(dayOf).filter(Boolean).sort().at(-1);
   if (lastSearchDay && new Date(periodEnd).getTime() - new Date(lastSearchDay).getTime() > 2 * 86_400_000) {

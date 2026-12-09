@@ -668,3 +668,22 @@ h3 { font: 650 15px/1.4 inherit; margin: 0; }
 .overview-coverage .activity-result { font-weight: 500; font-size: 12px; color: var(--muted); }
 .overview-coverage .report-chip { margin-left: 0; }
 @media (max-width: 1100px) { .overview-coverage { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
+
+/* Figures at the top of a report. Sized by the column, not the window, because the review panel sits beside it. */
+.report-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin: 12px 0 16px; }
+.report-tiles > div { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+.report-tiles dt { font-size: 12px; color: var(--muted); }
+.report-tiles dd { margin: 2px 0 0; font: 650 26px/1.2 var(--display); font-variant-numeric: tabular-nums; }
+.report-area-bars li { grid-template-columns: minmax(120px, 220px) minmax(0, 1fr) 40px; }
+.studio-heading-status > span:nth-child(2) { color: var(--muted); }
+.reports-history td a { font-weight: 600; margin-right: 12px; }
+.reports-history tbody th { text-align: left; font-weight: 600; background: none; color: var(--ink); }
+
+/* Print and save as PDF: the report alone, on white, without the app around it. */
+@media print {
+  .sidebar, .topbar, .drafting-rail, .finding-next, .finding-breadcrumb, .print-hide { display: none !important; }
+  body, .app-shell, .app-content, .app-main { background: #fff !important; display: block !important; margin: 0 !important; padding: 0 !important; }
+  .drafting-shape { display: block; }
+  .report-issue, .report-tiles > div, tr { break-inside: avoid; }
+  a { color: inherit; text-decoration: none; }
+}

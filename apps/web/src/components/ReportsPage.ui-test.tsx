@@ -61,7 +61,7 @@ function detail(storage_ref: string, kind = "audit_report") {
 }
 
 describe("Reports entry point and shared JSON review", () => {
-  it("leads with what the latest reports say, then lists every report behind a fold", async () => {
+  it("leads with what the latest reports say, then gives the report history by period", async () => {
     expect(dynamic).toBe("force-dynamic");
     const metric = (label: string, direction: string, percentDelta: number, sample = false) => ({ key: label, label, dimension: null, unit: "count", current: 120, previous: 100, delta: 20, percentDelta, direction, sample, lowVolume: false, help: "" });
     const monthly = { version: 2, period: { start: "2026-09-01", end: "2026-09-30" }, previousPeriod: { start: "2026-08-01", end: "2026-08-31" }, notes: [],
@@ -75,10 +75,10 @@ describe("Reports entry point and shared JSON review", () => {
     // Only the newest report of each kind is opened for its figures.
     expect(mocks.detail).toHaveBeenCalledTimes(2);
     const page = output.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-    expect(page).toContain("4 reports are ready to read. The figures below cover 1 Sept 2026 to 30 Sept 2026.");
-    expect(page).toContain("Figures that improved 5 Of 9 tracked, 1 Sept 2026 to 30 Sept 2026");
+    expect(page).toContain("4 reports are ready to read. The figures below cover September 2026.");
+    expect(page).toContain("Figures that improved 5 Of 9 tracked, September 2026");
     expect(page).toContain("Figures that declined 2 1 did not change");
-    expect(page).toContain("Open issues in the audit 8 2 new, 3 resolved, 1 Sept 2026 to 30 Sept 2026");
+    expect(page).toContain("Open issues in the audit 8 2 new, 3 resolved, September 2026");
     expect(page).toContain("Ready to read 4 0 reports approved so far");
     // Biggest change first, and a figure from sample data is never called an improvement.
     expect(page).toMatch(/What improved most Times shown in Google 120 Better, \+45% Clicks from Google 120 Better, \+20% What declined most Visits/);
@@ -87,7 +87,9 @@ describe("Reports entry point and shared JSON review", () => {
     expect(page).toContain("Needs attention 1 Worth fixing 5 For your information 2");
     expect(output).toMatch(new RegExp(`<a class="findings-button" href="/studio/${identifier(1)}">Read the full report`));
     expect(output).toMatch(new RegExp(`<a class="findings-button" href="/studio/${identifier(3)}">Read the full audit`));
-    expect(output).toContain('<details class="queue-list"><summary>Show the full list</summary>');
+    // History: one row per period, each report linked with its status.
+    const history = output.slice(output.indexOf("Report history")).replace(/<[^>]+>/g, " ").replace(/ +/g, " ");
+    expect(history).toMatch(/Period Monthly report Site audit September 2026 Read it : monthly report, September 2026 Ready for your review Read it : site audit, September 2026 Ready for your review August 2026/);
     for (let index = 1; index <= 4; index++) expect(output).toContain(`href="/studio/${identifier(index)}"`);
     expect(output).not.toMatch(/monthly_report|audit_report|Compiled deliverables|Recorded payload/);
   });
@@ -98,9 +100,9 @@ describe("Reports entry point and shared JSON review", () => {
     mocks.detail.mockImplementation(async (_db, _tenant, wanted) => detail(JSON.stringify(wanted === identifier(2) ? readableReport : { summary: "old" }), "monthly_report"));
     const output = await html(await ReportsPage());
     const page = output.replace(/<[^>]+>/g, " ").replace(/ +/g, " ");
-    expect(page).toContain("Figures that improved 3 Of 3 tracked, 1 Aug 2026 to 31 Aug 2026");
+    expect(page).toContain("Figures that improved 3 Of 3 tracked, August 2026");
     expect(output).toMatch(new RegExp(`<a class="findings-button" href="/studio/${identifier(2)}">Read the full report`));
-    expect(page).toContain("The report for 1 Sept 2026 to 30 Sept 2026 is also available. Read it");
+    expect(page).toContain("The report for September 2026 is also available. Read it");
   });
 
   it("a report with no figures the page can read still gets its link", async () => {
