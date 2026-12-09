@@ -2,6 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { fetchOverviewData, fetchOverviewExtras, type CoverageItem, type PeriodFigure } from "@/lib/overview-data";
 import { TrendCard } from "@/components/TrendCard";
+import { Change } from "@/components/Change";
 import { fetchArticleUsage } from "@/lib/article-requests";
 import { fetchPilotTenant } from "@/lib/tenant-data";
 import { canManageOrganization } from "@/lib/auth-data";
@@ -15,17 +16,6 @@ const PILLAR_NAME = { SEO: "Search (SEO)", AEO: "Answers (AEO)", GEO: "AI presen
 const PILLAR_HREF = { SEO: "/search-analytics", AEO: "/answers/discovery-files", GEO: "/ai/citation-tracking" } as const;
 const whole = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 const count = (n: number, one: string, many = `${one}s`) => `${whole.format(n)} ${n === 1 ? one : many}`;
-
-// The change against the 28 days before, in words and with an arrow, so it never rests on colour alone.
-function Change({ figure, lowerIsBetter = false, digits = 0 }: { figure: PeriodFigure; lowerIsBetter?: boolean; digits?: number }) {
-  if (figure.previous === null) return <div className="activity-tile-change overview-change-flat">No earlier period to compare yet</div>;
-  const change = Number((figure.current - figure.previous).toFixed(digits));
-  if (change === 0) return <div className="activity-tile-change overview-change-flat">Same as the previous 28 days</div>;
-  const better = lowerIsBetter ? change < 0 : change > 0;
-  return <div className={`activity-tile-change ${better ? "overview-change-good" : "overview-change-bad"}`}>
-    <span aria-hidden="true">{(lowerIsBetter ? better : change > 0) ? "▲" : "▼"}</span> {Math.abs(change).toFixed(digits)} {lowerIsBetter ? `places ${better ? "higher" : "lower"}` : change > 0 ? "more" : "fewer"} than the previous 28 days
-  </div>;
-}
 
 // Google's published "good" and "poor" limits for each reading.
 function Vital({ label, value, good, poor, show }: { label: string; value: number | null; good: number; poor: number; show: (v: number) => string }) {

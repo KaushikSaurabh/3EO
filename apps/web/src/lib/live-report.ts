@@ -23,10 +23,15 @@ export function calendarMonth(today: Date, back: number): Period {
 }
 
 /** The period asked for, or last month when the dates are missing, reversed, in the future or longer than a year. */
-export function reportPeriod(query: { from?: unknown; to?: unknown }, today: Date): Period {
+export function reportPeriod(query: { from?: unknown; to?: unknown }, today: Date, fallback: Period = calendarMonth(today, 1)): Period {
   const { from, to } = query;
   if (isDay(from) && isDay(to) && from <= to && to <= iso(today) && Date.parse(to) - Date.parse(from) <= 366 * DAY) return { start: from, end: to };
-  return calendarMonth(today, 1);
+  return fallback;
+}
+
+/** The `length` days ending on `end`, both included. */
+export function daysEnding(end: string, length: number): Period {
+  return { start: iso(new Date(Date.parse(`${end}T00:00:00Z`) - (length - 1) * DAY)), end };
 }
 
 interface FindingRow { resolved_at: Date | string | null; first_seen_at: Date | string }

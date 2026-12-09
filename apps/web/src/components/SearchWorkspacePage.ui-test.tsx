@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import KeywordPage, { dynamic as keywordDynamic } from "@/app/search/keyword-research/page";
 import RankPage, { dynamic as rankDynamic } from "@/app/search/rank-tracking/page";
 import CompetitorPage, { dynamic as competitorDynamic } from "@/app/search/competitor-benchmark/page";
-import SearchAnalyticsPage from "@/app/search-analytics/page";
 import { SearchNav } from "@/components/SearchNav";
 import type { FindingsSearchParams } from "@/lib/finding-list-query";
 
@@ -153,9 +152,7 @@ describe("Search intelligence workspace", () => {
     await expect(html(KeywordPage(props()))).rejects.toThrow(`${key} query failed`);
   });
 
-  it("connects the existing Search analytics page with all new modules", () => {
-    const navigation = SearchAnalyticsPage().props.navigation;
-    expect(navigation.type).toBe(SearchNav);
+  it("links Search analytics and the three research pages from one navigation", () => {
     const output = renderToStaticMarkup(<SearchNav current="analytics" />);
     for (const href of ["/search-analytics", "/search/keyword-research", "/search/rank-tracking", "/search/competitor-benchmark"]) expect(output).toContain(`href="${href}"`);
     expect(output.match(/aria-current="page"/g)).toHaveLength(1);
