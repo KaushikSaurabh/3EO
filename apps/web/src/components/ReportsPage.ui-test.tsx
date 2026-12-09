@@ -195,4 +195,12 @@ describe("Reports entry point and shared JSON review", () => {
   it("activates the existing Reports sidebar entry", () => {
     expect(renderToStaticMarkup(<Sidebar />)).toMatch(/href="\/reports"[^>]*>Reports/);
   });
+
+  it("the menu is a closed drawer with a button that says what it controls", () => {
+    const markup = renderToStaticMarkup(<Sidebar />);
+    expect(markup).toContain('<button type="button" class="sidebar-menu-button print-hide" aria-expanded="false" aria-controls="primary-nav">Menu</button>');
+    expect(markup).toContain('<nav id="primary-nav" class="sidebar" aria-label="Primary">');
+    // No backdrop is rendered while the drawer is closed, so nothing invisible sits over the page.
+    expect(markup).not.toContain("sidebar-backdrop");
+  });
 });

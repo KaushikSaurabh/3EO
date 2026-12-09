@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { TOP_LINKS, NAV_GROUPS, isGroupActive, isSubItemActive, type SubItem } from "@/lib/workspace-nav";
@@ -19,8 +19,20 @@ export function Sidebar() {
     Object.fromEntries(NAV_GROUPS.map((group) => [group.id, isGroupActive(pathname, group)]))
   );
 
-  return (
-    <nav className="sidebar" aria-label="Primary">
+  // On a phone the menu is a drawer: closed until asked for, and closed again once a page is chosen.
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [pathname, search]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  return (<>
+    <button type="button" className="sidebar-menu-button print-hide" aria-expanded={open} aria-controls="primary-nav" onClick={() => setOpen((was) => !was)}>{open ? "Close" : "Menu"}</button>
+    {open ? <button type="button" className="sidebar-backdrop" aria-label="Close menu" tabIndex={-1} onClick={() => setOpen(false)} /> : null}
+    <nav id="primary-nav" className={`sidebar${open ? " sidebar-open" : ""}`} aria-label="Primary">
       <div className="sidebar-brand">
         3EO<span className="sidebar-brand-dot">&middot;</span>
       </div>
@@ -71,5 +83,5 @@ export function Sidebar() {
         );
       })}
     </nav>
-  );
+  </>);
 }

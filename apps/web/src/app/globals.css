@@ -718,6 +718,23 @@ h3 { font: 650 15px/1.4 inherit; margin: 0; }
 .people-notice-ok { color: var(--green); }
 .people-notice-bad { color: var(--red); }
 
+/* Phone and narrow windows: the sidebar becomes a drawer opened from a Menu button, so the page gets the full width. */
+.sidebar-menu-button, .sidebar-backdrop { display: none; }
+@media (max-width: 800px) {
+  .sidebar-menu-button { display: inline-flex; align-items: center; position: fixed; top: 9px; left: 12px; z-index: 40; min-height: 34px; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .sidebar-menu-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* Closed, the drawer is off screen and out of the tab order; open, it sits above the page. */
+  .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 30; width: min(300px, 86vw); height: 100dvh; min-height: 0; padding-top: 56px; transform: translateX(-100%); visibility: hidden; transition: transform 0.18s ease, visibility 0.18s; box-shadow: var(--shadow-md); }
+  .sidebar.sidebar-open { transform: none; visibility: visible; }
+  .sidebar-backdrop { display: block; position: fixed; inset: 0; z-index: 25; border: 0; padding: 0; background: rgba(20, 24, 32, 0.38); cursor: pointer; }
+  .topbar { padding: 0 12px 0 92px; }
+  .topbar-logo, .topbar-slash, .topbar form > .finding-muted { display: none; }
+  .topbar-breadcrumbs { flex: 1; }
+  .topbar-brand-switch select { max-width: 150px; }
+  .app-main { padding: 20px 16px; }
+}
+@media (max-width: 800px) and (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
+
 /* Print and save as PDF: the report alone, on white, without the app around it. */
 @page { size: A4; margin: 14mm 12mm; }
 @media print {
