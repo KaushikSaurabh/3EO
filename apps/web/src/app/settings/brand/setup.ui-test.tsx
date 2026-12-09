@@ -49,7 +49,7 @@ describe("brand setup review form", () => {
   it("with no research yet it says so and still offers entry", async () => {
     mocks.suggestion.mockResolvedValue(null);
     const html = await render("owner");
-    expect(html).toContain("no research for this brand yet");
+    expect(html).toContain("no suggestions for this brand yet");
     expect(html).toContain("Save setup");
   });
 
@@ -119,7 +119,7 @@ describe("suggested source sites", () => {
     mocks.settings.mockResolvedValue(settings);
     mocks.saved.mockResolvedValue({ brandNames: [], competitors: [], prompts: [], platforms: [], trustedSources: [] });
     mocks.suggestion.mockResolvedValue(null);
-    expect(await render("owner", { sources: "yes" })).toContain("The article writer can now take facts from this site.");
+    expect(await render("owner", { sources: "yes" })).toContain("Articles can now take facts from this site.");
     expect(await render("owner", { sources: "constructor" })).not.toContain("Suggested source sites");
   });
 });

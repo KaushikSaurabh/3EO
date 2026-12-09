@@ -14,7 +14,7 @@ export interface SourceSuggestion { domain: string; official: boolean }
 export type DecisionResult = "yes" | "no" | "forbidden" | "unknown" | "limit";
 
 export const SOURCE_NOTICE: Record<DecisionResult, { ok: boolean; text: string }> = {
-  yes: { ok: true, text: "Added. The article writer can now take facts from this site." },
+  yes: { ok: true, text: "Added. Articles can now take facts from this site." },
   no: { ok: true, text: "Noted. This site will not be suggested again." },
   forbidden: { ok: false, text: "Your role cannot change the brand setup." },
   unknown: { ok: false, text: "That site is no longer in the suggestions." },

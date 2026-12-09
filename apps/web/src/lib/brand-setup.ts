@@ -12,8 +12,8 @@ export const AI_PLATFORMS: ReadonlyArray<{ id: string; label: string; note?: str
   { id: "claude", label: "Claude" },
   { id: "perplexity", label: "Perplexity" },
   { id: "google-ai-mode", label: "Google AI Mode" },
-  { id: "copilot", label: "Microsoft Copilot", note: "Capture is not live-verified yet" },
-  { id: "grok", label: "Grok", note: "Capture is not live-verified yet" },
+  { id: "copilot", label: "Microsoft Copilot", note: "In testing" },
+  { id: "grok", label: "Grok", note: "In testing" },
 ];
 
 export interface SetupValue {

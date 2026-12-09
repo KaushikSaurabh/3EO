@@ -19,7 +19,7 @@ export default async function OrganizationSettingsPage() {
     <header className="findings-heading">
       <div className="finding-tenant">{tenant.name}</div>
       <h1>Organization</h1>
-      <p>The organization that owns this brand and the brands it contains. This page is read-only. Creating organizations and moving brands arrives with sign-in.</p>
+      <p>The organization that owns this brand, and the brands it contains.</p>
     </header>
     {view.organization ? <>
       <section className="finding-section">
@@ -41,7 +41,7 @@ export default async function OrganizationSettingsPage() {
       </section>
     </> : <section className="findings-empty">
       <h2>This brand is not in an organization yet</h2>
-      <p>An organization groups brands and the people who can work on them. None has been created for {tenant.name}, so every page currently shows this single brand.</p>
+      <p>An organization groups brands and the people who can work on them. None has been created for {tenant.name}, so every page shows this one brand.</p>
     </section>}
   </div>;
 }

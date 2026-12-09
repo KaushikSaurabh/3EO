@@ -9,7 +9,7 @@ const field = { width: "100%", font: "inherit", fontSize: 13, padding: 8, border
 export function BrandSetupForm({ draft, outcome }: { draft: SetupDraft; outcome: { ok: boolean; text: string } | null }) {
   return <form action={saveBrandSetupAction} aria-label="Review suggested setup">
     {outcome ? <p role={outcome.ok ? "status" : "alert"} style={{ color: outcome.ok ? "var(--green)" : "var(--red)", fontSize: 13 }}>{outcome.text}</p> : null}
-    {!draft.hasSuggestion ? <p className="finding-muted">The app has no research for this brand yet, so enter the details yourself.</p> : null}
+    {!draft.hasSuggestion ? <p className="finding-muted">There are no suggestions for this brand yet, so enter the details yourself.</p> : null}
 
     <fieldset style={{ border: 0, padding: 0, margin: "0 0 20px" }}>
       <legend style={{ fontWeight: 600, marginBottom: 6 }}>Brand names</legend>
@@ -19,7 +19,7 @@ export function BrandSetupForm({ draft, outcome }: { draft: SetupDraft; outcome:
 
     <fieldset style={{ border: 0, padding: 0, margin: "0 0 20px" }}>
       <legend style={{ fontWeight: 600, marginBottom: 6 }}>Competitors</legend>
-      <p className="finding-muted" style={{ margin: "0 0 8px", fontSize: 12 }}>Suggested by the app from your site. Untick any that are not real competitors.</p>
+      <p className="finding-muted" style={{ margin: "0 0 8px", fontSize: 12 }}>Suggested from your site. Untick any that are not real competitors.</p>
       {draft.competitors.length === 0 ? <p className="finding-muted">No competitors suggested.</p> : draft.competitors.map(c => <label key={c.domain} style={row}>
         <input type="checkbox" name="competitor" value={`${c.name} | ${c.domain}`} defaultChecked={c.checked} />
         <span>{c.name} <span className="finding-muted">({c.domain}){c.suggested ? "" : ", saved"}</span></span>
@@ -31,7 +31,7 @@ export function BrandSetupForm({ draft, outcome }: { draft: SetupDraft; outcome:
 
     <fieldset style={{ border: 0, padding: 0, margin: "0 0 20px" }}>
       <legend style={{ fontWeight: 600, marginBottom: 6 }}>Prompts to track</legend>
-      <p className="finding-muted" style={{ margin: "0 0 8px", fontSize: 12 }}>The questions you want AI answers to mention the brand for. Suggested by the app; tick the ones you agree with.</p>
+      <p className="finding-muted" style={{ margin: "0 0 8px", fontSize: 12 }}>The questions you want AI answers to mention the brand for. Tick the suggestions you agree with.</p>
       {draft.prompts.length === 0 ? <p className="finding-muted">No prompts suggested.</p> : draft.prompts.map(p => <label key={p.prompt} style={row}>
         <input type="checkbox" name="prompt" value={p.prompt} defaultChecked={p.checked} />
         <span>{p.prompt}{p.suggested ? "" : <span className="finding-muted">, saved</span>}</span>
@@ -43,7 +43,7 @@ export function BrandSetupForm({ draft, outcome }: { draft: SetupDraft; outcome:
 
     <fieldset style={{ border: 0, padding: 0, margin: "0 0 20px" }}>
       <legend style={{ fontWeight: 600, marginBottom: 6 }}>AI platforms</legend>
-      <p className="finding-muted" style={{ margin: "0 0 8px", fontSize: 12 }}>All supported platforms are offered. Choose which to track.</p>
+      <p className="finding-muted" style={{ margin: "0 0 8px", fontSize: 12 }}>Choose which to track.</p>
       {draft.platforms.map(p => <label key={p.id} style={row}>
         <input type="checkbox" name="platform" value={p.id} defaultChecked={p.checked} />
         <span>{p.label}{p.note ? <span className="finding-muted"> ({p.note})</span> : null}</span>
@@ -52,7 +52,7 @@ export function BrandSetupForm({ draft, outcome }: { draft: SetupDraft; outcome:
 
     <fieldset style={{ border: 0, padding: 0, margin: "0 0 20px" }}>
       <legend style={{ fontWeight: 600, marginBottom: 6 }}>Trusted source sites</legend>
-      <p className="finding-muted" style={{ margin: "0 0 8px", fontSize: 12 }}>The only sites the article writer may take facts from, such as the official body for your subject. One domain per line, at most 5. With none listed, articles contain no figures, dates or named documents.</p>
+      <p className="finding-muted" style={{ margin: "0 0 8px", fontSize: 12 }}>The only sites articles take facts from, such as the official body for your subject. One domain per line, at most 5. With none listed, articles contain no figures, dates or named documents.</p>
       <textarea name="trustedSources" rows={3} defaultValue={draft.trustedSources} style={field} aria-label="Trusted source sites, one per line" />
     </fieldset>
 

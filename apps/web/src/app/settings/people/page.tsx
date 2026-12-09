@@ -18,12 +18,19 @@ export default async function PeopleSettingsPage() {
   </div>;
   const view = await fetchOrganizationView(db, tenant.id);
 
-  return <div className="findings-page content-workspace">
+  return <div className="findings-page activity-page">
     <header className="findings-heading">
       <div className="finding-tenant">{tenant.name}</div>
       <h1>People and access</h1>
-      <p>Who belongs to the organization and which brands each person can reach. This page is read-only. Inviting people and changing roles arrives with sign-in.</p>
+      <p>Who belongs to the organization, what role each person has and which brands they can reach.</p>
     </header>
+
+    <section className="activity-tiles" aria-label="People in numbers">
+      <div className="activity-tile"><div className="activity-tile-label">Members</div><div className="activity-tile-value">{view.members.length}</div><div className="activity-tile-meta">{view.organization ? `In ${view.organization.name}` : "No organization yet"}</div></div>
+      <div className="activity-tile"><div className="activity-tile-label">Owners and admins</div><div className="activity-tile-value">{view.members.filter((m) => m.role === "owner" || m.role === "admin").length}</div><div className="activity-tile-meta">Can manage people and settings</div></div>
+      <div className="activity-tile"><div className="activity-tile-label">Editors and viewers</div><div className="activity-tile-value">{view.members.filter((m) => m.role === "editor" || m.role === "viewer").length}</div><div className="activity-tile-meta">Work on the brands assigned to them</div></div>
+      <div className="activity-tile"><div className="activity-tile-label">Pending invitations</div><div className="activity-tile-value">{view.invites.filter((i) => !i.expired).length}</div><div className="activity-tile-meta">{view.invites.some((i) => i.expired) ? `${view.invites.filter((i) => i.expired).length} expired` : "Waiting to be accepted"}</div></div>
+    </section>
 
     <section className="finding-section">
       <h2>Members</h2>
@@ -56,9 +63,8 @@ export default async function PeopleSettingsPage() {
     </section> : null}
 
     <section className="finding-section">
-      <h2>Planned roles</h2>
-      <p className="finding-muted">This is the intended access policy. It is not enforced yet because the app has no sign-in.</p>
-      <div className="findings-table-wrap" tabIndex={0} role="region" aria-label="Planned roles" style={{ marginTop: 12 }}>
+      <h2>What each role can do</h2>
+      <div className="findings-table-wrap" tabIndex={0} role="region" aria-label="What each role can do" style={{ marginTop: 12 }}>
         <table className="findings-table">
           <thead><tr><th scope="col">Role</th><th scope="col">Reaches</th><th scope="col">Can</th></tr></thead>
           <tbody>{ROLE_ACCESS.map(row => <tr key={row.role}><td>{roleLabel(row.role)}</td><td>{row.reach}</td><td>{row.can}</td></tr>)}</tbody>

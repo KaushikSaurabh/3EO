@@ -67,8 +67,8 @@ export async function fetchOrganizationView(db: Kysely<Database>, tenantId: stri
 }
 
 export const ROLE_ACCESS: Array<{ role: OrgRole; reach: string; can: string }> = [
-  { role: "owner", reach: "All organization brands", can: "Everything, including organization settings and membership. Ownership transfer is a future owner-only flow." },
-  { role: "admin", reach: "All organization brands", can: "Brand settings, sources, paid opt-in, organization settings and membership." },
-  { role: "editor", reach: "Assigned brands", can: "Read reports, findings and metrics; edit and review draft work." },
-  { role: "viewer", reach: "Assigned brands", can: "Read reports, findings and metrics; export." },
+  { role: "owner", reach: "All organization brands", can: "Everything, including organization settings and people." },
+  { role: "admin", reach: "All organization brands", can: "Brand settings, sources, paid research, organization settings and people." },
+  { role: "editor", reach: "Assigned brands", can: "Read reports, issues and figures; review and approve drafts; request articles." },
+  { role: "viewer", reach: "Assigned brands", can: "Read reports, issues and figures; export." },
 ];
