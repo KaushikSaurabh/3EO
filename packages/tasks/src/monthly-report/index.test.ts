@@ -126,6 +126,26 @@ describe("composeMonthlyReport: honesty about what the numbers are", () => {
     expect(find(r, "psi_cls", "mobile")?.current).toBe(0.05);
   });
 
+  it("gives the AI citation figures their own section, as percentages, one line per assistant", () => {
+    const cur = [
+      row("ai_citation_visibility", 0.5, "2026-11-10"), row("ai_citation_visibility", 0.7, "2026-11-24"),
+      row("ai_citation_share_of_voice", 0.25, "2026-11-24"),
+      row("ai_citation_visibility_by_model", 0.8, "2026-11-24", { model: "chatgpt" }), row("ai_citation_visibility_by_model", 0.2, "2026-11-24", { model: "perplexity" }),
+    ];
+    const prev = [row("ai_citation_visibility", 0.4, "2026-10-20"), row("ai_citation_visibility_by_model", 0.5, "2026-10-20", { model: "chatgpt" })];
+    const r = composeMonthlyReport(cur, prev, ...P);
+    const section = r.sections.find((s) => s.id === "ai")!;
+    expect(section.title).toBe("AI answers");
+    // The two rounds of questions in the period are averaged: (50% + 70%) / 2, against 40% before.
+    expect(find(r, "ai_citation_visibility")).toMatchObject({ label: "Mentioned in AI answers", unit: "percent", current: 60, previous: 40, direction: "better", sample: false });
+    expect(find(r, "ai_citation_share_of_voice")).toMatchObject({ current: 25, previous: null, direction: "unknown" });
+    expect(find(r, "ai_citation_visibility_by_model", "chatgpt")).toMatchObject({ current: 80, previous: 50, direction: "better" });
+    expect(find(r, "ai_citation_visibility_by_model", "perplexity")).toMatchObject({ current: 20, previous: null });
+    // Known figures never fall into the unlabelled section.
+    expect(r.sections.some((s) => s.id === "other")).toBe(false);
+    expect(r.sections.map((s) => s.id)).toEqual(["ai"]);
+  });
+
   it("handles no data at all", () => {
     const r = composeMonthlyReport([], [], ...P);
     expect(r.sections).toEqual([]);

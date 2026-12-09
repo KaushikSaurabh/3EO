@@ -1,9 +1,12 @@
 import { clientNote, describeChange, formatValue, periodLabel, plural, type MonthlyReportView as Report, type ReportMetric } from "@/lib/report-view";
+import { AI_PLATFORMS } from "@/lib/brand-setup";
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+// An AI assistant is shown by its product name ("Google AI Mode"), never by its stored id ("google-ai-mode").
+const assistant = (id: string) => AI_PLATFORMS.find((p) => p.id === id)?.label ?? cap(id.replace(/[-_]+/g, " "));
 
 function Measurement({ m, sectionId, showSample }: { m: ReportMetric; sectionId: string; showSample: boolean }) {
-  const dim = m.dimension === null ? null : sectionId === "keywords" ? `“${m.dimension}”` : cap(m.dimension);
+  const dim = m.dimension === null ? null : sectionId === "keywords" ? `“${m.dimension}”` : sectionId === "ai" ? assistant(m.dimension) : cap(m.dimension);
   return <>
     <div className="report-label">{m.label}{dim ? <span className="report-chip">{dim}</span> : null}{m.sample && showSample ? <span className="report-chip report-chip-sample">Sample data</span> : null}</div>
     <div className="report-help">{m.help}</div>

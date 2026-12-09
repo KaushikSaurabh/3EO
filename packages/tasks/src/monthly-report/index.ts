@@ -102,6 +102,7 @@ function dimsOf(row: MetricRow): Record<string, unknown> {
 function dimensionLabel(spec: MetricSpec | undefined, dims: Record<string, unknown>): string | null {
   if (spec?.splitBy === "strategy") return String(dims.strategy ?? "all");
   if (spec?.splitBy === "keyword") return String(dims.keyword ?? "unknown");
+  if (spec?.splitBy === "model") return String(dims.model ?? "all");
   return null;
 }
 

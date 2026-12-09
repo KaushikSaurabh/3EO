@@ -12,7 +12,7 @@ export type Aggregation =
   | "position"; // impression-weighted average, ignoring days with no impressions
 
 export type Unit = "count" | "percent" | "position" | "ms" | "score" | "unitless";
-export type SectionId = "search" | "traffic" | "speed" | "health" | "backlinks" | "keywords" | "other";
+export type SectionId = "search" | "traffic" | "speed" | "health" | "ai" | "backlinks" | "keywords" | "other";
 
 export interface MetricSpec {
   label: string;
@@ -24,7 +24,7 @@ export interface MetricSpec {
   source: "gsc" | "ga4" | "psi" | "dataforseo" | "internal";
   help: string;
   /** Which dimension splits this metric into separate lines. */
-  splitBy?: "strategy" | "keyword";
+  splitBy?: "strategy" | "keyword" | "model";
   /** Multiply the stored value by this before showing it (fractions stored as 0 to 1 become percent). */
   scale?: number;
 }
@@ -34,12 +34,13 @@ export const SECTION_TITLES: Record<SectionId, string> = {
   traffic: "Website visits",
   speed: "Page speed",
   health: "Health scores",
+  ai: "AI answers",
   backlinks: "Backlinks",
   keywords: "Keywords",
   other: "Other measurements",
 };
 
-export const SECTION_ORDER: SectionId[] = ["search", "traffic", "speed", "health", "backlinks", "keywords", "other"];
+export const SECTION_ORDER: SectionId[] = ["search", "traffic", "speed", "health", "ai", "backlinks", "keywords", "other"];
 
 export const METRIC_CATALOG: Record<string, MetricSpec> = {
   gsc_clicks: { label: "Clicks from Google Search", section: "search", agg: "sum", unit: "count", higherIsBetter: true, source: "gsc", help: "People who clicked through to the site from Google results." },
@@ -58,6 +59,10 @@ export const METRIC_CATALOG: Record<string, MetricSpec> = {
   health_score_seo: { label: "SEO health score", section: "health", agg: "latest", unit: "score", higherIsBetter: true, source: "internal", help: "Open SEO issues, metric trends and data freshness." },
   health_score_aeo: { label: "Answer-engine health score", section: "health", agg: "latest", unit: "score", higherIsBetter: true, source: "internal", help: "Open issues that stop AI assistants reading the site." },
   health_score_geo: { label: "AI visibility health score", section: "health", agg: "latest", unit: "score", higherIsBetter: true, source: "internal", help: "How visible the brand is in AI answers." },
+  // Stored as a share from 0 to 1 by the AI citation check; each reading is one round of questions, so a period is their average.
+  ai_citation_visibility: { label: "Mentioned in AI answers", section: "ai", agg: "mean", unit: "percent", higherIsBetter: true, source: "internal", scale: 100, help: "Share of the tracked questions where an AI assistant's answer named the brand." },
+  ai_citation_share_of_voice: { label: "Share of mentions against competitors", section: "ai", agg: "mean", unit: "percent", higherIsBetter: true, source: "internal", scale: 100, help: "Of every mention of the brand or a tracked competitor in AI answers, the share that named the brand." },
+  ai_citation_visibility_by_model: { label: "Mentioned in AI answers, by assistant", section: "ai", agg: "mean", unit: "percent", higherIsBetter: true, source: "internal", scale: 100, splitBy: "model", help: "Share of the tracked questions where this assistant's answer named the brand." },
   backlinks_summary: { label: "Total backlinks", section: "backlinks", agg: "latest", unit: "count", higherIsBetter: true, source: "dataforseo", help: "Links from other sites pointing to this one (the newest reading)." },
   keyword_search_volume: { label: "Monthly searches", section: "keywords", agg: "latest", unit: "count", higherIsBetter: null, source: "dataforseo", splitBy: "keyword", help: "Estimated monthly searches for a tracked keyword (the newest reading)." },
 };
