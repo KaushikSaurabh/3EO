@@ -628,6 +628,7 @@ h3 { font: 650 15px/1.4 inherit; margin: 0; }
 .overview-chart-open { display: block; margin-top: auto; padding-top: 10px; font-size: 13px; font-weight: 600; color: var(--accent); }
 @media (max-width: 1100px) { .overview-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .overview-charts { grid-template-columns: minmax(0, 1fr); } }
+.reports-movers-title { font-size: 13px; margin: 14px 0 4px; color: var(--muted); font-weight: 600; }
 .queue-groups li { padding: 14px 0; }
 .finding-tile-word { font-size: 20px; letter-spacing: 0; }
 .finding-tile-where { font-size: 14px; font-weight: 600; letter-spacing: 0; overflow-wrap: anywhere; line-height: 1.4; margin-top: 4px; }
