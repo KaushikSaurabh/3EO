@@ -2,6 +2,7 @@ import { google } from "googleapis";
 import { RateLimiter } from "./rate-limiter.js";
 import type {
   GscClient,
+  GscPageRow,
   GscQueryRow,
   GscSearchAnalyticsRow,
   GscSitemapInfo,
@@ -63,6 +64,28 @@ export function createGscClient(
         .filter((r) => typeof r.keys?.[0] === "string" && r.keys[0].trim() !== "")
         .map((r) => ({
           query: r.keys![0]!,
+          clicks: r.clicks ?? 0,
+          impressions: r.impressions ?? 0,
+          ctr: r.ctr ?? 0,
+          position: r.position ?? 0,
+        }));
+    },
+
+    async fetchTopPages(siteUrl, range, limit = 250): Promise<GscPageRow[]> {
+      await limiter.acquire();
+      const res = await searchconsole.searchanalytics.query({
+        siteUrl,
+        requestBody: {
+          startDate: range.startDate,
+          endDate: range.endDate,
+          dimensions: ["page"],
+          rowLimit: Math.max(1, Math.min(limit, 1000)),
+        },
+      });
+      return (res.data.rows ?? [])
+        .filter((r) => typeof r.keys?.[0] === "string" && r.keys[0].trim() !== "")
+        .map((r) => ({
+          page: r.keys![0]!,
           clicks: r.clicks ?? 0,
           impressions: r.impressions ?? 0,
           ctr: r.ctr ?? 0,

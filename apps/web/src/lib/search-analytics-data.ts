@@ -65,3 +65,40 @@ export async function fetchSearchAnalytics(db: Kysely<Database>, tenantId: strin
     return { period, previous, days, totals: summarise(days), before: summarise(earlier), openIssues: Number(open.n) };
   });
 }
+
+export interface TopRow { name: string; shown: number; clicks: number; position: number | null }
+export interface TopSearch { window: Period; queries: TopRow[]; pages: TopRow[] }
+
+/** Stored rows for one snapshot, as rows for the page: most shown first. Pure, so it is tested without a database. */
+export function topRows(rows: Array<{ value: string | number; dimensions: unknown }>, kind: "query" | "page"): TopRow[] {
+  return rows.flatMap((row) => {
+    const d = typeof row.dimensions === "string" ? (() => { try { return JSON.parse(row.dimensions as string) as unknown; } catch { return null; } })() : row.dimensions;
+    if (!d || typeof d !== "object") return [];
+    const dims = d as Record<string, unknown>;
+    const name = typeof dims[kind] === "string" ? (dims[kind] as string) : "";
+    const shown = Number(row.value);
+    if (!name || !Number.isFinite(shown)) return [];
+    const position = typeof dims.position === "number" && dims.position > 0 ? dims.position : null;
+    return [{ name, shown, clicks: typeof dims.clicks === "number" ? dims.clicks : 0, position }];
+  }).sort((a, b) => b.shown - a.shown || b.clicks - a.clicks || a.name.localeCompare(b.name));
+}
+
+/**
+ * The searches and pages behind the totals. They are saved as a snapshot of a 28-day window, so this returns
+ * the newest snapshot that ends on or before `end`, with the window it covers. Null before the first one.
+ */
+export async function fetchTopSearch(db: Kysely<Database>, tenantId: string, end: string): Promise<TopSearch | null> {
+  return withTenant(db, tenantId, async (trx) => {
+    const newest = await trx.selectFrom("metrics").select(sql<string | null>`max(period_date)::text`.as("day"))
+      .where("tenant_id", "=", tenantId).where("metric_key", "in", ["gsc_top_query", "gsc_top_page"]).where("period_date", "<=", end).executeTakeFirst();
+    if (!newest?.day) return null;
+    const rows = await trx.selectFrom("metrics").select(["metric_key", "value", "dimensions"])
+      .where("tenant_id", "=", tenantId).where("metric_key", "in", ["gsc_top_query", "gsc_top_page"]).where("period_date", "=", newest.day).execute();
+    const first = rows.map((r) => (typeof r.dimensions === "string" ? JSON.parse(r.dimensions) : r.dimensions) as { windowStart?: unknown }).find((d) => typeof d?.windowStart === "string");
+    return {
+      window: { start: typeof first?.windowStart === "string" ? first.windowStart : newest.day, end: newest.day },
+      queries: topRows(rows.filter((r) => r.metric_key === "gsc_top_query"), "query"),
+      pages: topRows(rows.filter((r) => r.metric_key === "gsc_top_page"), "page"),
+    };
+  });
+}

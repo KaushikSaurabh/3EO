@@ -67,10 +67,24 @@ export interface GscClient {
     range: { startDate: string; endDate: string },
     limit?: number
   ): Promise<GscQueryRow[]>;
+  /** Pages of the site that appear most in search for the window. */
+  fetchTopPages?(
+    siteUrl: string,
+    range: { startDate: string; endDate: string },
+    limit?: number
+  ): Promise<GscPageRow[]>;
   getSitemap?(
     siteUrl: string,
     feedpath: string
   ): Promise<GscSitemapInfo | null>;
+}
+
+export interface GscPageRow {
+  page: string; // full address of the page
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  position: number; // average position, 1 = top
 }
 
 export interface GscQueryRow {

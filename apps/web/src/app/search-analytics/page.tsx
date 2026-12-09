@@ -2,7 +2,8 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { fetchPilotTenant } from "@/lib/tenant-data";
 import { calendarMonth, daysEnding, reportPeriod, type Period } from "@/lib/live-report";
-import { byWeekday, fetchSearchAnalytics, latestSearchDay } from "@/lib/search-analytics-data";
+import { byWeekday, fetchSearchAnalytics, fetchTopSearch, latestSearchDay, type TopRow } from "@/lib/search-analytics-data";
+import { webUrl } from "@/lib/finding-presentation";
 import { periodLabel, shortDate } from "@/lib/report-view";
 import { SearchNav } from "@/components/SearchNav";
 import { TrendCard } from "@/components/TrendCard";
@@ -16,6 +17,31 @@ const hrefFor = (p: Period) => `/search-analytics?from=${p.start}&to=${p.end}`;
 // Google's first results page holds ten results.
 const FIRST_PAGE = 10;
 
+const TOP_SHOWN = 10;
+
+// The searches, or the pages, behind the totals: the first ten, the rest behind a fold.
+function TopTable({ title, column, rows, link = false }: { title: string; column: string; rows: TopRow[]; link?: boolean }) {
+  const row = (r: TopRow) => {
+    const href = link ? webUrl(r.name) : null;
+    return <tr key={r.name}>
+      <th scope="row">{href ? <a href={href} target="_blank" rel="noopener noreferrer">{r.name.replace(/^https?:\/\/[^/]+/, "") || "/"}<span className="visually-hidden"> (opens in a new tab)</span></a> : r.name}</th>
+      <td className="report-num">{whole.format(r.shown)}</td><td className="report-num">{whole.format(r.clicks)}</td>
+      <td className="report-num">{r.shown ? percent(r.clicks / r.shown) : ""}</td>
+      <td className="report-num">{r.position === null ? <span className="finding-muted">No data</span> : r.position.toFixed(1)}</td>
+    </tr>;
+  };
+  const head = <thead><tr><th scope="col">{column}</th><th scope="col" className="report-num">Times shown</th><th scope="col" className="report-num">Clicks</th><th scope="col" className="report-num">Click rate</th><th scope="col" className="report-num">Average position</th></tr></thead>;
+  return <section className="activity-panel search-top">
+    <h2>{title}</h2>
+    {rows.length ? <>
+      <div className="findings-table-wrap" tabIndex={0} role="region" aria-label={title}><table className="findings-table search-rows">{head}<tbody>{rows.slice(0, TOP_SHOWN).map(row)}</tbody></table></div>
+      {rows.length > TOP_SHOWN ? <details className="queue-list"><summary>Show the other {rows.length - TOP_SHOWN}</summary>
+        <div className="findings-table-wrap" tabIndex={0} role="region" aria-label={`${title}, continued`}><table className="findings-table search-rows">{head}<tbody>{rows.slice(TOP_SHOWN).map(row)}</tbody></table></div>
+      </details> : null}
+    </> : <p className="finding-muted">Google named none for this window.</p>}
+  </section>;
+}
+
 export default async function SearchAnalyticsPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> } = {}) {
   const tenant = await fetchPilotTenant(db);
   if (!tenant) return <div><h1>No brand available</h1><p className="finding-muted">Your account has not been given access to a brand yet.</p></div>;
@@ -27,7 +53,7 @@ export default async function SearchAnalyticsPage({ searchParams }: { searchPara
   // Google reports search figures a few days late, so "the last 28 days" ends on the newest day it has reported.
   const latest = (await latestSearchDay(db, tenant.id)) ?? todayIso;
   const period = reportPeriod({ from: one(query.from), to: one(query.to) }, today, daysEnding(latest, 28));
-  const data = await fetchSearchAnalytics(db, tenant.id, period);
+  const [data, top] = await Promise.all([fetchSearchAnalytics(db, tenant.id, period), fetchTopSearch(db, tenant.id, period.end)]);
   const { totals, before, days } = data;
 
   const choices: Array<{ label: string; period: Period }> = [
@@ -87,6 +113,13 @@ export default async function SearchAnalyticsPage({ searchParams }: { searchPara
           note="1 is the top result, so a rising line is an improvement." />
       </div>
     </section>
+
+    <h2 className="overview-section-title">Searches and pages</h2>
+    {top ? <>
+      <p className="activity-note search-top-note">The {Math.round((Date.parse(top.window.end) - Date.parse(top.window.start)) / 86_400_000) + 1} days to {shortDate(top.window.end)}, up to 50 of each. Google names only some searches, so the searches add up to less than the total times shown.</p>
+      <TopTable title="Top searches" column="Search" rows={top.queries} />
+      <TopTable title="Top pages" column="Page" rows={top.pages} link />
+    </> : <section className="activity-panel"><p className="finding-muted">The searches people used and the pages they saw are collected with the next daily check and appear here after it.</p></section>}
 
     <div className="activity-split">
       <section className="activity-panel">

@@ -61,6 +61,9 @@ export interface MonthlyReportContent {
   };
 }
 
+/** Rows that list what is behind a total (each search, each page). They never count as a report figure. */
+export const BREAKDOWN_KEYS = new Set(["gsc_top_query", "gsc_top_page"]);
+
 export interface ComposeOptions {
   /** True only when the DataForSEO client is confirmed to be in live (billed) mode. Default false: sample. */
   dataforseoLive?: boolean;
@@ -163,6 +166,8 @@ export function composeMonthlyReport(
   const groups = new Map<string, Group>();
   const add = (rows: MetricRow[], side: "cur" | "prev") => {
     for (const row of rows) {
+      // Per-search and per-page rows are a breakdown of the search totals, not figures of their own.
+      if (BREAKDOWN_KEYS.has(row.metric_key)) continue;
       const v = Number(row.value);
       if (!Number.isFinite(v)) continue;
       const spec = METRIC_CATALOG[row.metric_key];

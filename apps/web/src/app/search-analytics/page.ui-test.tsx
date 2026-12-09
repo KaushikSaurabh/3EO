@@ -1,12 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import SearchAnalyticsPage, { dynamic } from "./page";
-import { byWeekday, summarise, type SearchDay } from "@/lib/search-analytics-data";
+import { byWeekday, summarise, topRows, type SearchDay } from "@/lib/search-analytics-data";
 
-const mocks = vi.hoisted(() => ({ tenant: vi.fn(), latest: vi.fn(), data: vi.fn() }));
+const mocks = vi.hoisted(() => ({ tenant: vi.fn(), latest: vi.fn(), data: vi.fn(), top: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/tenant-data", () => ({ fetchPilotTenant: mocks.tenant }));
-vi.mock("@/lib/search-analytics-data", async (original) => ({ ...(await original<object>()), latestSearchDay: mocks.latest, fetchSearchAnalytics: mocks.data }));
+vi.mock("@/lib/search-analytics-data", async (original) => ({ ...(await original<object>()), latestSearchDay: mocks.latest, fetchSearchAnalytics: mocks.data, fetchTopSearch: mocks.top }));
 
 const day = (date: string, shown: number, clicks: number, position: number | null): SearchDay => ({ date, shown, clicks, position });
 // Monday 30 Nov to Sunday 6 Dec 2026.
@@ -19,6 +19,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.tenant.mockResolvedValue({ id: "t1", name: "Brand One", role: "viewer" });
   mocks.latest.mockResolvedValue("2026-12-06");
+  mocks.top.mockResolvedValue(null);
   mocks.data.mockImplementation(async (_db, _tenant, period) => ({ period, previous: { start: "2026-11-23", end: "2026-11-29" }, days: DAYS, totals: summarise(DAYS), before: summarise(BEFORE), openIssues: 3 }));
 });
 
@@ -86,5 +87,42 @@ describe("Search analytics page", () => {
     mocks.tenant.mockResolvedValue(null);
     expect(await render()).toContain("No brand available");
     expect(mocks.data).not.toHaveBeenCalled();
+  });
+});
+
+describe("searches and pages", () => {
+  const stored = (name: string, kind: "query" | "page", value: number, clicks: number, position: number) => ({ value, dimensions: { [kind]: name, clicks, position, windowStart: "2026-11-09" } });
+
+  it("reads stored rows most-shown first and drops any it cannot read", () => {
+    const rows = topRows([stored("b", "query", 5, 0, 12), stored("a", "query", 25, 1, 7.48), { value: 9, dimensions: "not json" }, { value: 9, dimensions: { page: "wrong kind" } }, { value: "x", dimensions: { query: "bad value" } }, { value: 3, dimensions: JSON.stringify({ query: "c", clicks: 2, position: 0 }) }], "query");
+    expect(rows).toEqual([{ name: "a", shown: 25, clicks: 1, position: 7.48 }, { name: "b", shown: 5, clicks: 0, position: 12 }, { name: "c", shown: 3, clicks: 2, position: null }]);
+  });
+
+  it("lists the first ten of each and folds the rest, with the window they cover", async () => {
+    const queries = Array.from({ length: 12 }, (_, i) => ({ name: `search ${i + 1}`, shown: 100 - i, clicks: i === 0 ? 5 : 0, position: 5 + i }));
+    mocks.top.mockResolvedValue({ window: { start: "2026-11-09", end: "2026-12-06" }, queries, pages: [{ name: "https://example.com/careers/report-2026", shown: 164, clicks: 2, position: 12.37 }] });
+    const html = await render();
+    // The snapshot asked for is the one ending on or before the period's last day.
+    expect(mocks.top).toHaveBeenCalledWith({}, "t1", "2026-12-06");
+    const page = flat(html);
+    expect(page).toContain("The 28 days to 6 Dec 2026, up to 50 of each. Google names only some searches");
+    expect(page).toContain("Top searches Search Times shown Clicks Click rate Average position search 1 100 5 5.0% 5.0");
+    expect(page).toContain("Show the other 2");
+    // A page is shown by its path and links to the real address in a new tab.
+    expect(html).toMatch(/<a href="https:\/\/example\.com\/careers\/report-2026" target="_blank" rel="noopener noreferrer">\/careers\/report-2026/);
+    expect(page).toContain("/careers/report-2026 (opens in a new tab) 164 2 1.2% 12.4");
+  });
+
+  it("says when they will appear before the first snapshot exists", async () => {
+    const page = flat(await render());
+    expect(page).toContain("are collected with the next daily check and appear here after it.");
+    expect(page).not.toContain("Top searches");
+  });
+
+  it("only ever links a real web address", async () => {
+    mocks.top.mockResolvedValue({ window: { start: "2026-11-09", end: "2026-12-06" }, queries: [], pages: [{ name: "javascript:alert(1)", shown: 3, clicks: 0, position: 4 }] });
+    const html = await render();
+    expect(html).not.toContain('href="javascript:');
+    expect(flat(html)).toContain("Google named none for this window.");
   });
 });

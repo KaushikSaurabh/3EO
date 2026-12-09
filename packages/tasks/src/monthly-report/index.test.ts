@@ -145,4 +145,16 @@ describe("monthlyReportTask step structure", () => {
     expect(monthlyReportTask.steps).toHaveLength(1);
     expect(monthlyReportTask.steps[0]?.name).toBe("compose_and_write");
   });
+
+  it("never counts the per-search and per-page rows as figures of the report", () => {
+    const rows = [
+      { metric_key: "gsc_impressions", value: 100, period_date: "2026-11-10", dimensions: {} },
+      { metric_key: "gsc_top_query", value: 60, period_date: "2026-11-10", dimensions: { query: "nirf ranking" } },
+      { metric_key: "gsc_top_page", value: 40, period_date: "2026-11-10", dimensions: { page: "https://example.com/a" } },
+    ];
+    const report = composeMonthlyReport(rows, [], "2026-11-01", "2026-11-30");
+    const keys = report.sections.flatMap((s) => s.metrics.map((m) => m.key));
+    expect(keys).toEqual(["gsc_impressions"]);
+    expect(report.headline.totalMetricsTracked).toBe(1);
+  });
 });

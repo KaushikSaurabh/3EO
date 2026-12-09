@@ -55,4 +55,14 @@ describe("GscClient.fetchTopQueries", () => {
     query.mockResolvedValue({ data: {} });
     expect(await client().fetchTopQueries!("s", { startDate: "a", endDate: "b" })).toEqual([]);
   });
+
+  it("asks for the top pages of a window and maps them like the top searches", async () => {
+    query.mockResolvedValue({ data: { rows: [{ keys: ["https://example.com/a"], clicks: 4, impressions: 90, ctr: 0.044, position: 6.1 }, { keys: [" "], clicks: 1 }, { keys: ["https://example.com/b"] }] } });
+    const pages = await client().fetchTopPages!("sc-domain:example.com", { startDate: "2026-11-09", endDate: "2026-12-06" }, 50);
+    expect(query).toHaveBeenCalledWith({ siteUrl: "sc-domain:example.com", requestBody: { startDate: "2026-11-09", endDate: "2026-12-06", dimensions: ["page"], rowLimit: 50 } });
+    expect(pages).toEqual([
+      { page: "https://example.com/a", clicks: 4, impressions: 90, ctr: 0.044, position: 6.1 },
+      { page: "https://example.com/b", clicks: 0, impressions: 0, ctr: 0, position: 0 },
+    ]);
+  });
 });

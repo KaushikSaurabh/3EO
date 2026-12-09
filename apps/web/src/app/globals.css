@@ -699,6 +699,10 @@ h3 { font: 650 15px/1.4 inherit; margin: 0; }
 .findings-table-wrap + .activity-note { margin: 8px 0 16px; }
 .search-watched { list-style: none; margin: 0 0 4px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .search-watched li { font-size: 12px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); overflow-wrap: anywhere; }
+.search-top { margin-bottom: 16px; }
+.search-top .findings-table-wrap { box-shadow: none; }
+.search-top th[scope="row"] { overflow-wrap: anywhere; max-width: 520px; }
+.search-top-note { margin: 0 0 12px; }
 .people-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
 .people-form label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
 .people-form input[type="email"], .people-form input[type="text"], .people-form select { min-height: 36px; min-width: 200px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; }
