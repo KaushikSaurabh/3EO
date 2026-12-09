@@ -51,17 +51,18 @@ export interface BrandSettings {
   tierCEnabled: boolean;
   tierCMonthlyTaskRuns: number;
   tierCRunsThisMonth: number;
+  /** When the brand was paused, or null while it is active. A date in the future is a planned stop. */
+  pausedAt: Date | null;
   config: ConfigRow[];
   scheduledTasks: Array<{ task_id: string; cadence: string; next_run_at: Date | null; last_run_at: Date | null }>;
   spendThisMonth: Array<{ source: string; usd: string }>;
 }
 
-// Read-only snapshot of one brand (= tenant) for the settings page. No write path
-// exists here on purpose: the app has no authentication yet, so editing waits for it.
+// Read-only snapshot of one brand (= tenant) for the settings page. Changes go through brand-admin.ts and brand-setup.ts.
 export async function fetchBrandSettings(db: Kysely<Database>, tenantId: string): Promise<BrandSettings | null> {
   const tenant = await db
     .selectFrom("tenants")
-    .select(["name", "organization_id", "reporting_timezone", "default_location_code", "default_language_code", "tier_c_enabled", "tier_c_monthly_task_runs"])
+    .select(["name", "organization_id", "reporting_timezone", "default_location_code", "default_language_code", "tier_c_enabled", "tier_c_monthly_task_runs", "suspend_at"])
     .where("id", "=", tenantId)
     .executeTakeFirst();
   if (!tenant) return null;
@@ -110,6 +111,7 @@ export async function fetchBrandSettings(db: Kysely<Database>, tenantId: string)
       locationCode: tenant.default_location_code,
       languageCode: tenant.default_language_code,
       tierCEnabled: tenant.tier_c_enabled,
+      pausedAt: tenant.suspend_at,
       tierCMonthlyTaskRuns: tenant.tier_c_monthly_task_runs,
       tierCRunsThisMonth: Number(paidRuns.n),
       config,

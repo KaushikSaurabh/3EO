@@ -2,7 +2,9 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { startTestDb, type TestDb } from "../../../../packages/db/src/test-db.js";
 import { addMember, changeMember, removeMember } from "./people-admin";
 import { listAccessibleBrands, userExistsByEmail } from "./auth-data";
-import { createBrand } from "./brand-admin";
+import { createBrand, saveConnections, setPaused, startChecks } from "./brand-admin";
+import { DEFAULT_TASKS } from "../../../../packages/db/src/default-tasks.js";
+import { withTenant } from "../../../../packages/db/src/client.js";
 
 // Real Postgres: the people tables have no row-level security, so these rules ARE the access boundary.
 describe("adding, changing and removing people against real Postgres", () => {
@@ -117,5 +119,54 @@ describe("adding, changing and removing people against real Postgres", () => {
     expect((await listAccessibleBrands(t.db, id.stranger!)).map((b) => b.name)).not.toContain("Fresh Brand");
     // Nothing runs for a new brand until its checks are started.
     expect(await t.db.selectFrom("tenant_task_schedules").select("id").where("tenant_id", "=", made.id!).execute()).toHaveLength(0);
+  });
+
+  it("connects a new brand, starts its checks once, and pauses and resumes it", async () => {
+    const made = await createBrand(t.db, { tenantId: id.brand1!, role: "owner", name: "Connected Brand", site: "connected.example" });
+    const brand = made.id!;
+    const props = async () => Object.fromEntries((await withTenant(t.db, brand, (trx) => trx.selectFrom("tenant_properties").select(["provider", "property_type", "property_id"]).where("tenant_id", "=", brand).execute())).map((p) => [`${p.provider}/${p.property_type}`, p.property_id]));
+    const schedules = () => t.db.selectFrom("tenant_task_schedules").select(["task_id", "cadence"]).where("tenant_id", "=", brand).execute();
+
+    // An editor can do none of it.
+    expect(await saveConnections(t.db, { tenantId: brand, role: "editor", site: "x.example", sitemap: "", searchConsole: "", ga4: "" })).toBe("forbidden");
+    expect(await startChecks(t.db, { tenantId: brand, role: "editor" })).toBe("forbidden");
+    expect(await setPaused(t.db, { tenantId: brand, role: "viewer", paused: true })).toBe("forbidden");
+
+    // A bad value is refused and nothing already saved is touched.
+    expect(await saveConnections(t.db, { tenantId: brand, role: "admin", site: "connected.example", sitemap: "", searchConsole: "connected.example", ga4: "" })).toBe("invalid_search_console");
+    expect(await saveConnections(t.db, { tenantId: brand, role: "admin", site: "connected.example", sitemap: "", searchConsole: "", ga4: "G-XYZ" })).toBe("invalid_ga4");
+    expect(await props()).toEqual({ "site/base_url": "https://connected.example" });
+
+    expect(await saveConnections(t.db, { tenantId: brand, role: "admin", site: "www.connected.example", sitemap: "https://www.connected.example/sitemap.xml", searchConsole: "sc-domain:connected.example", ga4: "123456789" })).toBe("connections_saved");
+    expect(await props()).toEqual({ "site/base_url": "https://www.connected.example", "site/sitemap_url": "https://www.connected.example/sitemap.xml", "gsc/site_url": "sc-domain:connected.example", "ga4/property_id": "properties/123456789" });
+    // Saving again replaces each value instead of adding a second one, and an emptied field clears it.
+    expect(await saveConnections(t.db, { tenantId: brand, role: "admin", site: "www.connected.example", sitemap: "", searchConsole: "sc-domain:connected.example", ga4: "987654321" })).toBe("connections_saved");
+    expect(await props()).toEqual({ "site/base_url": "https://www.connected.example", "gsc/site_url": "sc-domain:connected.example", "ga4/property_id": "properties/987654321" });
+
+    // Starting schedules exactly the standard checks the catalogue knows, once.
+    const known = DEFAULT_TASKS.slice(0, 3);
+    await t.db.insertInto("tasks").values(known.map(({ task_id, tracker_id, tier, pillar }) => ({ task_id, tracker_id: `T-${tracker_id}`, tier, pillar }))).onConflict((oc) => oc.column("task_id").doNothing()).execute();
+    expect(await startChecks(t.db, { tenantId: brand, role: "owner" })).toBe("started");
+    const started = await schedules();
+    expect(started.map((r) => r.task_id).sort()).toEqual((await t.db.selectFrom("tasks").select("task_id").where("task_id", "in", DEFAULT_TASKS.map((x) => x.task_id)).execute()).map((r) => r.task_id).sort());
+    expect(started.length).toBeGreaterThanOrEqual(3);
+    expect(await startChecks(t.db, { tenantId: brand, role: "owner" })).toBe("already_started");
+    expect(await schedules()).toHaveLength(started.length);
+    // Another brand in the same organization is untouched.
+    expect(await t.db.selectFrom("tenant_task_schedules").select("id").where("tenant_id", "=", id.brand2!).execute()).toHaveLength(0);
+
+    const pausedAt = async () => (await t.db.selectFrom("tenants").select("suspend_at").where("id", "=", brand).executeTakeFirstOrThrow()).suspend_at;
+    expect(await setPaused(t.db, { tenantId: brand, role: "admin", paused: true })).toBe("paused");
+    expect((await pausedAt())!.getTime()).toBeLessThanOrEqual(Date.now());
+    expect(await setPaused(t.db, { tenantId: brand, role: "admin", paused: false })).toBe("resumed");
+    expect(await pausedAt()).toBeNull();
+    // Pausing keeps the schedules and the settings.
+    expect(await schedules()).toHaveLength(started.length);
+  });
+
+  it("will not start checks for a brand with no website address", async () => {
+    const bare = (await t.db.insertInto("tenants").values({ name: "Bare Brand", organization_id: id.orgA! }).returning("id").executeTakeFirstOrThrow()).id;
+    expect(await startChecks(t.db, { tenantId: bare, role: "owner" })).toBe("no_site");
+    expect(await t.db.selectFrom("tenant_task_schedules").select("id").where("tenant_id", "=", bare).execute()).toHaveLength(0);
   });
 });

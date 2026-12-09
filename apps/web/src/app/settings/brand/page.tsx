@@ -8,6 +8,9 @@ import { BrandSetupForm } from "@/components/BrandSetupForm";
 import { SourceSuggestions } from "@/components/SourceSuggestions";
 import { SOURCE_NOTICE, fetchSourceSuggestions, isDecisionResult } from "@/lib/source-suggestions";
 import { checkFor } from "@/lib/activity-data";
+import { SETUP_NOTICE, isSetupResult } from "@/lib/brand-admin";
+import { serviceAccountEmail } from "@/lib/service-account";
+import { saveConnectionsAction, startChecksAction, pauseBrandAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +30,13 @@ export default async function BrandSettingsPage({ searchParams }: { searchParams
     : one(query.setup) === "invalid" ? { ok: false, text: isSetupErrorCode(one(query.code)) ? SETUP_ERROR[one(query.code) as SetupErrorCode] : "That setup is not valid." }
     : null;
   const sourceOutcome = isDecisionResult(one(query.sources)) ? SOURCE_NOTICE[one(query.sources) as keyof typeof SOURCE_NOTICE] : null;
+  const brandResult = one(query.brand);
+  const brandNotice = isSetupResult(brandResult) ? SETUP_NOTICE[brandResult] : null;
+  const manager = canManageOrganization(tenant.role);
+  const setting = (provider: string, type: string) => brand.config.find((item) => item.provider === provider && item.type === type)?.value ?? "";
+  const paused = brand.pausedAt != null && new Date(brand.pausedAt).getTime() <= Date.now();
+  const running = brand.scheduledTasks.length > 0;
+  const readerEmail = manager ? serviceAccountEmail() : null;
 
   // A task cannot start while a setting it requires (non-optional) is missing.
   const config = brand.config;
@@ -74,6 +84,33 @@ export default async function BrandSettingsPage({ searchParams }: { searchParams
         </> : null}
       </aside>
       <div>
+        {brandNotice ? <p role={brandNotice.ok ? "status" : "alert"} className={`people-notice ${brandNotice.ok ? "people-notice-ok" : "people-notice-bad"}`}>{brandNotice.text}</p> : null}
+        {manager ? <>
+          <section className="activity-panel">
+            <h2>Checks</h2>
+            <div className="overview-allowance">
+              <div><strong>{paused ? "Paused" : running ? `${brand.scheduledTasks.length} running` : "Not started"}</strong><span>{paused ? `Since ${timestamp(brand.pausedAt!)}. Everything collected so far is kept.` : running ? "On a schedule. Pausing stops them and keeps everything collected." : "Nothing runs for this brand until its checks are started."}</span></div>
+              {paused
+                ? <form action={pauseBrandAction}><input type="hidden" name="paused" value="no" /><button type="submit" className="findings-button">Resume this brand</button></form>
+                : running
+                ? <form action={pauseBrandAction}><input type="hidden" name="paused" value="yes" /><button type="submit" className="findings-button overview-button-quiet">Pause this brand</button></form>
+                : <form action={startChecksAction}><button type="submit" className="findings-button">Start checks</button></form>}
+            </div>
+          </section>
+          <section className="activity-panel">
+            <h2>Connections</h2>
+            <form action={saveConnectionsAction} className="people-form brand-connections">
+              <label>Website address<input type="text" name="site" required maxLength={200} defaultValue={setting("site", "base_url")} placeholder="https://example.com" autoComplete="off" /></label>
+              <label>Sitemap address (optional)<input type="text" name="sitemap" maxLength={300} defaultValue={setting("site", "sitemap_url")} placeholder="https://example.com/sitemap.xml" autoComplete="off" /></label>
+              <label>Search Console property<input type="text" name="searchConsole" maxLength={220} defaultValue={setting("gsc", "site_url")} placeholder="sc-domain:example.com" autoComplete="off" /></label>
+              <label>GA4 property ID<input type="text" name="ga4" maxLength={40} defaultValue={setting("ga4", "property_id")} placeholder="123456789" autoComplete="off" inputMode="numeric" /></label>
+              <button type="submit" className="findings-button">Save connections</button>
+            </form>
+            <p className="activity-note">{readerEmail
+              ? <>Google figures need read access for <strong className="brand-reader">{readerEmail}</strong>. In Search Console, add it as a user of the property. In Google Analytics, add it as a Viewer of the property.</>
+              : "Google figures need read access to the Search Console and Google Analytics properties."} A check that needs a connection waits until it is saved.</p>
+          </section>
+        </> : null}
         <section className="finding-section">
           <h2>Identity</h2>
           <dl className="finding-details">

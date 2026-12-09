@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeSite } from "./brand-admin";
+import { normalizeGa4, normalizeSearchConsole, normalizeSite, normalizeSitemap } from "./brand-admin";
 import { pickBrand } from "./tenant-data";
 
 describe("the brand shown is always one the person may open", () => {
@@ -18,4 +18,15 @@ describe("a brand's website address", () => {
     ["  http://shop.example.co.in/  ", "http://shop.example.co.in"],
   ])("%s is stored as %s", (input, stored) => expect(normalizeSite(input)).toBe(stored));
   it.each(["", "not a site", "localhost", "http://127.0.0.1", "javascript:alert(1)", "https://user:pass@example.com", "ftp://example.com", "x".repeat(250) + ".com"])("%s is refused", (input) => expect(normalizeSite(input)).toBeNull());
+});
+
+describe("Google connections", () => {
+  it.each([["sc-domain:Example.com", "sc-domain:example.com"], ["https://example.com", "https://example.com/"], ["https://example.com/blog/", "https://example.com/"]])("Search Console property %s is stored as %s", (input, stored) => expect(normalizeSearchConsole(input)).toBe(stored));
+  it.each(["example.com", "sc-domain:", "sc-domain:localhost", "sc-domain:exa mple.com", "javascript:alert(1)", ""])("Search Console property %s is refused", (input) => expect(normalizeSearchConsole(input)).toBeNull());
+  it.each([["548822723", "properties/548822723"], [" properties/548822723 ", "properties/548822723"]])("GA4 property %s is stored as %s", (input, stored) => expect(normalizeGa4(input)).toBe(stored));
+  it.each(["G-ABC123", "properties/", "12", "548822723; drop table", ""])("GA4 property %s is refused", (input) => expect(normalizeGa4(input)).toBeNull());
+  it("a sitemap is a full address of a file", () => {
+    expect(normalizeSitemap("https://example.com/sitemap-index.xml")).toBe("https://example.com/sitemap-index.xml");
+    for (const bad of ["example.com/sitemap.xml", "https://example.com", "https://example.com/", "https://localhost/sitemap.xml", "ftp://example.com/sitemap.xml"]) expect(normalizeSitemap(bad), bad).toBeNull();
+  });
 });

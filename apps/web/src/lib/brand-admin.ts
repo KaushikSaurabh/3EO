@@ -1,6 +1,7 @@
 import type { Kysely } from "kysely";
 import type { Database } from "@3eo/db/src/types.js";
 import { withTenant } from "@3eo/db/src/client.js";
+import { DEFAULT_TASKS } from "@3eo/db/src/default-tasks.js";
 import { canManageOrganization, type OrgRole } from "./auth-data";
 
 // Creating a brand. The organization comes from the brand the caller was authorized for, never from the form.
@@ -45,4 +46,91 @@ export async function createBrand(db: Kysely<Database>, input: { tenantId: strin
   // The site address is brand-scoped data, so it is written inside that brand's own scope.
   await withTenant(db, brand.id, (trx) => trx.insertInto("tenant_properties").values({ tenant_id: brand.id, provider: "site", property_type: "base_url", property_id: site }).execute());
   return { result: "created", id: brand.id };
+}
+
+// ---- Connecting a brand, starting its checks, pausing it ----
+
+export const SETUP_NOTICE = {
+  connections_saved: { ok: true, text: "Connections saved. Checks use them from their next run." },
+  started: { ok: true, text: "Checks started. The first results arrive after the next scheduled run." },
+  already_started: { ok: true, text: "This brand's checks are already running." },
+  paused: { ok: true, text: "Brand paused. No check runs for it, and everything collected so far is kept." },
+  resumed: { ok: true, text: "Brand resumed. Its checks run again from their next scheduled time." },
+  forbidden: { ok: false, text: "Your role cannot change this brand's setup." },
+  invalid_site: { ok: false, text: "Enter the website address, for example https://example.com." },
+  invalid_sitemap: { ok: false, text: "Enter the full sitemap address, for example https://example.com/sitemap.xml, or leave it empty." },
+  invalid_search_console: { ok: false, text: "Enter the Search Console property as it appears in Google: sc-domain:example.com or https://example.com/. Leave it empty if it is not connected yet." },
+  invalid_ga4: { ok: false, text: "Enter the GA4 property ID, a number such as 123456789. Leave it empty if it is not connected yet." },
+  no_site: { ok: false, text: "Save the website address before starting checks." },
+} as const;
+export type SetupResult = keyof typeof SETUP_NOTICE;
+export const isSetupResult = (v: unknown): v is SetupResult => typeof v === "string" && Object.prototype.hasOwnProperty.call(SETUP_NOTICE, v);
+
+/** A Search Console property as Google names it: a domain property, or an address prefix ending in a slash. */
+export function normalizeSearchConsole(input: string): string | null {
+  const raw = input.trim();
+  const domain = /^sc-domain:([a-z0-9.-]+\.[a-z]{2,})$/i.exec(raw);
+  if (domain) return `sc-domain:${domain[1]!.toLowerCase()}`;
+  if (!/^https?:\/\//i.test(raw)) return null;
+  const site = normalizeSite(raw);
+  return site ? `${site}/` : null;
+}
+
+/** "123456789" or "properties/123456789" becomes "properties/123456789". */
+export function normalizeGa4(input: string): string | null {
+  const match = /^(?:properties\/)?(\d{4,15})$/.exec(input.trim());
+  return match ? `properties/${match[1]}` : null;
+}
+
+/** A full http(s) address of a sitemap file. */
+export function normalizeSitemap(input: string): string | null {
+  const raw = input.trim();
+  if (!/^https?:\/\//i.test(raw) || raw.length > 300 || /\s/.test(raw) || !normalizeSite(raw)) return null;
+  try { const url = new URL(raw); return url.pathname.length > 1 ? url.toString() : null; } catch { return null; }
+}
+
+export interface ConnectionsInput { site: string; sitemap: string; searchConsole: string; ga4: string }
+
+export async function saveConnections(db: Kysely<Database>, input: { tenantId: string; role: OrgRole } & ConnectionsInput): Promise<SetupResult> {
+  if (!canManageOrganization(input.role)) return "forbidden";
+  const site = normalizeSite(input.site);
+  if (!site) return "invalid_site";
+  // Empty means "not connected", which is allowed; anything typed must be valid.
+  const optional = <T>(value: string, parse: (v: string) => T | null): T | null | undefined => (value.trim() ? parse(value) ?? undefined : null);
+  const sitemap = optional(input.sitemap, normalizeSitemap), searchConsole = optional(input.searchConsole, normalizeSearchConsole), ga4 = optional(input.ga4, normalizeGa4);
+  if (sitemap === undefined) return "invalid_sitemap";
+  if (searchConsole === undefined) return "invalid_search_console";
+  if (ga4 === undefined) return "invalid_ga4";
+
+  const settings: Array<[provider: string, type: string, value: string | null]> = [["site", "base_url", site], ["site", "sitemap_url", sitemap], ["gsc", "site_url", searchConsole], ["ga4", "property_id", ga4]];
+  await withTenant(db, input.tenantId, async (trx) => {
+    for (const [provider, property_type, value] of settings) {
+      // One value per setting: the old one is removed, then the new one written (an empty field clears it).
+      await trx.deleteFrom("tenant_properties").where("tenant_id", "=", input.tenantId).where("provider", "=", provider).where("property_type", "=", property_type).execute();
+      if (value) await trx.insertInto("tenant_properties").values({ tenant_id: input.tenantId, provider, property_type, property_id: value }).execute();
+    }
+  });
+  return "connections_saved";
+}
+
+/** Puts the standard checks on a schedule for a brand that has none. Does nothing to a brand already running. */
+export async function startChecks(db: Kysely<Database>, input: { tenantId: string; role: OrgRole }): Promise<SetupResult> {
+  if (!canManageOrganization(input.role)) return "forbidden";
+  return withTenant(db, input.tenantId, async (trx) => {
+    const site = await trx.selectFrom("tenant_properties").select("id").where("tenant_id", "=", input.tenantId).where("provider", "=", "site").where("property_type", "=", "base_url").executeTakeFirst();
+    if (!site) return "no_site";
+    const existing = await trx.selectFrom("tenant_task_schedules").select("task_id").where("tenant_id", "=", input.tenantId).execute();
+    if (existing.length) return "already_started";
+    // Only checks the system knows: a name missing from the catalogue is skipped, never invented.
+    const known = new Set((await trx.selectFrom("tasks").select("task_id").where("task_id", "in", DEFAULT_TASKS.map((t) => t.task_id)).execute()).map((t) => t.task_id));
+    const rows = DEFAULT_TASKS.filter((t) => known.has(t.task_id)).map((t) => ({ tenant_id: input.tenantId, task_id: t.task_id, cadence: t.cadence, timezone: "UTC", next_run_at: new Date() }));
+    if (rows.length) await trx.insertInto("tenant_task_schedules").values(rows).onConflict((oc) => oc.columns(["tenant_id", "task_id"]).doNothing()).execute();
+    return "started";
+  });
+}
+
+export async function setPaused(db: Kysely<Database>, input: { tenantId: string; role: OrgRole; paused: boolean }): Promise<SetupResult> {
+  if (!canManageOrganization(input.role)) return "forbidden";
+  await db.updateTable("tenants").set({ suspend_at: input.paused ? new Date() : null }).where("id", "=", input.tenantId).execute();
+  return input.paused ? "paused" : "resumed";
 }
