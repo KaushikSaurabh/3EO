@@ -1,31 +1,23 @@
-import type { MetricDefinition } from "@/components/AnalyticsPage";
-
-const RANK_METRIC: MetricDefinition = {
-  key: "serp_rank_position", label: "SERP rank position",
-  description: "Rank position, shown separately for each tracked keyword.", format: "number", color: "var(--seo)",
-};
-
+// The three research pages beside Search analytics. `figure` is the reading each page lists per keyword.
 export const SEARCH_MODULES = {
   keywords: {
     href: "/search/keyword-research", label: "Keyword research", taskId: "keyword-research",
-    description: "Keyword opportunities and search volumes, grouped by keyword.",
-    emptyLabel: "No keyword research results yet",
-    metrics: [{ key: "keyword_search_volume", label: "Keyword search volume", description: "Search volume for this keyword.", format: "number", color: "var(--seo)" }],
+    description: "How often each target keyword is searched, what a click costs and how hard it is to compete for.",
+    metrics: ["keyword_search_volume"], figure: "Searches a month", lowerIsBetter: false, watches: "keywords" as const,
+    waiting: "Search volumes appear here after the next check.",
   },
   ranks: {
     href: "/search/rank-tracking", label: "Rank tracking", taskId: "rank-tracking",
-    description: "Rank tracking results and the positions measured.",
-    emptyLabel: "No rank tracking results yet", metrics: [RANK_METRIC],
+    description: "Where the site appears in Google for each target keyword.",
+    metrics: ["serp_rank_position"], figure: "Position in Google", lowerIsBetter: true, watches: "keywords" as const,
+    waiting: "No position has been measured for the target keywords yet. Positions appear here once the site is found in the results for one of them.",
   },
   competitors: {
     href: "/search/competitor-benchmark", label: "Competitor benchmark", taskId: "competitor-serp-benchmark",
-    description: "Competitor benchmark results and the positions measured.",
-    emptyLabel: "No competitor benchmark results yet",
-    metrics: [RANK_METRIC, {
-      key: "serp_share_of_voice", label: "SERP share of voice",
-      description: "Stored numeric share-of-voice values. The scale has not been confirmed; no percentage conversion is assumed.", format: "number", color: "var(--seo)",
-    }],
+    description: "How the site compares with its competitors in Google for the target keywords.",
+    metrics: ["serp_share_of_voice", "serp_rank_position"], figure: "Share of results", lowerIsBetter: false, watches: "competitors" as const,
+    waiting: "No comparison has been measured yet. It appears here once the site or a competitor is found in the results for a target keyword.",
   },
-} satisfies Record<string, { href: string; label: string; taskId: string; description: string; emptyLabel: string; metrics: MetricDefinition[] }>;
+} satisfies Record<string, { href: string; label: string; taskId: string; description: string; metrics: string[]; figure: string; lowerIsBetter: boolean; watches: "keywords" | "competitors"; waiting: string }>;
 
 export type SearchModuleId = keyof typeof SEARCH_MODULES;

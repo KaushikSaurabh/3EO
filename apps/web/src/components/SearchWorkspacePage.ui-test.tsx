@@ -1,155 +1,123 @@
-import { cloneElement, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import KeywordPage, { dynamic as keywordDynamic } from "@/app/search/keyword-research/page";
 import RankPage, { dynamic as rankDynamic } from "@/app/search/rank-tracking/page";
 import CompetitorPage, { dynamic as competitorDynamic } from "@/app/search/competitor-benchmark/page";
 import { SearchNav } from "@/components/SearchNav";
-import type { FindingsSearchParams } from "@/lib/finding-list-query";
+import { SearchWorkspacePage } from "@/components/SearchWorkspacePage";
+import { groupSeries } from "@/lib/search-workspace-data";
 
-const mocks = vi.hoisted(() => ({ tenant: vi.fn(), dimensions: vi.fn(), series: vi.fn(), findings: vi.fn() }));
+const mocks = vi.hoisted(() => ({ tenant: vi.fn(), workspace: vi.fn(), findings: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("@/lib/tenant-data", () => ({ fetchPilotTenant: mocks.tenant }));
-vi.mock("@/lib/metrics-data", () => ({ fetchMetricDimensions: mocks.dimensions, fetchMetricSeriesWithDimensions: mocks.series }));
+vi.mock("@/lib/search-workspace-data", async (original) => ({ ...(await original<object>()), fetchSearchWorkspace: mocks.workspace }));
 vi.mock("@/lib/findings-data", () => ({ fetchFindingsList: mocks.findings }));
 
-async function resolve(node: ReactNode): Promise<ReactNode> {
-  if (Array.isArray(node)) return Promise.all(node.map(resolve));
-  if (!isValidElement<{ children?: ReactNode }>(node)) return node;
-  if (typeof node.type === "function") {
-    // Only manually invoke genuine async Server Components - renderToStaticMarkup
-    // can't await them natively. A sync component (Sidebar uses real hooks:
-    // useState/usePathname) must stay a real element so React's own render
-    // pass provides them, not a bare function call outside any render.
-    if (node.type.constructor.name !== "AsyncFunction") return node;
-    const component = node.type as (props: unknown) => Promise<ReactNode>;
-    return resolve(await component(node.props));
-  }
-  return node.props.children === undefined ? node : cloneElement(node, undefined, await resolve(node.props.children));
-}
-async function html(node: ReactNode) { return renderToStaticMarkup(await resolve(node)); }
-const keywords = ["seo", "phone", "watch", "lkjhgfvbnm"];
-const id = "00000000-0000-4000-8000-000000000001";
-function finding(taskId: string, findingType: string, identifier = id) {
-  return { id: identifier, task_id: taskId, finding_type: findingType, severity: "info", entity_url: null,
-    first_seen_at: new Date("2026-10-01T12:00:00Z"), last_seen_at: new Date("2026-10-07T12:00:00Z"), resolved_at: null };
-}
+const row = (metric_key: string, hash: string, day: string, value: number, dimensions: unknown) => ({ metric_key, dimensions_hash: hash, day, value, dimensions });
+const VOLUMES = [
+  row("keyword_search_volume", "h-seo", "2026-11-27", 90500, { keyword: "seo", cpc: 20, competition: "LOW" }),
+  row("keyword_search_volume", "h-seo", "2026-12-04", 74000, JSON.stringify({ keyword: "seo", cpc: 29.23, competition: "LOW" })),
+  row("keyword_search_volume", "h-phone", "2026-12-04", 673000, { keyword: "phone", cpc: null, competition: "MEDIUM" }),
+];
+const SCHEDULE = { howOften: "weekly", lastRun: new Date("2026-12-04T16:00:00Z"), nextRun: new Date("2026-12-11T16:00:00Z") };
+const WORKSPACE = { series: groupSeries(VOLUMES), schedule: SCHEDULE, keywords: ["UGC NET exam changes", "NIRF ranking methodology"], competitors: ["theprint.in"] };
+const flat = (markup: string) => markup.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+const render = async (module: "keywords" | "ranks" | "competitors") => renderToStaticMarkup(await SearchWorkspacePage({ module }));
+
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.tenant.mockResolvedValue({ id: "pilot-tenant", name: "Test brand" });
-  mocks.dimensions.mockImplementation(async (_db, _tenant, key) => key === "keyword_search_volume" ? keywords.map(keyword => ({ dimensions_hash: keyword, dimensions: { keyword } })) : []);
-  mocks.series.mockImplementation(async (_db, _tenant, _key, _limit, hash) => [
-    { period_date: "2026-10-02", value: "120.000000", dimensions: { keyword: hash, cpc: hash === "lkjhgfvbnm" ? null : 0, competition: "LOW" } },
-    { period_date: "2026-09-25", value: "110.000000", dimensions: { keyword: hash, cpc: hash === "lkjhgfvbnm" ? null : 1.25, competition: "HIGH" } },
-  ]);
-  mocks.findings.mockImplementation(async (_db, _tenant, filters) => filters.taskId === "keyword-research" ? {
-    items: [finding("keyword-research", "keyword_opportunity"), finding("keyword-research", "keyword_opportunity", "00000000-0000-4000-8000-000000000002")], total: 2,
-  } : { items: [], total: 0 });
+  mocks.tenant.mockResolvedValue({ id: "pilot-tenant", name: "Test brand", role: "viewer" });
+  mocks.workspace.mockResolvedValue(WORKSPACE);
+  mocks.findings.mockResolvedValue({ items: [], total: 0 });
 });
 
-function props(query: FindingsSearchParams = {}) { return { searchParams: Promise.resolve(query) }; }
-
-describe("Search intelligence workspace", () => {
-  it("keeps all three routes dynamic", () => {
-    expect([keywordDynamic, rankDynamic, competitorDynamic]).toEqual(Array(3).fill("force-dynamic"));
+describe("readings grouped per keyword", () => {
+  it("makes one series per keyword, oldest reading first, biggest latest figure on top", () => {
+    const series = groupSeries(VOLUMES);
+    expect(series.map((s) => s.name)).toEqual(["phone", "seo"]);
+    expect(series[1]!.points).toEqual([{ date: "2026-11-27", value: 90500 }, { date: "2026-12-04", value: 74000 }]);
+    // The newest reading's own cost and competition, read from text or from an object.
+    expect(series[1]!.latest).toEqual({ date: "2026-12-04", value: 74000, costPerClick: 29.23, competition: "LOW" });
+    expect(series[0]!.latest.costPerClick).toBeNull();
   });
-
-  it("discovers all four keyword hashes and fetches eight observations without mixing or hiding keywords", async () => {
-    const output = await html(KeywordPage(props()));
-    expect(mocks.dimensions).toHaveBeenCalledWith({}, "pilot-tenant", "keyword_search_volume");
-    for (const keyword of keywords) {
-      expect(mocks.series).toHaveBeenCalledWith({}, "pilot-tenant", "keyword_search_volume", 90, keyword);
-      expect(output).toContain(`<h3 id="metric-keyword_search_volume-${keyword}">${keyword}</h3>`);
-    }
-    expect(mocks.series).toHaveBeenCalledTimes(4);
-    expect(output.match(/<svg /g)).toHaveLength(4);
-    expect(output.match(/<circle /g)).toHaveLength(8);
-    expect(output).toContain("2 findings");
-    expect(output.match(/href="\/findings\//g)).toHaveLength(2);
-    expect(output).toContain("No CPC data available");
-    expect(output).toContain("LOW");
-    expect(output).toContain("HIGH");
-    expect(output).toContain("1.25");
-    expect(output).toContain("Cost per click is shown without a currency.");
-    expect(output).not.toContain("$1.25");
-    expect(output).toContain("lines connect consecutive days only");
+  it("keeps one reading per day and ignores a value that is not a number", () => {
+    const series = groupSeries([row("serp_rank_position", "h", "2026-12-01", 12, { keyword: "k" }), row("serp_rank_position", "h", "2026-12-01", 9, { keyword: "k" }), row("serp_rank_position", "h", "2026-12-02", Number.NaN, { keyword: "k" })]);
+    expect(series).toHaveLength(1);
+    expect(series[0]!.points).toEqual([{ date: "2026-12-01", value: 9 }]);
   });
-
-  it("deduplicates dimension hashes while preserving changing CPC/competition per observation", async () => {
-    mocks.dimensions.mockResolvedValue([
-      { dimensions_hash: "seo", dimensions: { keyword: "seo", cpc: 1.25, competition: "HIGH" } },
-      { dimensions_hash: "seo", dimensions: { keyword: "seo", cpc: 0, competition: "LOW" } },
-    ]);
-    const output = await html(KeywordPage(props()));
-    expect(mocks.series).toHaveBeenCalledTimes(1);
-    expect(output.match(/<svg /g)).toHaveLength(1);
-    expect(output).toContain("1.25");
-    expect(output).toContain("LOW");
-    expect(output).toContain("HIGH");
+  it("copes with readings that carry no usable detail", () => {
+    for (const dimensions of [null, "not json", [], 7]) expect(groupSeries([row("m", "none", "2026-12-01", 1, dimensions)])[0]!.name).toBeNull();
   });
+});
 
-  it.each([
-    [RankPage, "rank-tracking", "No rank tracking results yet", ["serp_rank_position"]],
-    [CompetitorPage, "competitor-serp-benchmark", "No competitor benchmark results yet", ["serp_rank_position", "serp_share_of_voice"]],
-  ] as const)("shows the full honest empty findings and metric state", async (page, taskId, empty, keys) => {
-    const output = await html(page(props()));
-    expect(mocks.findings).toHaveBeenCalledWith({}, "pilot-tenant", { status: "all", severity: undefined, taskId }, 50, 0);
-    expect(output).toContain(empty);
-    for (const key of keys) {
-      expect(mocks.dimensions).toHaveBeenCalledWith({}, "pilot-tenant", key);
-      // The figure is named by its label; its stored key appears only in element ids, never as text.
-      expect(output).toContain("No readings yet");
-      expect(output.replace(/<[^>]+>/g, " "), key).not.toContain(key);
-    }
-    expect(mocks.series).not.toHaveBeenCalled();
-    expect(output).not.toContain("<svg");
-    expect(output).not.toContain("<circle");
-  });
-
-  it("uses task IDs to keep identical keyword_not_ranked types in separate findings lists", async () => {
-    mocks.findings.mockImplementation(async (_db, _tenant, filters) => ({ items: [finding(filters.taskId, "keyword_not_ranked")], total: 1 }));
-    for (const [page, taskId, label] of [[RankPage, "rank-tracking", "Rank tracking"], [CompetitorPage, "competitor-serp-benchmark", "Competitor benchmark"]] as const) {
-      const output = await html(page(props({ taskId: "keyword-research", page: "2", status: "resolved", severity: "info" })));
-      expect(mocks.findings).toHaveBeenLastCalledWith({}, "pilot-tenant", { status: "resolved", severity: "info", taskId }, 50, 50);
-      // The check is named in plain words; the internal task name never reaches the page.
-      expect(output).toContain(`<td>${label}</td>`);
-      expect(output).not.toContain(`<code>${taskId}</code>`);
+describe("research pages", () => {
+  it("are dynamic and each reads its own check and figures", async () => {
+    expect([keywordDynamic, rankDynamic, competitorDynamic]).toEqual(["force-dynamic", "force-dynamic", "force-dynamic"]);
+    for (const [Page, taskId, metricKeys] of [[KeywordPage, "keyword-research", ["keyword_search_volume"]], [RankPage, "rank-tracking", ["serp_rank_position"]], [CompetitorPage, "competitor-serp-benchmark", ["serp_share_of_voice", "serp_rank_position"]]] as const) {
+      renderToStaticMarkup(await (Page({ searchParams: Promise.resolve({}) }) as unknown as { type: (props: unknown) => Promise<React.ReactElement>; props: unknown }).type((Page({ searchParams: Promise.resolve({}) }) as unknown as { props: unknown }).props));
+      expect(mocks.workspace).toHaveBeenLastCalledWith({}, "pilot-tenant", { taskId, metricKeys });
+      expect(mocks.findings).toHaveBeenLastCalledWith({}, "pilot-tenant", { status: "open", taskId }, 8, 0);
     }
   });
 
-  it("discovers future SERP series without guessing domains or source-task ownership", async () => {
-    mocks.dimensions.mockResolvedValue([{ dimensions_hash: "real-recorded-hash", dimensions: { keyword: "recorded keyword", domain: "competitor.test" } }]);
-    mocks.series.mockResolvedValue([{ period_date: "2026-10-02", value: "4", dimensions: { keyword: "recorded keyword", domain: "competitor.test" } }]);
-    const output = await html(RankPage(props()));
-    expect(mocks.series).toHaveBeenCalledWith({}, "pilot-tenant", "serp_rank_position", 90, "real-recorded-hash");
-    expect(output).toContain("competitor.test");
-    expect(output).toContain("shared by rank tracking and the competitor benchmark");
+  it("Keyword research leads with the figures, then one row per keyword", async () => {
+    const html = await render("keywords");
+    const page = flat(html);
+    expect(page).toContain("Keyword research Sample data");
+    expect(page).toContain("These figures are sample data, not real measurements, so do not act on them.");
+    expect(page).toContain("Keywords watched 2 Set in Brand settings");
+    expect(page).toContain("Searches a month, all keywords 747,000 Most searched: phone");
+    expect(page).toContain("Last checked 4 Dec 2026 Newest figures: 4 Dec 2026");
+    expect(page).toContain("Next check 11 Dec 2026 Runs weekly");
+    expect(page).toContain("phone 673,000 One reading so far No data Medium 4 Dec 2026");
+    expect(page).toContain("seo 74,000 16,500 fewer 29.23 Low 4 Dec 2026");
+    expect(page).toContain("UGC NET exam changes");
+    // Stored names never reach the page as text.
+    expect(page).not.toMatch(/keyword_search_volume|h-seo|keyword-research|dimension/i);
   });
 
-  it("does not bypass scoping when discovery returns an empty hash", async () => {
-    mocks.dimensions.mockResolvedValue([{ dimensions_hash: "", dimensions: {} }]);
-    await expect(html(KeywordPage(props()))).rejects.toThrow("no usable hash");
-    expect(mocks.series).not.toHaveBeenCalled();
+  it("Rank tracking says plainly when no position has been measured, without inventing figures", async () => {
+    mocks.workspace.mockResolvedValue({ ...WORKSPACE, series: [] });
+    const page = flat(await render("ranks"));
+    expect(page).toContain("On the first page of Google No data Shown once a position is measured");
+    expect(page).toContain("No position has been measured for the target keywords yet.");
+    expect(page).toContain("Last checked 4 Dec 2026 No figures yet");
+    expect(page).toContain("Nothing is open from this check.");
+    expect(page).not.toMatch(/NaN|undefined|Infinity/);
   });
 
-  it("renders a discovered keyword with no observations honestly", async () => {
-    mocks.dimensions.mockResolvedValue([{ dimensions_hash: "seo", dimensions: { keyword: "seo" } }]);
-    mocks.series.mockResolvedValue([]);
-    const output = await html(KeywordPage(props()));
-    expect(output).toContain("No readings for this figure yet.");
-    expect(output).toContain("Cost per click and competition have no dated readings.");
+  it("Rank tracking treats a smaller position as better", async () => {
+    mocks.workspace.mockResolvedValue({ ...WORKSPACE, series: groupSeries([
+      row("serp_rank_position", "a", "2026-11-27", 14, { keyword: "ugc net" }), row("serp_rank_position", "a", "2026-12-04", 8.4, { keyword: "ugc net" }),
+      row("serp_rank_position", "b", "2026-11-27", 20, { keyword: "nirf" }), row("serp_rank_position", "b", "2026-12-04", 31, { keyword: "nirf" }),
+    ]) });
+    const page = flat(await render("ranks"));
+    expect(page).toContain("On the first page of Google 1 Of 2 with a position");
+    expect(page).toContain("ugc net 8.4 5.6 places higher");
+    expect(page).toContain("nirf 31.0 11.0 places lower");
   });
 
-  it("does not query findings or metrics without a tenant", async () => {
+  it("Competitor benchmark lists the competitors watched and what the check found", async () => {
+    mocks.workspace.mockResolvedValue({ ...WORKSPACE, series: [] });
+    mocks.findings.mockResolvedValue({ total: 12, items: [{ id: "f1", task_id: "competitor-serp-benchmark", finding_type: "keyword_opportunity", severity: "info", entity_url: null, first_seen_at: new Date("2026-12-01T00:00:00Z"), last_seen_at: new Date("2026-12-04T00:00:00Z"), resolved_at: null }] });
+    const html = await render("competitors");
+    const page = flat(html);
+    expect(page).toContain("Competitors watched 1");
+    expect(page).toContain("theprint.in");
+    expect(page).toContain("A keyword worth targeting Whole site · last seen 4 Dec 2026 See it");
+    expect(html).toContain('href="/findings/f1"');
+    expect(page).toContain("See all 12 in the work queue");
+  });
+
+  it("reads nothing without a brand", async () => {
     mocks.tenant.mockResolvedValue(null);
-    expect(await html(KeywordPage(props()))).toContain("No brand available");
-    expect(mocks.dimensions).not.toHaveBeenCalled();
-    expect(mocks.findings).not.toHaveBeenCalled();
+    expect(await render("keywords")).toContain("No brand available");
+    expect(mocks.workspace).not.toHaveBeenCalled();
   });
 
-  it.each(["dimensions", "series", "findings"] as const)("propagates %s query errors", async key => {
-    mocks[key].mockRejectedValueOnce(new Error(`${key} query failed`));
-    await expect(html(KeywordPage(props()))).rejects.toThrow(`${key} query failed`);
+  it("propagates a failed read instead of showing an empty page", async () => {
+    mocks.workspace.mockRejectedValueOnce(new Error("readings query failed"));
+    await expect(render("ranks")).rejects.toThrow("readings query failed");
   });
 
   it("links Search analytics and the three research pages from one navigation", () => {
