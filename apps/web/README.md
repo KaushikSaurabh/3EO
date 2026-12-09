@@ -23,6 +23,8 @@ Authorization lives in `src/lib/tenant-data.ts` (`fetchPilotTenant`): every page
 
 ## Hosting on Railway
 
+**Live since 2026-12-09 at https://3eoweb-production.up.railway.app** (Railway project `incredible-abundance`, service `@3eo/web`). Railway offers one service per workspace package when it reads this repository: keep only `@3eo/web`. Deleting `@3eo/runner` matters most, because the scheduled checks already run from GitLab CI and a second runner would run every check twice.
+
 `railway.json` at the repo root holds the build and start commands, so a Railway service pointed at this repository needs no command settings. Checked locally on 2026-12-09: `npm run build --workspace=@3eo/web` passes and the built app starts with `npm run start --workspace=@3eo/web` (it listens on `PORT`).
 
 1. New Railway project > Deploy from GitHub repo > this repository, branch `master`. Leave the root directory as the repository root (the app is an npm workspace and needs the other packages).

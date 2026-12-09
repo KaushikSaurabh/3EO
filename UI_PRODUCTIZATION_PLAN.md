@@ -23,7 +23,50 @@ must be visible there too.
 
 ## Current status (read this first when resuming)
 
-### UI pass, as of 2026-12-08 (newer than everything below)
+### Hosted and productized, as of 2026-12-09 (newer than everything below)
+
+**The web app is live on Railway: https://3eoweb-production.up.railway.app** (Railway project
+`incredible-abundance`, service `@3eo/web`, workspace "FreyGod's Projects", on the trial plan). It
+deploys automatically from GitHub `master`. Only the web app is on Railway: the runner and status
+services Railway proposed were deleted before the first deploy, and scheduled checks still run from
+GitLab CI. Hosting steps and the five service variables are in `apps/web/README.md`.
+
+Done on 2026-12-09, all tested in a signed-in browser against production data:
+- Every client page reworked (numbers first, lists folded, plain wording): Overview, Work queue,
+  issue page, Content studio and its item page, Reports, Search analytics and its three tabs, Brand
+  settings, People, Organization, and a wording sweep of every workspace page.
+- Reports is one live report for any period (month buttons, custom dates), with day-by-day charts,
+  PDF (print styles) and spreadsheet export. Saved monthly reports stay listed as the approved record.
+- Search analytics: period totals with comparison, same-size charts, top searches and top pages
+  (the daily `gsc-health` check now saves a 28-day snapshot of the top 50 of each as
+  `gsc_top_query` / `gsc_top_page` rows, excluded from report figures).
+- Write flows: add, change and remove people; create a brand; brand menu in the top bar (the access
+  check honours a remembered brand, only among brands the person is granted); connect a brand's site
+  and Google properties, start its checks, pause and resume it.
+- Script security policy with a per-request nonce (`src/proxy.ts`, `src/lib/csp.ts`), phone menu
+  drawer, health score on a daily schedule.
+- Supabase Auth: Site URL is the Railway address; both `http://localhost:3100/auth/callback` and
+  the Railway `/auth/callback` are allowed redirect URLs.
+
+Still open:
+1. Custom SMTP sender in Supabase is off (needs a mail provider's server, user and password). The
+   built-in sender allows only a few sign-in emails an hour.
+2. Railway is on the trial ($5 credit, about 29 days from 2026-12-09). Choose a plan before it ends.
+3. Sign in once on the hosted address to confirm the emailed link lands there.
+4. A custom domain, if wanted: attach it in Railway, then update `NEXT_PUBLIC_SITE_URL` (needs a
+   rebuild) and the Supabase Site URL and redirect list.
+5. A "Delete brand" control for brands that have never run (today it needs a database edit).
+6. Invitation emails (people are added directly and told by hand until mail is set up).
+
+Working notes for whoever resumes:
+- Run locally with `npm run web:dev` (dev mode, heavy on memory) or, lighter, build once and
+  `npm run start --workspace=@3eo/web` with `DATABASE_URL` set. The machine has 8 GB and the dev
+  server has been stopped for low memory several times.
+- The build type-checks tests and the generated `.next/types`: errors there are real, not stale.
+- Do not write source files containing backslash escapes through a shell heredoc on this machine:
+  backslashes are lost. Use the editor tools.
+
+### UI pass, as of 2026-12-08
 
 Governing brief: `FABLE_UI_PASS_BRIEF.md` (repo root). Semrush comparison and sources:
 `research/semrush-2026-12-08/sources.md`.
