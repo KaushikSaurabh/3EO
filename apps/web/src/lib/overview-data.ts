@@ -4,7 +4,8 @@ import type { Database } from "@3eo/db/src/types.js";
 import { withTenant } from "@3eo/db/src/client.js";
 // The one catalogue of plain-language issue titles (also used by the audit report).
 import { ISSUE_CATALOG, humanizeKey } from "@3eo/tasks/src/audit-report/issue-catalog.js";
-import type { MetricPoint } from "./metrics-data";
+/** One stored daily reading. The number arrives as text from the database. */
+export interface MetricPoint { period_date: string; value: string }
 import { NOT_ISSUES, PAID_DATA_LIVE, checkFor } from "./activity-data";
 
 const PERIOD_DAYS = 28;

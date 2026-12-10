@@ -57,7 +57,7 @@ const CHECKS = new Map<string, { href: string; label?: string }>([
   ["blog-post-draft", { href: "/studio/articles", label: "Articles" }],
   ["monthly-report", { href: "/reports", label: "Monthly report" }],
   ["audit-report", { href: "/reports", label: "Audit report" }],
-  ["health-score", { href: "/composite-health", label: "Composite health" }],
+  ["health-score", { href: "/composite-health", label: "Health score" }],
   ["trusted-source-discovery", { href: "/settings/brand", label: "Suggested source sites" }],
 ]);
 

@@ -1,39 +1,36 @@
 import { db } from "@/lib/db";
-import { fetchPilotTenant } from "@/lib/tenant-data";
-import { SearchMetricSeries } from "@/components/SearchMetricSeries";
-import { WorkspaceArtifacts } from "@/components/WorkspaceArtifacts";
+import { FiguresPage } from "@/components/FiguresPage";
+import { ArtifactTable } from "@/components/ArtifactTable";
+import { fetchArtifactsList } from "@/lib/artifacts-data";
+import { PAID_DATA_LIVE } from "@/lib/activity-data";
 
 export const dynamic = "force-dynamic";
 
-// Round 014: reuses SearchMetricSeries (round 008's generic
-// dimension-aware metric+facts renderer, "research/competitive" shape)
-// instead of a bespoke table - backlinks_summary's real shape (one value
-// + extra dimension fields: rank, referringDomains, backlinksSpamScore)
-// is exactly what that component already handles for keyword_search_volume.
-export default async function BacklinksPage() {
-  const tenant = await fetchPilotTenant(db);
-  if (!tenant) return <div><h1>No brand available</h1><p className="finding-muted">Your account has not been given access to a brand yet.</p></div>;
+const whole = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 
-  const artifacts = await WorkspaceArtifacts({
-    tenantId: tenant.id,
-    kind: "backlink_list",
-    title: "Backlink lists",
-    description: "Open a list to see every link: where it comes from, where it points, its anchor text and whether it passes authority.",
-    emptyTitle: "No backlink lists yet",
-    emptyDescription: "No backlink list has been prepared for this brand yet.",
-  });
-
-  return <div className="analytics-page backlinks-page">
-    <header className="analytics-heading">
-      <div className="analytics-tenant">{tenant.name}</div>
-      <h1>SEO · Backlinks</h1>
-      <p>How many sites link to this one, and the full lists of those links.</p>
-    </header>
-    <p className="analytics-note">Rank and spam score come with each summary. Rank here is a link-strength score, not a position in search results.</p>
-    <SearchMetricSeries
-      tenantId={tenant.id}
-      metric={{ key: "backlinks_summary", label: "Total backlinks", description: "Total backlinks, with rank, referring domains and spam score alongside.", format: "number", color: "var(--seo)" }}
-    />
-    {artifacts}
-  </div>;
+export default function BacklinksPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
+  return <FiguresPage
+    title="Backlinks"
+    description="How many other sites link to this one, and how strong those links are."
+    route="/backlinks"
+    searchParams={searchParams}
+    sample={!PAID_DATA_LIVE}
+    groups={[{ cards: [
+      { key: "backlinks_summary", label: "Links from other sites", how: "latest", show: (v) => whole.format(v) },
+      { key: "backlinks_summary", field: "referringDomains", label: "Sites that link here", how: "latest", show: (v) => whole.format(v) },
+      { key: "backlinks_summary", field: "rank", label: "Link strength", how: "latest", show: (v) => whole.format(v), words: ["higher", "lower"], unit: " points", note: "A score for the strength of the links. It is not a position in search results." },
+      { key: "backlinks_summary", field: "backlinksSpamScore", label: "Spam score of the links", how: "latest", lowerIsBetter: true, show: (v) => whole.format(v), words: ["higher", "lower"], unit: " points", note: "Lower is better." },
+    ] }]}
+    after={async (tenantId) => {
+      const lists = await fetchArtifactsList(db, tenantId, { kind: "backlink_list" }, 50, 0);
+      return <>
+        <h2 className="overview-section-title">Lists of the links</h2>
+        {lists.items.length ? <details className="queue-list">
+          <summary>Show all {lists.items.length} lists</summary>
+          <ArtifactTable items={lists.items} />
+        </details> : <p className="finding-muted">No list of links has been prepared yet.</p>}
+        <p className="activity-note">Each list shows where a link comes from, where it points, its anchor text and whether it passes authority.</p>
+      </>;
+    }}
+  />;
 }

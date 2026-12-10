@@ -1,76 +1,41 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { fetchPilotTenant } from "@/lib/tenant-data";
-import { fetchMetricDimensions, fetchMetricSeries } from "@/lib/metrics-data";
-import { fieldLabel } from "@/lib/finding-presentation";
-import { MetricTrend, type MetricDefinition } from "@/components/AnalyticsPage";
+import { FiguresPage, type FigureCard } from "@/components/FiguresPage";
 import { TechnicalNav } from "@/components/TechnicalNav";
+import { fetchArtifactsStatusBreakdown } from "@/lib/artifacts-data";
 
 export const dynamic = "force-dynamic";
 
-const METRICS: MetricDefinition[] = [
-  { key: "psi_cls", label: "Cumulative Layout Shift (CLS)", description: "Unitless layout shift score.", format: "number", color: "var(--seo)" },
-  { key: "psi_inp", label: "Interaction to Next Paint (INP)", description: "Duration in milliseconds.", format: "number", unit: "ms", color: "var(--seo)" },
-  { key: "psi_lcp", label: "Largest Contentful Paint (LCP)", description: "Duration in milliseconds.", format: "number", unit: "ms", color: "var(--seo)" },
-  { key: "psi_performance_score", label: "Performance score", description: "PageSpeed performance score on a 0–100 scale.", format: "score", color: "var(--seo)" },
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+const millis = (ms: number) => `${Math.round(ms)} ms`;
+
+// Google's published limits for each reading: at or under `good` is good, over `poor` is poor.
+const cards = (series: string): FigureCard[] => [
+  { key: "psi_performance_score", series, label: "Speed score, out of 100", how: "mean", show: (v) => `${Math.round(v)}`, words: ["higher", "lower"], unit: " points", good: 90, poor: 50, note: "Google's overall rating. 90 or more is good." },
+  { key: "psi_lcp", series, label: "Main content appears in", how: "mean", lowerIsBetter: true, show: seconds, digits: 0, unit: " ms", words: ["slower", "faster"], good: 2500, poor: 4000, note: "Under 2.5 seconds is good." },
+  { key: "psi_inp", series, label: "Responds to a tap in", how: "mean", lowerIsBetter: true, show: millis, digits: 0, unit: " ms", words: ["slower", "faster"], good: 200, poor: 500, note: "Under 200 ms is good." },
+  { key: "psi_cls", series, label: "Layout shift while loading", how: "mean", lowerIsBetter: true, show: (v) => v.toFixed(2), digits: 2, words: ["more", "less"], good: 0.1, poor: 0.25, note: "Under 0.1 is good. It measures how much the page jumps." },
 ];
 
-export default async function CoreWebVitalsPage() {
-  const tenant = await fetchPilotTenant(db);
-  if (!tenant) return <div><h1>No brand available</h1><p className="finding-muted">Your account has not been given access to a brand yet.</p></div>;
-
-  const groups = await Promise.all(METRICS.map(async metric => {
-    const dimensions = await fetchMetricDimensions(db, tenant.id, metric.key);
-    const series = await Promise.all(dimensions.map(async dimension => {
-      // An empty hash would bypass filtering in the supplied contract. Never
-      // substitute an unscoped read for a missing dimension identifier.
-      if (!dimension.dimensions_hash) throw new Error("A recorded CWV dimension has no usable hash.");
-      const points = await fetchMetricSeries(db, tenant.id, metric.key, 90, dimension.dimensions_hash);
-      return { dimension, points };
-    }));
-    // Presentation order only; no invented desktop/mobile series or hashes.
-    series.sort((a, b) => {
-      const strategyOrder = (strategy: unknown) => strategy === "desktop" ? 0 : strategy === "mobile" ? 1 : 2;
-      return strategyOrder(a.dimension.dimensions.strategy) - strategyOrder(b.dimension.dimensions.strategy) ||
-        a.dimension.dimensions_hash.localeCompare(b.dimension.dimensions_hash, "en");
-    });
-    return { metric, series };
-  }));
-
-  return <div className="analytics-page technical-cwv">
-    <header className="analytics-heading">
-      <div className="analytics-tenant">{tenant.name}</div>
-      <h1>Technical SEO · Core Web Vitals</h1>
-      <p>Google PageSpeed test results, shown separately for phones and desktop.</p>
-    </header>
-    <TechnicalNav current="cwv" />
-    <p className="analytics-scope">Up to 90 of the latest readings for each figure and device. Dates use UTC. Missing days are not treated as zero; lines connect consecutive days only.</p>
-    {groups.map(({ metric, series }) => <section className="technical-metric-group" key={metric.key} aria-labelledby={`group-${metric.key}`}>
-      <h2 id={`group-${metric.key}`}>{metric.label}</h2>
-      {series.length === 0 ? <div className="technical-empty"><p>No readings for this figure yet.</p></div> : (
-        <div className="technical-cwv-grid">
-          {series.map(({ dimension, points }) => {
-            const strategy = dimension.dimensions.strategy;
-            const source = dimension.dimensions.source;
-            const label = typeof strategy === "string" && strategy ? fieldLabel(strategy) : `Series ${dimension.dimensions_hash}`;
-            const sourceLabel = typeof source === "string" && source ? ` · ${fieldLabel(source)}` : "";
-            const metadata = Object.entries(dimension.dimensions).map(([key, value]) => `${fieldLabel(key)}: ${typeof value === "string" ? value : JSON.stringify(value)}`).join(" · ");
-            return <MetricTrend
-              key={dimension.dimensions_hash}
-              metric={{ ...metric, label: `${label}${sourceLabel}`, description: `${metric.description}${metadata ? ` ${metadata}` : ""}` }}
-              series={points}
-              idSuffix={dimension.dimensions_hash}
-              headingLevel={3}
-            />;
-          })}
+export default function CoreWebVitalsPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
+  return <FiguresPage
+    title="Core Web Vitals"
+    description="How fast the site loads and responds, tested by Google PageSpeed every day on a phone and on a desktop."
+    navigation={<TechnicalNav current="cwv" />}
+    route="/technical/core-web-vitals"
+    searchParams={searchParams}
+    groups={[{ heading: "On phones", cards: cards("mobile_lab") }, { heading: "On desktop", cards: cards("desktop_lab") }]}
+    after={async (tenantId) => {
+      const status = await fetchArtifactsStatusBreakdown(db, tenantId, { kind: "page_speed_recommendations" });
+      const ready = status.find((row) => row.status === "pending_review")?.count ?? 0;
+      return <section className="activity-panel">
+        <h2>Recommendations to make the site faster</h2>
+        <div className="overview-allowance">
+          <div><strong>{ready}</strong><span>ready for your review</span></div>
+          <Link href="/studio?kind=page_speed_recommendations" className={`findings-button${ready ? "" : " overview-button-quiet"}`}>{ready ? "Review them" : "Open"}</Link>
         </div>
-      )}
-    </section>)}
-    <section className="technical-recommendations">
-      <h2>Page speed recommendations</h2>
-      <p>Recommendations prepared from these results are in Content studio, ready to read and approve.</p>
-      <Link href="/studio?kind=page_speed_recommendations">View page speed recommendations →</Link>
-      <p className="analytics-note">Recommendations cover the site as a whole, not a single reading.</p>
-    </section>
-  </div>;
+        <p className="activity-note">Each recommendation covers the site as a whole.</p>
+      </section>;
+    }}
+  />;
 }

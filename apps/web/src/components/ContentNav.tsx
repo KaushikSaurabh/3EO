@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 const CONTENT_PAGES = [
-  { id: "ga4", href: "/ga4-analytics", label: "GA4 analytics" },
+  { id: "ga4", href: "/ga4-analytics", label: "Website visits" },
   { id: "health", href: "/content/on-page-health", label: "On-page content health" },
   { id: "links", href: "/content/internal-links", label: "Internal links" },
 ] as const;

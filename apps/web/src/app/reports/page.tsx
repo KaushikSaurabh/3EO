@@ -118,7 +118,7 @@ export default async function ReportsPage({ searchParams }: { searchParams?: Pro
         <TrendCard href="/search-analytics" section="Search analytics" label="Clicks from Google" points={report.charts.clicks} show={(v) => whole.format(v)} empty="Fewer than two days of data in this period." value={total("gsc_clicks")} />
         <TrendCard href="/search-analytics" section="Search analytics" label="Average position in Google" points={report.charts.position} show={(v) => v.toFixed(1)} lowerIsBetter empty="Fewer than two days of data in this period." value={total("gsc_position")} note="1 is the top result, so a rising line is an improvement." />
         <TrendCard href="/search-analytics" section="Search analytics" label="Share of views that became clicks" points={report.charts.clickRate} show={(v) => `${(v * 100).toFixed(1)}%`} empty="Fewer than two days of data in this period." value={total("gsc_ctr")} />
-        <TrendCard href="/ga4-analytics" section="GA4 analytics" label="Visits to the site" points={report.charts.visits} show={(v) => whole.format(v)} empty="Fewer than two readings in this period." value={total("ga4_sessions")} />
+        <TrendCard href="/ga4-analytics" section="Website visits" label="Visits to the site" points={report.charts.visits} show={(v) => whole.format(v)} empty="Fewer than two readings in this period." value={total("ga4_sessions")} />
         <TrendCard href="/technical/core-web-vitals" section="Core Web Vitals" label="Page speed on phones, out of 100" points={report.charts.phoneSpeed} show={(v) => whole.format(v)} empty="Fewer than two tests in this period." value={total("psi_performance_score", "mobile")} />
       </div>
     </section>

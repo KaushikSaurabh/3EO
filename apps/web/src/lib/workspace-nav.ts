@@ -47,7 +47,7 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "content", label: "SEO · Content & structure", href: "/ga4-analytics",
     destination: "GA4 · Content health · Internal links", prefixes: ["/ga4-analytics", "/content"],
     subItems: [
-      { href: "/ga4-analytics", label: "GA4 analytics" },
+      { href: "/ga4-analytics", label: "Website visits" },
       { href: "/content/on-page-health", label: "On-page content health" },
       { href: "/content/internal-links", label: "Internal links" },
     ],
@@ -128,7 +128,7 @@ export function isSubItemActive(pathname: string, search: string, item: SubItem,
 // citation tracking" even while viewing the Competitor discovery preset.
 export function sectionNameForPath(pathname: string, search: string = ""): string {
   // Reached from the Overview's score, no longer a sidebar link of its own.
-  if (pathname === "/composite-health") return "Composite health";
+  if (pathname === "/composite-health") return "Health score";
   for (const link of TOP_LINKS) {
     if (pathname === link.href || (link.href !== "/" && pathname.startsWith(`${link.href}/`))) return link.label;
   }
